@@ -1,0 +1,36 @@
+{
+  "name": "rela-halyard-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test:run": "vitest run"
+  },
+  "dependencies": {
+    "@milkdown/core": "^7.22.3",
+    "@milkdown/ctx": "^7.22.3",
+    "@milkdown/plugin-history": "^7.22.3",
+    "@milkdown/plugin-listener": "^7.22.3",
+    "@milkdown/preset-commonmark": "^7.22.3",
+    "@milkdown/preset-gfm": "^7.22.3",
+    "@milkdown/prose": "^7.22.3",
+    "@milkdown/utils": "^7.22.3",
+    "@sourcehaven/halyard": "github:vloothuis-lieuwes/halyard#3e705982d9b0a5a26fa3ddc9b7115423198833ea",
+    "@sourcehaven/halyard-components": "github:vloothuis-lieuwes/halyard-components#afbe4d234e5795cf00a3d3c62e3035a176db114f",
+    "lit": "^3.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "github:vloothuis-lieuwes/halyard#3e705982d9b0a5a26fa3ddc9b7115423198833ea": true,
+    "github:vloothuis-lieuwes/halyard-components#afbe4d234e5795cf00a3d3c62e3035a176db114f": true
+  }
+}

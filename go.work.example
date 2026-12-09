@@ -5,5 +5,5 @@ go 1.26.10
 
 use (
 	.
-	../../../worktrees/rela/sail-backend
+	../rela
 )

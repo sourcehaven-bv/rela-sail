@@ -18,7 +18,7 @@
     "@milkdown/preset-gfm": "^7.22.3",
     "@milkdown/prose": "^7.22.3",
     "@milkdown/utils": "^7.22.3",
-    "@sourcehaven/halyard": "github:vloothuis-lieuwes/halyard#3a7c650f2eb14c53073e440f995a4acc2dd02c5c",
+    "@sourcehaven/halyard": "github:vloothuis-lieuwes/halyard#b62767e692471ddc828431768326599302553c01",
     "@sourcehaven/halyard-components": "github:vloothuis-lieuwes/halyard-components#8fad5453fa7b8fe1b4d9f59f9eda3a36f39adc5e",
     "lit": "^3.3.3"
   },
@@ -30,7 +30,7 @@
     "vitest": "^5.1.2"
   },
   "allowScripts": {
-    "github:vloothuis-lieuwes/halyard#3a7c650f2eb14c53073e440f995a4acc2dd02c5c": true,
+    "github:vloothuis-lieuwes/halyard#b62767e692471ddc828431768326599302553c01": true,
     "github:vloothuis-lieuwes/halyard-components#8fad5453fa7b8fe1b4d9f59f9eda3a36f39adc5e": true
   }
 }

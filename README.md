@@ -33,11 +33,14 @@ The flags and environment are those of `rela-server`, for example
 
 ## Working across repositories
 
-`go.mod` pins rela at a specific commit. For work that changes rela and
+`go.mod` pins rela at a specific commit as a pseudo-version, so a plain
+`go build` fetches that commit from GitHub. For work that changes rela and
 rela-sail together, use a Go workspace:
 
 ```bash
 cp go.work.example go.work   # edit the rela path if your checkout differs
 ```
 
-`go.work` is not committed.
+`go.work` is not committed. A rela commit that is not pushed yet only
+builds through `go.work`; the pin in `go.mod` resolves once that commit is
+on GitHub.

@@ -802,6 +802,44 @@ func TestListInFlyout(t *testing.T) {
 	}
 }
 
+// The menu carries navigation keys (core 10.4): the SPA's g-sequence
+// letters on Dashboard, Search, Analysis and Inbox, and 1 to 9 on the
+// top-level view entries in sidebar order. Action entries, entries in a
+// named group and the default dashboard get no digit.
+func TestSideNavKeys(t *testing.T) {
+	api := &fakeAPI{schema: navSchema(), gets: map[string]any{
+		"/api/v1/_sidebar?space=projecten": v1.SidebarResponse{
+			Space: "projecten",
+			Navigation: []v1.SidebarGroup{
+				{Items: []v1.SidebarItem{
+					{Label: "Overzicht", Href: "/dashboard"},
+					{Label: "Mijn taken", Href: "/list/mijn_taken"},
+					{Label: "Run", Action: "x"},
+					{Label: "Tijdlijn", Href: "/gantt/portfolio"},
+				}},
+				{Group: "Meer", Items: []v1.SidebarItem{{Label: "Other", Href: "/list/other"}}},
+			},
+		},
+	}}
+	cfg := &v1.Config{Channels: map[string]uiconf.ChannelPresentation{"c": {}}}
+	p := build(t, api, cfg, "/s/projecten/_side").Page
+	r, err := action.NewResolver(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"d": "/s/projecten/dashboard",
+		"s": "/s/projecten/search",
+		"a": "/s/projecten/analyze",
+		"i": "/s/projecten/inbox",
+		"1": "/s/projecten/list/mijn_taken",
+		"2": "/s/projecten/gantt/portfolio",
+	}
+	if got := r.MenuKeys(); !maps.Equal(got, want) {
+		t.Errorf("menu keys = %v, want %v", got, want)
+	}
+}
+
 // The shell opens a flyout entry of the first space in the flyout region
 // and marks its main entries (core 10, 10.2.3).
 func TestShellFlyoutAndMain(t *testing.T) {

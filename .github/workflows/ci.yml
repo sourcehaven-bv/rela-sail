@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go
+    # 26.04, as in rela: rela's command sandbox needs unprivileged user
+    # namespaces, which 24.04 restricts via AppArmor.
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install bubblewrap (rela's command sandbox)
+        run: |
+          for i in 1 2 3; do
+            sudo apt-get -o Acquire::Retries=5 update && break
+            [ "$i" = 3 ] && exit 1
+            sleep 15
+          done
+          sudo apt-get -o Acquire::Retries=5 install -y bubblewrap
+
+      - name: Build
+        run: go build ./...
+
+      - name: Build with PostgreSQL support
+        run: go build -tags postgres ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Release binary builds
+        run: CGO_ENABLED=0 go build -tags postgres -trimpath -o /tmp/rela-sail ./cmd/rela-sail
+
+      - name: go.mod and go.sum are tidy
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod go.sum
+
+  web:
+    name: Web client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: internal/halyardui/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: internal/halyardui/web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm run test:run
+
+      - name: Build
+        run: npm run build
+
+      - name: Work tree clean after build
+        run: |
+          DIRTY=$(git status --porcelain --untracked-files=all)
+          if [ -n "$DIRTY" ]; then
+            echo "Repo not clean after build:"
+            echo "$DIRTY"
+            exit 1
+          fi

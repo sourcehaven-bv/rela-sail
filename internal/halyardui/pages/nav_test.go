@@ -594,16 +594,22 @@ func TestSetSide(t *testing.T) {
 	p := &halyard.Page{}
 	tg, _ := ParseTarget("/s/ops/entity/ticket/T-1")
 	SetSide(p, tg)
-	if len(p.Regions) != 2 || p.Regions[0].Path != "/s/ops/_side" ||
-		p.Regions[1].ID != PeekRegion || p.Regions[1].Type != vocab.TypeFlyoutV1 || p.Regions[1].Path != "" {
+	if p.Menu != "/s/ops/_side" || len(p.Regions) != 1 ||
+		p.Regions[0].ID != PeekRegion || p.Regions[0].Type != vocab.TypeFlyoutV1 || p.Regions[0].Path != "" {
 
-		t.Errorf("regions = %+v, want sidebar and flyout", p.Regions)
+		t.Errorf("menu %q regions = %+v, want the space's side page and the flyout", p.Menu, p.Regions)
+	}
+	// A page with its own regions keeps them and still gets the menu.
+	own := &halyard.Page{Regions: []halyard.Region{}}
+	SetSide(own, tg)
+	if own.Menu != "/s/ops/_side" || len(own.Regions) != 0 {
+		t.Errorf("own regions: menu %q regions %+v", own.Menu, own.Regions)
 	}
 	side := &halyard.Page{}
 	tg, _ = ParseTarget("/s/ops/_side")
 	SetSide(side, tg)
-	if side.Regions != nil {
-		t.Errorf("the side page names a side page: %+v", side.Regions)
+	if side.Regions != nil || side.Menu != "" {
+		t.Errorf("the side page names a side page: %q %+v", side.Menu, side.Regions)
 	}
 }
 
@@ -716,7 +722,7 @@ func TestSidePageFlyoutMainQuick(t *testing.T) {
 	weight := map[string]string{}
 	for _, bl := range contentBlocks(p) {
 		weight[bl.ID] = "other"
-		if vocab.DecorPin(bl.Decor) {
+		if a := act(p, "go:"+bl.ID); a != nil && a.Weight == "main" {
 			weight[bl.ID] = "main"
 		}
 	}
@@ -730,6 +736,20 @@ func TestSidePageFlyoutMainQuick(t *testing.T) {
 	}
 	if a := act(p, "go:href:/list/open"); a == nil || a.Region != "" {
 		t.Errorf("page entry = %+v", a)
+	}
+	// Configured entries get the keys 1 to 9 in sidebar order, the
+	// flyout entry too (core 10.4).
+	keys := map[string]string{}
+	for _, id := range []string{"href:/list/mine", "href:/list/open", "pile-name:Later", "href:/list/other"} {
+		if a := act(p, "go:"+id); a != nil {
+			keys[id] = a.Key
+		}
+	}
+	if keys["href:/list/mine"] != "1" || keys["href:/list/open"] != "2" || keys["pile-name:Later"] != "3" || keys["href:/list/other"] != "4" {
+		t.Errorf("keys = %v", keys)
+	}
+	if a := act(p, "go:search"); a == nil || a.Key != "s" {
+		t.Errorf("search entry = %+v", a)
 	}
 	q := act(p, "quick:ticket")
 	if q == nil || q.Kind != halyard.KindOpen || q.Weight != "main" || q.Intent != "task" ||
@@ -782,19 +802,10 @@ func TestShellFlyoutAndMain(t *testing.T) {
 			{Label: "Search", AppPages: uiconf.AppPages{Search: true}, NavPlacement: uiconf.NavPlacement{Weight: "main"}},
 		}}},
 	}
+	// The menu is the first space's side page; the shell declares the
+	// flyout. The side page marks main and flyout entries (TestSidePageFlyoutMainQuick).
 	s := Shell(context.Background(), cfg)
-	if len(s.Regions) != 2 || s.Regions[1].ID != PeekRegion || s.Regions[1].Type != vocab.TypeFlyoutV1 {
-		t.Errorf("shell regions = %+v", s.Regions)
-	}
-	got := map[string]string{}
-	for _, n := range s.Nav {
-		got[n.Path] = n.Region + "/" + n.Weight
-	}
-	want := map[string]string{"/s/work/list/mine": "peek/", "/s/work/list/all": "/main",
-		"/s/work/search": "/main", "/s/work/list/other": "/"}
-	for path, w := range want {
-		if got[path] != w {
-			t.Errorf("nav %s = %q, want %q", path, got[path], w)
-		}
+	if s.Menu != "/s/work/_side" || len(s.Regions) != 1 || s.Regions[0].ID != PeekRegion || s.Regions[0].Type != vocab.TypeFlyoutV1 {
+		t.Errorf("shell menu %q regions %+v", s.Menu, s.Regions)
 	}
 }

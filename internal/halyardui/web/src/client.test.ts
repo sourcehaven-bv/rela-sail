@@ -41,7 +41,7 @@ function fakeServer(): { calls: Call[]; fetch: typeof fetch } {
     calls.push({ url, init });
     switch (url.pathname) {
       case `${API_PATH}/shell`:
-        return Response.json({ halyard: "1", title: "rela", nav: [] });
+        return Response.json({ halyard: "1", title: "rela" });
       case `${API_PATH}/page`:
         return Response.json(page("p1", "Old"));
       case `${API_PATH}/stream`:
@@ -102,8 +102,8 @@ describe("createClient", () => {
   });
 });
 
-describe("sidebar", () => {
-  it("advertises sidebar@1 so the binding keeps the side page region", () => {
-    expect(clientCaps(wire(LOC, globalThis.fetch).renderers)).toContain("halyard-components.sidebar@1");
+describe("flyout", () => {
+  it("advertises flyout@1 so the binding keeps the flyout region", () => {
+    expect(clientCaps(wire(LOC, globalThis.fetch).renderers)).toContain("halyard-components.flyout@1");
   });
 });

@@ -21,13 +21,6 @@ func sidePath(t Target) string {
 	return "/_side"
 }
 
-// SidebarRegion is the id of the sidebar region; SidebarType its type, a
-// halyard-components region that shows a nav@1 page.
-const (
-	SidebarRegion = "nav"
-	SidebarType   = vocab.TypeSidebarV1
-)
-
 // PeekRegion is the id of the flyout region; PeekType its type. A sidebar
 // entry with `open: flyout`, such as "Mijn taken", opens its list there.
 // Navigation from it resets the screen stack.
@@ -36,12 +29,12 @@ const (
 	PeekType   = vocab.TypeFlyoutV1
 )
 
-// sidebar is the region list of a screen whose sidebar shows path: the
-// sidebar and the flyout. Every screen declares the flyout, so a nav entry
-// that names it opens there on every screen (core 10.2.3). A client
-// without flyout@1 opens such an entry as a screen.
-func sidebar(path string) []halyard.Region {
-	return []halyard.Region{{ID: SidebarRegion, Type: SidebarType, Path: path}, {ID: PeekRegion, Type: PeekType}}
+// regions is the region list of a screen: the flyout. Every screen
+// declares it, so a menu entry that names it opens there on every screen
+// (core 10.2.3). A client without flyout@1 opens such an entry as a
+// screen.
+func regions() []halyard.Region {
+	return []halyard.Region{{ID: PeekRegion, Type: PeekType}}
 }
 
 // InspectorRegion is the id of the trailing details panel; InspectorType
@@ -114,10 +107,10 @@ func openAsPage(l Lang, t Target) halyard.Action {
 		Scope: halyard.Scope{Level: halyard.LevelPage}, To: queryWith(formPath(t), q)}
 }
 
-// withSide gives p the sidebar of t's space (core 10.2). The Halyard
-// binding removes the region for a client without sidebar@1.
+// withSide gives p the side page of t's space as its menu (core 10.6) and
+// the flyout region.
 func withSide(p *halyard.Page, t Target) *halyard.Page {
-	p.Regions = sidebar(sidePath(t))
+	p.Menu, p.Regions = sidePath(t), regions()
 	return p
 }
 
@@ -276,15 +269,20 @@ func strProp(v any) string {
 	return valueText(v)
 }
 
-// SetSide gives p the sidebar when p declares no regions: /_side, or
-// /s/<space>/_side for a page in a space. The side page itself gets none.
-// The provider calls it for every page, so routes need not; the binding
-// removes the region for a client without sidebar@1 (core 10.2).
+// SetSide gives p the side page of its space as its menu (core 10.6):
+// /_side, or /s/<space>/_side for a page in a space, and the flyout when p
+// declares no regions. The side page itself gets neither. The provider
+// calls it for every page, so routes need not.
 func SetSide(p *halyard.Page, t Target) {
-	if p == nil || p.Regions != nil || (len(t.Segs) == 1 && t.Segs[0] == "_side") {
+	if p == nil || (len(t.Segs) == 1 && t.Segs[0] == "_side") {
 		return
 	}
-	p.Regions = sidebar(sidePath(t))
+	if p.Menu == "" {
+		p.Menu = sidePath(t)
+	}
+	if p.Regions == nil {
+		p.Regions = regions()
+	}
 }
 
 // spaceCreateActions are the SPA's "Create" menu of a page in in's space:

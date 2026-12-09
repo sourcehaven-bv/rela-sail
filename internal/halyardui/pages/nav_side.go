@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -46,6 +47,9 @@ type sideBuild struct {
 	// subs are the indexes in page.Markup of the nested groups of the
 	// section being built; section gives them their parent.
 	subs []int
+	// numbered are the entry actions of configured entries, in sidebar
+	// order; the first nine get the keys 1 to 9 (core 10.4).
+	numbered []string
 }
 
 func buildSide(ctx context.Context, in Input) (Built, error) {
@@ -70,9 +74,13 @@ func buildSide(ctx context.Context, in Input) (Built, error) {
 	if err := b.addGroups(); err != nil {
 		return Built{}, err
 	}
+	if len(b.sb.Navigation) == 0 {
+		b.addViews()
+	}
 	b.addPiles()
 	b.addFooter()
 	b.addQuick()
+	b.addKeys()
 	return Built{Page: b.page, Live: b.live, Submit: b.submit}, nil
 }
 
@@ -376,11 +384,51 @@ func (b *sideBuild) addItem(it v1.SidebarItem) error {
 			// flyout region, and its rows open beside it there. A client
 			// without flyout@1 opens it as a screen (core 10.2.3).
 			b.inPeek("go:" + id)
+			b.setMain(id, "") // numbered, never main: a main entry opens no region
 			return nil
 		}
 		b.setMain(id, it.Weight)
 	}
 	return nil
+}
+
+// addViews adds every configured view, one section per kind, for a
+// project whose config has no `navigation:`, so the menu still reaches
+// every view (core 10.6).
+func (b *sideBuild) addViews() {
+	cfg := b.in.Config
+	if cfg == nil {
+		return
+	}
+	b.addViewGroup(T(b.in, "Lists"), "list", "list", viewTitles(cfg.Lists))
+	b.addViewGroup(T(b.in, "Boards"), "kanban", "board", viewTitles(cfg.Kanbans))
+	b.addViewGroup(T(b.in, "Timelines"), "gantt", "gantt", viewTitles(cfg.Gantts))
+	b.addViewGroup(T(b.in, "Calendars"), "calendar", "calendar", viewTitles(cfg.Calendars))
+	b.addViewGroup(T(b.in, "Grids"), "grid", "grid", viewTitles(cfg.Grids))
+	b.addViewGroup(T(b.in, "Flows"), "sankey", "flow", viewTitles(cfg.Sankeys))
+	b.addViewGroup(T(b.in, "Dashboards"), "dashboard", "dashboard", viewTitles(cfg.Dashboards))
+	b.addViewGroup(T(b.in, "Documents"), "document", "document", viewTitles(cfg.Documents))
+	b.addViewGroup(T(b.in, "Pages"), "p", "document", viewTitles(cfg.Pages))
+}
+
+// addViewGroup adds one section of views under prefix, in id order.
+func (b *sideBuild) addViewGroup(label, prefix, icon string, titles [][2]string) {
+	first := len(b.page.Blocks)
+	for _, t := range titles {
+		id := b.item("view:"+prefix+":"+t[0], t[1], icon, b.href(EntryPath(prefix, t[0])), -1, "")
+		b.setMain(id, "")
+	}
+	b.section(label, first)
+}
+
+// viewTitles is the id and title of each view of m, in id order.
+func viewTitles[T any](m map[string]T) [][2]string {
+	out := make([][2]string, 0, len(m))
+	for _, id := range slices.Sorted(maps.Keys(m)) {
+		title, _ := titled(m, id)
+		out = append(out, [2]string{id, title})
+	}
+	return out
 }
 
 // inPeek makes navigation action id open its page in the flyout region.
@@ -392,17 +440,44 @@ func (b *sideBuild) inPeek(id string) {
 	}
 }
 
-// setMain pins entry id (pin@1), which a phone shows as a tab
-// (vocabulary 11.1), when weight is main and the entry has a navigation
-// action.
+// setMain makes entry id a main entry, which a phone shows as a tab (core
+// 10.6), when weight is main: its entry action gets weight main. It also
+// numbers the entry (addKeys).
 func (b *sideBuild) setMain(id, weight string) {
-	if weight != weightMain ||
-		!slices.ContainsFunc(b.page.Actions, func(a halyard.Action) bool { return a.ID == "go:"+id }) {
-		return
+	for i := range b.page.Actions {
+		if a := &b.page.Actions[i]; a.ID == "go:"+id {
+			b.numbered = append(b.numbered, a.ID)
+			if weight == weightMain {
+				a.Weight = weightMain
+			}
+		}
 	}
-	for i := range b.page.Blocks {
-		if blk := &b.page.Blocks[i]; blk.ID == id && !vocab.DecorPin(blk.Decor) {
-			blk.Decor = append(blk.Decor, vocab.Pin())
+}
+
+// letterKeys are the navigation keys of the built-in entries, by path:
+// the letters of the SPA's g-sequences (core 10.4).
+var letterKeys = map[string]string{"/dashboard": "d", "/search": "s", "/analyze": "a", "/inbox": "i"}
+
+// addKeys gives the entry actions their navigation keys (core 10.4): the
+// built-in entries their letters, and the first nine configured entries
+// the keys 1 to 9, in sidebar order. An entry that opens in the flyout
+// keeps its key; core opens it there.
+func (b *sideBuild) addKeys() {
+	byID := map[string]*halyard.Action{}
+	for i := range b.page.Actions {
+		a := &b.page.Actions[i]
+		byID[a.ID] = a
+		for path, k := range letterKeys {
+			if a.Kind == halyard.KindOpen && a.Scope.Level == halyard.LevelBlock && strings.HasPrefix(a.ID, "go:") && a.To == b.href(path) {
+				a.Key = k
+			}
+		}
+	}
+	next := '1'
+	for _, id := range b.numbered {
+		if a := byID[id]; a != nil && a.Key == "" && next <= '9' {
+			a.Key = string(next)
+			next++
 		}
 	}
 }

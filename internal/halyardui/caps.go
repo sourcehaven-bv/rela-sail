@@ -24,7 +24,7 @@ import (
 // the components' code fallbacks for the steps its expressions cannot
 // write, in the labels returns for the request (nil: English). Core also
 // rewrites action selectors and placeholders. Then it applies the caps
-// fallback: no sidebar region without halyard-components.sidebar@1, no bulk actions without many@1, no
+// fallback: no flyout region without halyard-components.flyout@1, no bulk actions without many@1, no
 // action with a file input without upload@1 (core 10.2, 6.8, 6.5.2).
 func serverOptions(hub *server.Hub, heartbeat time.Duration, logger *slog.Logger,
 	labels func(context.Context) vocab.Labels) server.Options {

@@ -17,8 +17,8 @@ import (
 
 // navCaps are the caps of a client that draws the nav pages.
 var navCaps = strings.Join([]string{vocab.TypeNavV1, vocab.TypeRecordV1, vocab.TypePlacesV1, vocab.TypeGroupV1,
-	vocab.TypeTableV1, vocab.TypeBoardV1, vocab.TypeToneV1, vocab.TypeIconV1, vocab.TypePinV1,
-	halyard.NavCap, vocab.TypeSidebarV1, halyard.ManyCap}, ",")
+	vocab.TypeTableV1, vocab.TypeBoardV1, vocab.TypeToneV1, vocab.TypeIconV1,
+	halyard.NavCap, halyard.ManyCap}, ",")
 
 const navDataEntry = `app:
   name: Test App
@@ -78,11 +78,13 @@ func TestLocalNav_SidePage(t *testing.T) {
 		}
 	}
 	list := decodePage(t, halyardPage(h, "/list/open", navCaps))
-	if sidePath(list) != "/_side" {
-		t.Errorf("list regions = %+v", list.Regions)
+	if list.Menu != "/_side" {
+		t.Errorf("list menu = %q", list.Menu)
 	}
-	if bare := decodePage(t, halyardPage(h, "/list/open", vocab.TypeTableV1+","+vocab.TypeRecordV1)); len(bare.Regions) != 0 {
-		t.Errorf("sidebar sent without halyard-components.sidebar@1: %+v", bare.Regions)
+	// Every client offers the menu (core 10.6); one without flyout@1 gets
+	// no flyout region.
+	if bare := decodePage(t, halyardPage(h, "/list/open", vocab.TypeTableV1+","+vocab.TypeRecordV1)); bare.Menu != "/_side" || len(bare.Regions) != 0 {
+		t.Errorf("bare client: menu %q regions %+v", bare.Menu, bare.Regions)
 	}
 }
 
@@ -129,15 +131,15 @@ func TestLocalNav_ListAndBoard(t *testing.T) {
 	}
 }
 
-// Every page names the side page of its space, also one no nav route
-// builds.
+// Every page names the side page of its space as its menu, also one no
+// nav route builds.
 func TestLocalNav_SideOnEveryPage(t *testing.T) {
 	h := navProject(t)
-	if p := decodePage(t, halyardPage(h, "/s/team/entity/ticket/TKT-1", navCaps)); sidePath(p) != "/s/team/_side" {
-		t.Errorf("entity page regions = %+v", p.Regions)
+	if p := decodePage(t, halyardPage(h, "/s/team/entity/ticket/TKT-1", navCaps)); p.Menu != "/s/team/_side" {
+		t.Errorf("entity page menu = %q", p.Menu)
 	}
 	rec := serveGet(h, halyardui.Prefix+"/shell?caps="+navCaps)
-	if !strings.Contains(rec.Body.String(), `"regions":[{"id":"nav","type":"halyard-components.sidebar@1","path":"/_side"}]`) {
+	if !strings.Contains(rec.Body.String(), `"menu":"/_side"`) {
 		t.Errorf("shell = %s", rec.Body)
 	}
 }
@@ -331,14 +333,4 @@ kanbans:
 			t.Errorf("%s rows = %v, want %v", path, got, want)
 		}
 	}
-}
-
-// sidePath is the path of p's sidebar region, or "" without one.
-func sidePath(p *halyard.Page) string {
-	for _, r := range p.Regions {
-		if r.Type == "halyard-components.sidebar@1" {
-			return r.Path
-		}
-	}
-	return ""
 }

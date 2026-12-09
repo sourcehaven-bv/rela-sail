@@ -26,7 +26,6 @@ type rec struct {
 	Thumb string
 	Looks []vocab.Look
 	Icon  string
-	Pin   bool
 }
 
 // look sets the field tags, links and looks of lk on r.
@@ -75,9 +74,6 @@ func (r rec) decor() []halyard.Decoration {
 	}
 	if d, ok := vocab.Icon(r.Icon); ok {
 		out = append(out, d)
-	}
-	if r.Pin {
-		out = append(out, vocab.Pin())
 	}
 	return out
 }

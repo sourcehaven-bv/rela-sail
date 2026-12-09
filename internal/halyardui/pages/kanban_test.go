@@ -140,10 +140,10 @@ func TestKanbanCardsToolbarLaneCreate(t *testing.T) {
 	if o := actionByID(p, "open"); o == nil || o.Region != InspectorRegion {
 		t.Errorf("card open = %+v, want region %s", o, InspectorRegion)
 	}
-	if n := len(p.Regions); n != 3 || p.Regions[1].ID != PeekRegion || p.Regions[2].ID != InspectorRegion ||
-		p.Regions[2].Type != InspectorType {
+	if n := len(p.Regions); n != 2 || p.Regions[0].ID != PeekRegion || p.Regions[1].ID != InspectorRegion ||
+		p.Regions[1].Type != InspectorType || p.Menu == "" {
 
-		t.Errorf("regions = %+v, want sidebar, flyout, inspector", p.Regions)
+		t.Errorf("menu %q regions = %+v, want a menu, flyout, inspector", p.Menu, p.Regions)
 	}
 	add := actionByID(p, "new:lane:doing")
 	if add == nil || add.Kind != halyard.KindOpen || add.Intent != "task" || add.Scope.Level != halyard.LevelMarkup {

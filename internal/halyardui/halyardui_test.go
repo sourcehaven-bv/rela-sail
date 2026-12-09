@@ -586,7 +586,7 @@ func TestProvider_SubmitOnGonePage(t *testing.T) {
 	if err != nil || out.Refused[0].Code != halyard.CodeForbidden {
 		t.Errorf("submit on a forbidden page = %+v %v", out, err)
 	}
-	if s, err := p.Shell(context.Background()); err != nil || s.Title != "rela" || len(s.Nav) != 3 {
+	if s, err := p.Shell(context.Background()); err != nil || s.Title != "rela" || s.Menu != "/_side" {
 		t.Errorf("Shell = %+v %v", s, err)
 	}
 }

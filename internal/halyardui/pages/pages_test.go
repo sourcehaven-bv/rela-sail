@@ -3,14 +3,12 @@ package pages
 import (
 	"context"
 	"errors"
-	"maps"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
@@ -224,18 +222,14 @@ func TestSubmit_PageWithoutHandler(t *testing.T) {
 }
 
 func TestShellAndStubs(t *testing.T) {
-	if s := Shell(context.Background(), nil); s.Title != "rela" || len(s.Nav) != 0 {
+	if s := Shell(context.Background(), nil); s.Title != "rela" || s.Menu != "/_side" {
 		t.Errorf("Shell(context.Background(), nil) = %+v", s)
 	}
 	cfg := &v1.Config{App: v1.AppConfig{Name: "Acme"}, Lists: map[string]v1.List{"b": {}, "a": {}}}
 	cfg.Lists["b"] = beeList()
 	s := Shell(context.Background(), cfg)
-	var paths []string
-	for _, n := range s.Nav {
-		paths = append(paths, n.Label+"="+n.Path)
-	}
-	if s.Title != "Acme" || !slices.Equal(paths, []string{"Dashboard=/dashboard", "a=/list/a", "Bees=/list/b", "Search=/search", "Analysis=/analyze"}) {
-		t.Errorf("Shell = %q %v", s.Title, paths)
+	if s.Title != "Acme" || s.Menu != "/_side" {
+		t.Errorf("Shell = %q menu %q", s.Title, s.Menu)
 	}
 	r := &fakeRela{entity: ticket(true)}
 	router, _ := New(r)
@@ -270,8 +264,8 @@ func beeList() v1.List {
 func TestShellInFirstSpace(t *testing.T) {
 	cfg := &v1.Config{Spaces: []uiconf.Space{{ID: "projecten"}, {ID: "other"}}}
 	s := Shell(context.Background(), cfg)
-	if s.Home != "/s/projecten/dashboard" || s.Nav[0].Path != "/s/projecten/dashboard" {
-		t.Errorf("Shell home %q nav %+v, want under /s/projecten/", s.Home, s.Nav)
+	if s.Home != "/s/projecten/dashboard" || s.Menu != "/s/projecten/_side" {
+		t.Errorf("Shell home %q menu %q, want under /s/projecten/", s.Home, s.Menu)
 	}
 }
 
@@ -301,46 +295,6 @@ func TestShellLang(t *testing.T) {
 	cfg := &v1.Config{App: v1.AppConfig{Language: "nl", TimeZone: "Europe/Amsterdam"}}
 	if s := Shell(WithAcceptLanguage(context.Background(), "en"), cfg); s.Lang != "nl" || s.TimeZone != "Europe/Amsterdam" {
 		t.Errorf("Shell with a time zone = lang %q zone %q", s.Lang, s.TimeZone)
-	}
-}
-
-// The shell carries navigation keys (core 10.4): the SPA's g-sequence
-// letters on Dashboard, Search, Analysis and Inbox, and 1 to 9 on the
-// first space's top-level destinations in sidebar order. Groups, actions
-// and the default dashboard get no digit.
-func TestShellNavKeys(t *testing.T) {
-	cfg := &v1.Config{
-		Lists:    map[string]v1.List{"mijn_taken": {}, "other": {}},
-		Gantts:   map[string]uiconf.Gantt{"portfolio": {}},
-		Channels: map[string]uiconf.ChannelPresentation{"c": {}},
-		Spaces: []uiconf.Space{{ID: "projecten", Navigation: []uiconf.NavigationEntry{
-			{Label: "Overzicht", Dashboard: uiconf.DefaultDashboard},
-			{Label: "Mijn taken", List: "mijn_taken"},
-			{Label: "Run", Action: "x"},
-			{Label: "Tijdlijn", Gantt: "portfolio"},
-			{Label: "Missing", List: "gone"},
-		}}},
-	}
-	s := Shell(context.Background(), cfg)
-	keys := map[string]string{}
-	for _, n := range s.Nav {
-		if n.Key != "" {
-			keys[n.Path] = n.Key
-		}
-	}
-	want := map[string]string{
-		"/s/projecten/dashboard":       "d",
-		"/s/projecten/search":          "s",
-		"/s/projecten/analyze":         "a",
-		"/s/projecten/inbox":           "i",
-		"/s/projecten/list/mijn_taken": "1",
-		"/s/projecten/gantt/portfolio": "2",
-	}
-	if !maps.Equal(keys, want) {
-		t.Errorf("nav keys = %v, want %v", keys, want)
-	}
-	if got := shell.NavKeys(s); len(got) != len(want) {
-		t.Errorf("usable keys = %v, want %d unique valid keys", got, len(want))
 	}
 }
 

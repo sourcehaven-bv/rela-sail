@@ -229,8 +229,11 @@ kanbans:
 		}
 	}
 	rec := serveGet(h, halyardui.Prefix+"/shell")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "/list/open") {
-		t.Errorf("shell = %d %s, want a nav entry for the list", rec.Code, rec.Body)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"menu":"/_side"`) {
+		t.Errorf("shell = %d %s, want the side page as menu", rec.Code, rec.Body)
+	}
+	if side := halyardPage(h, "/_side", ""); !strings.Contains(side.Body.String(), `"to":"/list/open"`) {
+		t.Errorf("side page = %s, want an entry for the list", side.Body)
 	}
 }
 

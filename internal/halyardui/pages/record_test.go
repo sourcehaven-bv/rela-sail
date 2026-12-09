@@ -19,7 +19,6 @@ type testRec struct {
 	Thumb string
 	Looks []vocab.Look
 	Icon  string
-	Pin   bool
 }
 
 // decodeRec reads block b as a record@1 with its decorations. ok is false
@@ -39,8 +38,7 @@ func decodeRec[B halyard.Block | *halyard.Block](blk B) (testRec, []manifest.Pro
 	_ = json.Unmarshal(raw, &m)
 	r, probs, ok := vocab.DecodeRecordV1(m)
 	return testRec{RecordV1: r, Tone: vocab.DecorTone(b.Decor), Color: vocab.DecorColor(b.Decor),
-		Thumb: vocab.DecorThumb(b.Decor), Looks: vocab.DecorLooks(b.Decor), Icon: vocab.DecorIcon(b.Decor),
-		Pin: vocab.DecorPin(b.Decor)}, probs, ok && b.Type == vocab.TypeRecordV1
+		Thumb: vocab.DecorThumb(b.Decor), Looks: vocab.DecorLooks(b.Decor), Icon: vocab.DecorIcon(b.Decor)}, probs, ok && b.Type == vocab.TypeRecordV1
 }
 
 // leadMarkdown is the Markdown of the lead text@1 block id of p, or "".

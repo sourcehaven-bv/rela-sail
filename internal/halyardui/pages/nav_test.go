@@ -777,9 +777,9 @@ func TestShellFlyoutAndMain(t *testing.T) {
 	cfg := &v1.Config{
 		Lists: map[string]v1.List{"mine": {}, "all": {}, "other": {}},
 		Spaces: []uiconf.Space{{ID: "work", Navigation: []uiconf.NavigationEntry{
-			{Label: "Mine", List: "mine", Open: "flyout"},
-			{Group: "G", Items: []uiconf.NavigationEntry{{Label: "All", List: "all", Weight: "main"}}},
-			{Label: "Search", AppPages: uiconf.AppPages{Search: true}, Weight: "main"},
+			{Label: "Mine", List: "mine", NavPlacement: uiconf.NavPlacement{Open: "flyout"}},
+			{Group: "G", Items: []uiconf.NavigationEntry{{Label: "All", List: "all", NavPlacement: uiconf.NavPlacement{Weight: "main"}}}},
+			{Label: "Search", AppPages: uiconf.AppPages{Search: true}, NavPlacement: uiconf.NavPlacement{Weight: "main"}},
 		}}},
 	}
 	s := Shell(context.Background(), cfg)

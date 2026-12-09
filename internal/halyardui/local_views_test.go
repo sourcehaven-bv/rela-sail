@@ -14,7 +14,7 @@ import (
 )
 
 // viewCaps holds every vocabulary type, so pages keep their lens.
-var viewCaps = strings.Join(append(append([]string{}, vocab.Names...), "nav@1", "halyard-components.sidebar@1"), ",")
+var viewCaps = strings.Join(append(append([]string{}, vocab.Names...), "nav@1"), ",")
 
 // ganttSchema is a self-referential containment schema: project contains
 // project, project has-epic epic. The gantt maps each type's date roles

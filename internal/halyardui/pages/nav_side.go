@@ -47,9 +47,11 @@ type sideBuild struct {
 	// subs are the indexes in page.Markup of the nested groups of the
 	// section being built; section gives them their parent.
 	subs []int
-	// numbered are the entry actions of configured entries, in sidebar
-	// order; the first nine get the keys 1 to 9 (core 10.4).
+	// numbered are the entry actions of the top-level view entries of the
+	// navigation (not in a group), in sidebar order; the first nine get the
+	// keys 1 to 9 (core 10.4). top is set while those are built.
 	numbered []string
+	top      bool
 }
 
 func buildSide(ctx context.Context, in Input) (Built, error) {
@@ -74,7 +76,7 @@ func buildSide(ctx context.Context, in Input) (Built, error) {
 	if err := b.addGroups(); err != nil {
 		return Built{}, err
 	}
-	if len(b.sb.Navigation) == 0 {
+	if !b.configured() {
 		b.addViews()
 	}
 	b.addPiles()
@@ -322,11 +324,13 @@ func (b *sideBuild) addGroups() error {
 		if g.ItemsKey != "" {
 			b.addGenerated(g)
 		} else {
+			b.top = g.Group == ""
 			for _, it := range g.Items {
 				if err := b.addItem(it); err != nil {
 					return err
 				}
 			}
+			b.top = false
 		}
 		part := b.section(g.Group, first)
 		if part == "" && g.ItemsCreate != nil {
@@ -379,12 +383,14 @@ func (b *sideBuild) addItem(it v1.SidebarItem) error {
 			icon = hrefIcon(it.Href)
 		}
 		id := b.itemLabeled("href:"+it.Href, it.Label, icon, b.href(it.Href), badge, tone, badgeLabel)
+		if b.top && isViewHref(it.Href) {
+			b.numbered = append(b.numbered, "go:"+id)
+		}
 		if it.Flyout != nil {
 			// `open: flyout`, such as "Mijn taken": the list opens in the
 			// flyout region, and its rows open beside it there. A client
 			// without flyout@1 opens it as a screen (core 10.2.3).
 			b.inPeek("go:" + id)
-			b.setMain(id, "") // numbered, never main: a main entry opens no region
 			return nil
 		}
 		b.setMain(id, it.Weight)
@@ -392,14 +398,14 @@ func (b *sideBuild) addItem(it v1.SidebarItem) error {
 	return nil
 }
 
-// addViews adds every configured view, one section per kind, for a
-// project whose config has no `navigation:`, so the menu still reaches
-// every view (core 10.6).
+// addViews adds the dashboard and every configured view, one section per
+// kind, for a project whose config has no `navigation:`, so the menu
+// still reaches them (core 10.6). The views get no digit keys.
 func (b *sideBuild) addViews() {
 	cfg := b.in.Config
-	if cfg == nil {
-		return
-	}
+	first := len(b.page.Blocks)
+	b.item("view:dashboard", T(b.in, "Dashboard"), "dashboard", b.href("/dashboard"), -1, "")
+	b.section("", first)
 	b.addViewGroup(T(b.in, "Lists"), "list", "list", viewTitles(cfg.Lists))
 	b.addViewGroup(T(b.in, "Boards"), "kanban", "board", viewTitles(cfg.Kanbans))
 	b.addViewGroup(T(b.in, "Timelines"), "gantt", "gantt", viewTitles(cfg.Gantts))
@@ -415,8 +421,7 @@ func (b *sideBuild) addViews() {
 func (b *sideBuild) addViewGroup(label, prefix, icon string, titles [][2]string) {
 	first := len(b.page.Blocks)
 	for _, t := range titles {
-		id := b.item("view:"+prefix+":"+t[0], t[1], icon, b.href(EntryPath(prefix, t[0])), -1, "")
-		b.setMain(id, "")
+		b.item("view:"+prefix+":"+t[0], t[1], icon, b.href(EntryPath(prefix, t[0])), -1, "")
 	}
 	b.section(label, first)
 }
@@ -441,17 +446,48 @@ func (b *sideBuild) inPeek(id string) {
 }
 
 // setMain makes entry id a main entry, which a phone shows as a tab (core
-// 10.6), when weight is main: its entry action gets weight main. It also
-// numbers the entry (addKeys).
+// 10.6), when weight is main: its entry action gets weight main.
 func (b *sideBuild) setMain(id, weight string) {
+	if weight != weightMain {
+		return
+	}
 	for i := range b.page.Actions {
 		if a := &b.page.Actions[i]; a.ID == "go:"+id {
-			b.numbered = append(b.numbered, a.ID)
-			if weight == weightMain {
-				a.Weight = weightMain
-			}
+			a.Weight = weightMain
 		}
 	}
+}
+
+// viewKinds are the first path segments of the view pages.
+var viewKinds = map[string]bool{"list": true, "kanban": true, "gantt": true, "calendar": true, "grid": true,
+	"sankey": true, "dashboard": true, "document": true, "p": true}
+
+// isViewHref reports whether sidebar href h opens a configured view, such
+// as /list/open: those top-level entries get the digit keys, as the
+// SPA's g-sequences do.
+func isViewHref(h string) bool {
+	segs := strings.Split(strings.TrimPrefix(h, "/"), "/")
+	return len(segs) == 2 && viewKinds[segs[0]] && segs[1] != ""
+}
+
+// configured reports whether the config of the side page's space has a
+// `navigation:`. It reads the config, not GET /_sidebar, which leaves out
+// the entries the user may not see: navigation filtered to nothing is
+// still configured, so it never falls back to listing every view.
+func (b *sideBuild) configured() bool {
+	cfg := b.in.Config
+	if cfg == nil {
+		return true
+	}
+	if len(cfg.Spaces) == 0 {
+		return len(cfg.Navigation) > 0
+	}
+	for _, sp := range cfg.Spaces {
+		if sp.ID == b.space {
+			return len(sp.Navigation) > 0
+		}
+	}
+	return true
 }
 
 // letterKeys are the navigation keys of the built-in entries, by path:

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -15,8 +16,10 @@ import (
 
 	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
+	"github.com/vloothuis-lieuwes/halyard/go/server"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 
@@ -608,8 +611,8 @@ func TestSetSide(t *testing.T) {
 	side := &halyard.Page{}
 	tg, _ = ParseTarget("/s/ops/_side")
 	SetSide(side, tg)
-	if side.Regions != nil || side.Menu != "" {
-		t.Errorf("the side page names a side page: %q %+v", side.Menu, side.Regions)
+	if side.Regions != nil || side.Menu != "/s/ops/_side" {
+		t.Errorf("the side page: menu %q regions %+v, want itself and none", side.Menu, side.Regions)
 	}
 }
 
@@ -737,19 +740,27 @@ func TestSidePageFlyoutMainQuick(t *testing.T) {
 	if a := act(p, "go:href:/list/open"); a == nil || a.Region != "" {
 		t.Errorf("page entry = %+v", a)
 	}
-	// Configured entries get the keys 1 to 9 in sidebar order, the
-	// flyout entry too (core 10.4).
-	keys := map[string]string{}
-	for _, id := range []string{"href:/list/mine", "href:/list/open", "pile-name:Later", "href:/list/other"} {
-		if a := act(p, "go:"+id); a != nil {
-			keys[id] = a.Key
-		}
+	// Core reads the keys and main entries off the entry actions (core
+	// 10.4, 10.6): the top-level view entries get 1 to 9 in sidebar order,
+	// the flyout list too, the pile none; the built-in rows their letters.
+	r, err := action.NewResolver(p)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if keys["href:/list/mine"] != "1" || keys["href:/list/open"] != "2" || keys["pile-name:Later"] != "3" || keys["href:/list/other"] != "4" {
-		t.Errorf("keys = %v", keys)
+	wantKeys := map[string]string{"1": "/s/ops/list/mine?panel=peek", "2": "/s/ops/list/open", "3": "/s/ops/list/other",
+		"s": "/s/ops/search", "a": "/s/ops/analyze", "d": "/s/ops/dashboard"}
+	if got := r.MenuKeys(); !maps.Equal(got, wantKeys) {
+		t.Errorf("menu keys = %v, want %v", got, wantKeys)
 	}
-	if a := act(p, "go:search"); a == nil || a.Key != "s" {
-		t.Errorf("search entry = %+v", a)
+	var mains []string
+	for _, e := range r.MainEntries() {
+		mains = append(mains, e.Path)
+	}
+	if !slices.Equal(mains, []string{"/s/ops/list/open", "/s/ops/pile/Later"}) {
+		t.Errorf("main entries = %v", mains)
+	}
+	if probs := server.CheckMenu(p); len(probs) > 0 {
+		t.Errorf("menu problems: %v", probs)
 	}
 	q := act(p, "quick:ticket")
 	if q == nil || q.Kind != halyard.KindOpen || q.Weight != "main" || q.Intent != "task" ||
@@ -807,5 +818,38 @@ func TestShellFlyoutAndMain(t *testing.T) {
 	s := Shell(context.Background(), cfg)
 	if s.Menu != "/s/work/_side" || len(s.Regions) != 1 || s.Regions[0].ID != PeekRegion || s.Regions[0].Type != vocab.TypeFlyoutV1 {
 		t.Errorf("shell menu %q regions %+v", s.Menu, s.Regions)
+	}
+}
+
+// A project without `navigation:` lists the dashboard and every view on
+// the side page, one section per kind, without digit keys. Navigation that
+// the user's permissions filter to nothing is still configured: the side
+// page then lists no views (second half).
+func TestSideViewsWithoutNavigation(t *testing.T) {
+	api := &fakeAPI{gets: map[string]any{"/api/v1/_sidebar": v1.SidebarResponse{}}}
+	cfg := &v1.Config{Lists: map[string]v1.List{"b": beeList(), "a": {}}, Gantts: map[string]uiconf.Gantt{"k": {}}}
+	p := build(t, api, cfg, "/_side").Page
+	var got []string
+	for _, b := range contentBlocks(p) {
+		if a := act(p, "go:"+b.ID); a != nil {
+			got = append(got, b.Label+"="+a.To+"/"+a.Key)
+		}
+	}
+	want := []string{"Dashboard=/dashboard/d", "a=/list/a/", "Bees=/list/b/", "k=/gantt/k/"}
+	for _, w := range want {
+		if !slices.Contains(got, w) {
+			t.Errorf("side entries %v lack %q", got, w)
+		}
+	}
+	if i, j := slices.Index(got, "a=/list/a/"), slices.Index(got, "Bees=/list/b/"); i > j {
+		t.Errorf("views out of id order: %v", got)
+	}
+
+	cfg.Navigation = []uiconf.NavigationEntry{{Label: "Hidden", List: "a"}}
+	p = build(t, api, cfg, "/_side").Page
+	for _, b := range contentBlocks(p) {
+		if strings.HasPrefix(b.ID, "view:") {
+			t.Errorf("views listed although navigation is configured: %s", b.ID)
+		}
 	}
 }

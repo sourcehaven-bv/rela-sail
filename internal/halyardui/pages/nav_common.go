@@ -271,10 +271,15 @@ func strProp(v any) string {
 
 // SetSide gives p the side page of its space as its menu (core 10.6):
 // /_side, or /s/<space>/_side for a page in a space, and the flyout when p
-// declares no regions. The side page itself gets neither. The provider
-// calls it for every page, so routes need not.
+// declares no regions. The side page names itself, so as a screen it shows
+// its own space's menu, and gets no regions. The provider calls it for
+// every page, so routes need not.
 func SetSide(p *halyard.Page, t Target) {
-	if p == nil || (len(t.Segs) == 1 && t.Segs[0] == "_side") {
+	if p == nil {
+		return
+	}
+	if len(t.Segs) == 1 && t.Segs[0] == "_side" {
+		p.Menu = sidePath(t)
 		return
 	}
 	if p.Menu == "" {

@@ -1,0 +1,18 @@
+.DS_Store
+/rela-sail
+bin/
+coverage.out
+*.log
+*.tsbuildinfo
+node_modules/
+
+# Local cross-repo workspace; copy go.work.example to go.work
+go.work
+go.work.sum
+
+# Halyard web client build; rebuilt by just build-web
+internal/halyardui/web/dist/*
+!internal/halyardui/web/dist/.gitkeep
+
+# rela project cache
+.rela/

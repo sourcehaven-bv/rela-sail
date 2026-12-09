@@ -1,0 +1,43 @@
+# rela-sail
+
+rela-sail is a web UI for [rela](https://github.com/Sourcehaven-BV/rela) built
+on [Halyard](https://github.com/vloothuis-lieuwes/halyard). It runs rela's HTTP
+server with the Halyard UI: the Halyard API at `/api/halyard/` next to rela's
+own API, and the embedded web client at `/`.
+
+## How it relates to rela and Halyard
+
+- rela-sail is a separate Go module. It imports rela only through rela's
+  public `pkg/` packages (`pkg/relaserver`, `pkg/uihost`, `pkg/uihost/uiconf`,
+  `pkg/apiwire/v1` and others), as decided in rela's DEC-QN21QLD. It never
+  imports `rela/internal/...`.
+- rela owns identity, access control, validation and storage. rela-sail turns
+  the project into Halyard pages and submits.
+- Halyard supplies the page protocol (Go module `halyard/go`) and the web
+  client runtime (npm package `@sourcehaven/halyard`). The components come from
+  `halyard-components`.
+
+## Build and run
+
+Requirements: Go (see `go.mod`), Node.js 22 and
+[just](https://github.com/casey/just).
+
+```bash
+just build             # web client, then bin/rela-sail
+bin/rela-sail -project /path/to/project
+```
+
+The flags and environment are those of `rela-server`, for example
+`-project`, `-port`, `-bind` and `-allowed-origin`. Build with
+`-tags postgres` for a PostgreSQL-backed project.
+
+## Working across repositories
+
+`go.mod` pins rela at a specific commit. For work that changes rela and
+rela-sail together, use a Go workspace:
+
+```bash
+cp go.work.example go.work   # edit the rela path if your checkout differs
+```
+
+`go.work` is not committed.

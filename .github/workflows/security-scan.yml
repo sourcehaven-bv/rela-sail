@@ -1,0 +1,199 @@
+# Manual run: gh workflow run security-scan.yml
+name: Scheduled security scan
+
+# Weekly secret scanning over the full history (gitleaks), SAST (semgrep),
+# dependency CVE checks for Go and npm (osv-scanner) and reachable Go
+# vulnerabilities (govulncheck). Adapted from rela's security-scan.yml.
+#
+# Scheduled, not on pull_request: a finding in code that is already merged
+# is not a defect of the PR in flight, so it must not block it.
+#
+# This repo is public, so issues, job logs and artifacts are public too.
+# Details (file, line, rule) go to code scanning via SARIF, which only users
+# with write access can see. The tracking issue per tool ("Security scan:
+# <tool> findings") carries counts and links only, except for osv-scanner,
+# whose advisories are public anyway. Later runs update the issue; the first
+# clean run closes it. A govulncheck finding fails its job.
+#
+# False positives:
+#   gitleaks     .gitleaksignore (fingerprints)
+#   semgrep      `nosemgrep` comment, or SEMGREP_EXCLUDE_RULES below
+#   osv-scanner  osv-scanner.toml ([[IgnoredVulns]] with reason)
+
+on:
+  schedule:
+    - cron: "0 7 * * 1" # Mondays 07:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: "8.30.1"
+  SEMGREP_VERSION: "1.188.0"
+  OSV_SCANNER_VERSION: "2.7.1"
+  GOVULNCHECK_VERSION: "v1.10.0"
+  # Space-separated semgrep rule ids to skip, for rules that are wrong for
+  # this codebase as a whole. Prefer `nosemgrep` on the line otherwise.
+  SEMGREP_EXCLUDE_RULES: ""
+
+jobs:
+  scan:
+    name: Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks scans the full history
+          persist-credentials: false
+
+      - name: Install scanners
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          gh release download "v$GITLEAKS_VERSION" -R gitleaks/gitleaks \
+            -p "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            -p "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          gh release download "v$OSV_SCANNER_VERSION" -R google/osv-scanner \
+            -p osv-scanner_linux_amd64 -p osv-scanner_SHA256SUMS
+          grep " osv-scanner_linux_amd64\$" osv-scanner_SHA256SUMS | sha256sum -c -
+          mv osv-scanner_linux_amd64 osv-scanner && chmod +x osv-scanner
+          pipx install "semgrep==$SEMGREP_VERSION"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: gitleaks (secrets, full history)
+        run: |
+          gitleaks git --redact --no-banner --exit-code 0 \
+            --report-format sarif --report-path gitleaks.sarif .
+
+      - name: semgrep (SAST, p/default, severity ERROR)
+        run: |
+          excludes=()
+          for rule in $SEMGREP_EXCLUDE_RULES; do excludes+=(--exclude-rule "$rule"); done
+          semgrep scan --config p/default --severity ERROR --metrics off \
+            --quiet --sarif --output semgrep.sarif "${excludes[@]}" .
+
+      - name: osv-scanner (SCA, go.mod and package-lock.json)
+        run: |
+          # Exit 1 means vulnerabilities found; counted from the SARIF below.
+          osv-scanner scan source -r --format sarif --output-file osv-scanner.sarif . || [ $? -eq 1 ]
+          osv-scanner scan source -r --format markdown --output-file osv-scanner.md . || [ $? -eq 1 ]
+
+      - name: Upload gitleaks to code scanning
+        if: always() && hashFiles('gitleaks.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: gitleaks.sarif
+          category: gitleaks
+
+      - name: Upload semgrep to code scanning
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+      - name: Upload osv-scanner to code scanning
+        if: always() && hashFiles('osv-scanner.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: osv-scanner.sarif
+          category: osv-scanner
+
+      - name: Open, update or close tracking issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          alerts_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/security/code-scanning"
+          gh label create security --color B60205 --description "Security-related issue" --force >/dev/null
+          gh label create automated --color EDEDED --description "Filed by an automated job" --force >/dev/null
+
+          report() {
+            local tool=$1 sarif=$2 details=${3:-}
+            local title="Security scan: $tool findings"
+            local count body existing previous
+            # Results silenced in code (e.g. `nosemgrep`) stay in the SARIF
+            # with a non-empty `suppressions` array; do not count them.
+            count=$(jq '[.runs[].results[] | select((.suppressions // []) | length == 0)] | length' "$sarif")
+            echo "$tool: $count finding(s)" | tee -a "$GITHUB_STEP_SUMMARY"
+            # Only issues this workflow filed: anyone can open an issue with
+            # this title.
+            existing=$(gh issue list --state open --label security --search "\"$title\" in:title" \
+              --json number,title,author \
+              | jq -r --arg title "$title" '
+                  [ .[] | select(.title == $title)
+                        | select(.author.login == "app/github-actions") ][0].number // empty')
+
+            if [ "$count" -eq 0 ]; then
+              if [ -n "$existing" ]; then
+                gh issue close "$existing" --comment "No $tool findings in $run_url. Closing."
+              fi
+              return
+            fi
+
+            body="<!-- count:$count -->
+          The scheduled security scan found **$count** $tool finding(s).
+
+          - Run: $run_url
+          - Details (write access needed): $alerts_url
+
+          Triage each finding: fix it, or mark it as a false positive (see the header of \`.github/workflows/security-scan.yml\`). This issue is updated by later runs and closed by the first clean run.${details:+
+
+          $details}"
+
+            if [ -z "$existing" ]; then
+              gh issue create --title "$title" --label security,automated --body "$body"
+              return
+            fi
+            previous=$(gh issue view "$existing" --json body --jq '.body' | sed -n 's/^<!-- count:\([0-9]*\) -->$/\1/p')
+            gh issue edit "$existing" --body "$body"
+            if [ "$previous" != "$count" ]; then
+              gh issue comment "$existing" --body "Findings changed from ${previous:-?} to $count in $run_url."
+            fi
+          }
+
+          report gitleaks gitleaks.sarif
+          report semgrep semgrep.sarif
+          osv_details=""
+          if [ -f osv-scanner.md ]; then
+            osv_details="<details><summary>osv-scanner output</summary>
+
+          $(head -c 50000 osv-scanner.md)
+
+          </details>"
+          fi
+          report osv-scanner osv-scanner.sarif "$osv_details"
+
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # go install checks the module against the Go checksum database.
+      - name: Install govulncheck
+        run: go install "golang.org/x/vuln/cmd/govulncheck@$GOVULNCHECK_VERSION"
+
+      - name: Run govulncheck (fails on a reachable vulnerability)
+        run: |
+          govulncheck ./...
+          govulncheck -tags postgres ./...

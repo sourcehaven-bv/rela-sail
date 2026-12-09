@@ -18,3 +18,14 @@ app.asset = w.asset;
 app.footer = () => html`<hyc-theme-switch></hyc-theme-switch>`;
 app.server = w.base;
 await import("@sourcehaven/halyard/lit/app");
+
+// The inspection toolbar: always in development, and in a production build
+// once the URL has `?inspect` (kept for the tab; `?inspect=0` turns it off).
+const inspectParam = new URLSearchParams(location.search).get("inspect");
+if (inspectParam !== null) {
+  if (inspectParam === "0") sessionStorage.removeItem("halyard-inspect");
+  else sessionStorage.setItem("halyard-inspect", "1");
+}
+if (import.meta.env.DEV || sessionStorage.getItem("halyard-inspect") === "1") {
+  void import("@sourcehaven/halyard/lit/inspect");
+}

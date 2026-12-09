@@ -1,0 +1,315 @@
+package pages
+
+import (
+	"context"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+
+	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
+)
+
+// sidePath is the path of the side page for a screen at t: the side page
+// of t's space, so switching space switches the sidebar.
+func sidePath(t Target) string {
+	if t.Space != "" {
+		return "/s/" + url.PathEscape(t.Space) + "/_side"
+	}
+	return "/_side"
+}
+
+// SidebarRegion is the id of the sidebar region; SidebarType its type, a
+// halyard-components region that shows a nav@1 page.
+const (
+	SidebarRegion = "nav"
+	SidebarType   = vocab.TypeSidebarV1
+)
+
+// PeekRegion is the id of the flyout region; PeekType its type. A sidebar
+// entry with `open: flyout`, such as "Mijn taken", opens its list there.
+// Navigation from it resets the screen stack.
+const (
+	PeekRegion = "peek"
+	PeekType   = vocab.TypeFlyoutV1
+)
+
+// sidebar is the region list of a screen whose sidebar shows path: the
+// sidebar and the flyout. Every screen declares the flyout, so a nav entry
+// that names it opens there on every screen (core 10.2.3). A client
+// without flyout@1 opens such an entry as a screen.
+func sidebar(path string) []halyard.Region {
+	return []halyard.Region{{ID: SidebarRegion, Type: SidebarType, Path: path}, {ID: PeekRegion, Type: PeekType}}
+}
+
+// InspectorRegion is the id of the trailing details panel; InspectorType
+// its type. Navigation from it pushes onto the screen stack.
+const (
+	InspectorRegion = "inspector"
+	InspectorType   = vocab.TypeInspectorV1
+)
+
+// withInspector adds the inspector region to p's regions. An open action
+// that names InspectorRegion opens its page there; a client without
+// inspector@1 opens it as a screen (core 10.2.3).
+func withInspector(p *halyard.Page) *halyard.Page {
+	p.Regions = append(p.Regions, halyard.Region{ID: InspectorRegion, Type: InspectorType})
+	return p
+}
+
+// panelParam marks the path of a page opened in a region: "1" in the
+// inspector, panelPeek in the flyout. The router gives such a page an
+// "Open as page" action to the same path without it.
+const (
+	panelParam = "panel"
+	panelPeek  = "peek"
+)
+
+// inPanel makes open action a open its page in the inspector region, with
+// panelParam on its path.
+func inPanel(a halyard.Action) halyard.Action {
+	return inRegion(a, InspectorRegion, "1")
+}
+
+// inPanelOf is inPanel for an action of the page at t: when t is open in
+// the flyout, a opens its page in the flyout too, beside the page at t
+// (vocabulary section 17).
+func inPanelOf(t Target, a halyard.Action) halyard.Action {
+	if t.Query.Get(panelParam) == panelPeek {
+		return inRegion(a, PeekRegion, panelPeek)
+	}
+	return inPanel(a)
+}
+
+// inRegion makes open action a open its page in region, with panelParam
+// set to mark on its path.
+func inRegion(a halyard.Action, region, mark string) halyard.Action {
+	a.Region = region
+	sep := "?"
+	if strings.Contains(a.To, "?") {
+		sep = "&"
+	}
+	a.To += sep + panelParam + "=" + mark
+	return a
+}
+
+// peekPath is path marked as opened in the flyout.
+func peekPath(path string) string {
+	return inRegion(halyard.Action{To: path}, PeekRegion, panelPeek).To
+}
+
+// withPanel gives p the sidebar of t's space and the inspector region.
+func withPanel(p *halyard.Page, t Target) *halyard.Page {
+	return withInspector(withSide(p, t))
+}
+
+// openAsPage is the page action of a page opened in the inspector: it
+// opens the same path, without panelParam, as a screen.
+func openAsPage(l Lang, t Target) halyard.Action {
+	q := cloneQuery(t.Query)
+	q.Del(panelParam)
+	return halyard.Action{Kind: halyard.KindOpen, ID: "open-page", Label: T(l, "Open as page"),
+		Scope: halyard.Scope{Level: halyard.LevelPage}, To: queryWith(formPath(t), q)}
+}
+
+// withSide gives p the sidebar of t's space (core 10.2). The Halyard
+// binding removes the region for a client without sidebar@1.
+func withSide(p *halyard.Page, t Target) *halyard.Page {
+	p.Regions = sidebar(sidePath(t))
+	return p
+}
+
+// inSpace is href inside space: "/s/<space>" before it. An empty space
+// leaves href as it is. The dashboard's href "/" becomes "/dashboard".
+func inSpace(space, href string) string {
+	if href == "/" {
+		href = "/dashboard"
+	}
+	if space == "" {
+		return href
+	}
+	return "/s/" + url.PathEscape(space) + href
+}
+
+// validPath reports whether p passes the core 10.1 path rules: a leading
+// "/", no "//" at the start, no control characters, no fragment, at most
+// 2048 bytes.
+func validPath(p string) bool {
+	if p == "" || len(p) > maxPathBytes || !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") ||
+		strings.Contains(p, "#") {
+
+		return false
+	}
+	for _, r := range p {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// navAction is the navigation action of block id to path to.
+func navAction(id, label, block, to string) halyard.Action {
+	return halyard.Action{Kind: halyard.KindOpen,
+		ID: id, Label: label, To: to,
+		Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: block}},
+	}
+}
+
+// pageNav is a page-level navigation action.
+func pageNav(id, label, to string) halyard.Action {
+	return halyard.Action{Kind: halyard.KindOpen, ID: id, Label: label, To: to,
+		Scope: halyard.Scope{Level: halyard.LevelPage}}
+}
+
+// toneOf maps a rela status tone (dataentryconfig.NavStatusTone*) to a
+// vocabulary tone: error is danger, warning is warning, info and new are
+// info, success is success. Anything else is neutral.
+func toneOf(relaTone string) string {
+	switch relaTone {
+	case "error", "danger":
+		return vocab.ToneDanger
+	case "warning":
+		return vocab.ToneWarning
+	case "info", "new":
+		return vocab.ToneInfo
+	case "success", "done":
+		return vocab.ToneSuccess
+	}
+	return vocab.ToneNeutral
+}
+
+// relaIcons maps rela's icon names to the vocabulary icon set (vocabulary
+// section 10). A name without an entry draws no icon.
+var relaIcons = map[string]string{
+	"inbox": "inbox", "search": "search", "warning": "bell", "list": "list", "bug": "bug",
+	"star": "star", "settings": "settings", "help": "document", "history": "clock",
+	"checklist": "list", "workflow": "flow", "calendar": "calendar", "gantt": "timeline",
+	"timeline": "timeline", "kanban": "board", "board": "board", "dashboard": "dashboard",
+	"home": "home", "chart": "chart", "document": "document", "file": "document",
+	"folder": "folder", "link": "link", "lock": "lock", "user": "user", "users": "users",
+	"tag": "tag", "archive": "archive", "trash": "trash", "bell": "bell", "clock": "clock",
+	"table": "table", "grid": "table", "plus": "plus", "pile": "archive", "bookmark": "star",
+	"cloud": "folder", "apps": "dashboard", "rocket": "flow", "milestone": "timeline",
+	"idea": "star", "layers": "folder", "sankey": "chart", "graph": "chart",
+}
+
+// iconOf is the vocabulary icon for rela's icon name.
+func iconOf(relaIcon string) string { return relaIcons[relaIcon] }
+
+// hrefIcon guesses the icon of a nav entry from its href, as the SPA
+// derives one when the config names none.
+func hrefIcon(href string) string {
+	seg := strings.SplitN(strings.TrimPrefix(href, "/"), "/", 2)[0]
+	switch seg {
+	case "list":
+		return "list"
+	case "kanban":
+		return "board"
+	case "calendar":
+		return "calendar"
+	case "gantt":
+		return "timeline"
+	case "grid":
+		return "table"
+	case "sankey":
+		return "chart"
+	case "dashboard", "":
+		return "dashboard"
+	case "document":
+		return "document"
+	case "entity", "p":
+		return "document"
+	}
+	return ""
+}
+
+// ids makes block ids unique: a repeat of base gets ":2", ":3" and so on.
+type ids map[string]int
+
+func (m ids) next(base string) string {
+	n := m[base]
+	m[base] = n + 1
+	if n == 0 {
+		return base
+	}
+	return base + ":" + strconv.Itoa(n+1)
+}
+
+// queryWith is path p with q, sorted by key.
+func queryWith(p string, q url.Values) string {
+	if len(q) == 0 {
+		return p
+	}
+	return p + "?" + q.Encode()
+}
+
+// atoiOr is the positive integer s, or def.
+func atoiOr(s string, def int) int {
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 1 {
+		return def
+	}
+	return n
+}
+
+// strProp is v as display text: a string as it is, a list joined with ", ",
+// anything else through valueText.
+func strProp(v any) string {
+	switch t := v.(type) {
+	case []any:
+		parts := make([]string, 0, len(t))
+		for _, x := range t {
+			parts = append(parts, strProp(x))
+		}
+		return strings.Join(parts, ", ")
+	case bool:
+		if t {
+			return "yes"
+		}
+		return "no"
+	case float64:
+		return strconv.FormatFloat(t, 'f', -1, 64)
+	}
+	return valueText(v)
+}
+
+// SetSide gives p the sidebar when p declares no regions: /_side, or
+// /s/<space>/_side for a page in a space. The side page itself gets none.
+// The provider calls it for every page, so routes need not; the binding
+// removes the region for a client without sidebar@1 (core 10.2).
+func SetSide(p *halyard.Page, t Target) {
+	if p == nil || p.Regions != nil || (len(t.Segs) == 1 && t.Segs[0] == "_side") {
+		return
+	}
+	p.Regions = sidebar(sidePath(t))
+}
+
+// spaceCreateActions are the SPA's "Create" menu of a page in in's space:
+// one task action per type the space offers (`create:` in the space
+// config, as GET /_sidebar answers it for the user), to the type's create
+// form or else its default form. Each carries props.menu "Create", in the
+// interface language, so a client can group them. A failed read offers
+// none.
+func spaceCreateActions(ctx context.Context, in Input) []halyard.Action {
+	if in.Config == nil || len(in.Config.Spaces) == 0 {
+		return nil
+	}
+	sb, err := getJSON[v1.SidebarResponse](ctx, in.API, sidebarPath(in.Target.Space))
+	if err != nil {
+		return nil
+	}
+	var out []halyard.Action
+	for _, c := range sb.Create {
+		to := "/new/" + url.PathEscape(c.Type)
+		if c.Form != "" {
+			to = EntryPath("form", c.Form)
+		}
+		out = append(out, halyard.Action{Kind: halyard.KindOpen, ID: "create:" + c.Type, Label: orStr(c.Label, c.Type),
+			Scope: halyard.Scope{Level: halyard.LevelPage}, To: inSpace(in.Target.Space, to), Intent: "task",
+			Props: map[string]any{"menu": T(ctx, "Create")}})
+	}
+	return out
+}

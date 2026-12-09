@@ -1,0 +1,937 @@
+package pages
+
+import (
+	"context"
+	"maps"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/server"
+
+	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
+	"github.com/Sourcehaven-BV/rela/pkg/uihost"
+)
+
+// Block and markup ids of the entity page.
+const (
+	entityBlock   = "entity"
+	presenceBlock = "presence"
+	bodyBlock     = "body"
+	propsTab      = "tab:props"
+	commentsTab   = "tab:comments"
+)
+
+// maxPeople is the vocabulary cap on presence@1 people.
+const maxPeople = 50
+
+// entityCtx is what one build of an entity page read.
+type entityCtx struct {
+	in     Input
+	schema *v1.Schema
+	typ    string
+	def    v1.EntityType
+	plural string
+	// addr is the entity address from the path, face included.
+	addr string
+	view *v1.ViewResponse
+	e    *v1.Entity
+	// past is true for a read at an earlier instant: nothing is editable.
+	past bool
+	// comments are the comments the build read, if rela keeps any.
+	comments []comment
+	// rowRefs are the rows of rows properties by block id.
+	rowRefs map[string]rowRef
+	// hasComments is set when rela keeps comments for the entity and the
+	// page read them; the page then watches the thread.
+	hasComments bool
+	// commands are the commands rela offers on the page, by id.
+	commands map[string]command
+}
+
+// EntityPath is the Halyard path of the entity of type typ and address addr,
+// inside the space of in. A type with a custom entity page opens there, as
+// the SPA does; else the generic entity page.
+func EntityPath(in Input, typ, addr string) string {
+	return inSpace(in.Target.Space, entityRel(in.Config, typ)+url.PathEscape(addr))
+}
+
+// entityRel is the space-relative path prefix of an entity of type typ,
+// up to and including the "/" before its address.
+func entityRel(cfg *v1.Config, typ string) string {
+	if page := entityPageOf(cfg, typ); page != "" {
+		return "/p/" + url.PathEscape(page) + "/"
+	}
+	return "/entity/" + url.PathEscape(typ) + "/"
+}
+
+// entityPageOf is the id of the first custom page, by id, that shows one
+// entity of type typ; empty when there is none.
+func entityPageOf(cfg *v1.Config, typ string) string {
+	if cfg == nil {
+		return ""
+	}
+	for _, id := range slices.Sorted(maps.Keys(cfg.Pages)) {
+		if cfg.Pages[id].EntityType == typ {
+			return id
+		}
+	}
+	return ""
+}
+
+// loadEntity reads the schema and the entity view for in. An unknown type,
+// a missing and a hidden entity are all [server.ErrNotFound].
+func loadEntity(ctx context.Context, in Input, typ, addr string) (*entityCtx, error) {
+	schema, err := in.Reads.Schema(ctx)
+	if err != nil {
+		return nil, ReadError(err)
+	}
+	def, ok := schema.Entities[typ]
+	if !ok || def.Plural == "" {
+		return nil, server.ErrNotFound
+	}
+	view, err := readView(ctx, in.API, typ, addr, in.Target.Read)
+	if err != nil {
+		return nil, ReadError(err)
+	}
+	return &entityCtx{
+		in: in, schema: schema, typ: typ, def: def, plural: def.Plural, addr: addr,
+		view: view, e: &view.Entry, past: in.Target.Read.AsOf != "",
+	}, nil
+}
+
+// writeAddr is the address of the face on screen, for a write. rela
+// refuses a write on a bare id when the entity has more than one face
+// (face_required), so a write names the face the page shows.
+func (ec *entityCtx) writeAddr() string {
+	if face, _ := ec.servedFace(); face != "" && !strings.Contains(ec.addr, "@") {
+		return ec.addr + "@" + face
+	}
+	return ec.addr
+}
+
+func buildEntity(ctx context.Context, in Input) (Built, error) {
+	ec, err := loadEntity(ctx, in, in.Args["type"], in.Args["id"])
+	if err != nil {
+		return Built{}, err
+	}
+	pg := ec.page(ctx)
+	b := Built{Page: pg.page, Submit: (&entitySubmit{ec: ec, fields: pg.fields, edges: pg.edges, links: pg.links, files: pg.files,
+		autos: pg.autos}).submit}
+	if !ec.past {
+		b.Live = []uihost.LiveSub{
+			{Key: "view", Path: entityViewPath(ec.typ, ec.addr, in.Target.Read)},
+			{Key: "presence", Path: presencePath(ec.plural, ec.writeAddr())},
+		}
+		if ec.hasComments {
+			b.Live = append(b.Live, uihost.LiveSub{Key: "comments", Path: commentsPath(ec.typ, ec.addr)})
+		}
+	}
+	return b, nil
+}
+
+// fieldRef is what a field action edits: the property and its input kind.
+type fieldRef struct {
+	prop v1.PropertyDef
+	kind propKind
+}
+
+// pageBuild collects the parts of an entity page.
+type pageBuild struct {
+	page   *halyard.Page
+	fields map[string]fieldRef
+	// tabs in display order, each with its blocks.
+	tabs []tabBuild
+	// edges are the unlinkable rows by block id; links the linkable
+	// sections by markup id.
+	edges map[string]relEdge
+	links map[string]sectionRel
+	// files are the attachment blocks by block id.
+	files map[string]fileRef
+	// autos are the autosave forms of the properties sections by action id.
+	autos map[string]autoForm
+}
+
+type tabBuild struct {
+	id, label string
+	count     int64
+	blocks    []halyard.Block
+	groups    []halyard.Markup
+	// forms are the autosave forms of the tab's properties sections.
+	forms []halyard.Markup
+}
+
+func (ec *entityCtx) title() string {
+	if ec.e.Title != "" {
+		return ec.e.Title
+	}
+	if s, ok := ec.e.Properties[ec.def.Primary].(string); ok && s != "" {
+		return s
+	}
+	return ec.e.ID
+}
+
+func (ec *entityCtx) typeLabel() string {
+	if ec.def.Label != "" {
+		return ec.def.Label
+	}
+	return humanize(ec.typ)
+}
+
+// editable reports whether the user may write property name: rela allows
+// updates and the field verdict does not refuse it.
+func (ec *entityCtx) editable(name string) bool {
+	return !ec.past && writable(ec.e, name)
+}
+
+func writable(e *v1.Entity, name string) bool {
+	if !e.Actions["update"] {
+		return false
+	}
+	if e.FieldAffordances == nil {
+		return true
+	}
+	f, ok := (*e.FieldAffordances)[name]
+	return !ok || f.Writable == nil || *f.Writable
+}
+
+func (ec *entityCtx) versions() map[string]string {
+	if ec.e.Versions == nil {
+		return nil
+	}
+	return ec.e.Versions.Properties
+}
+
+func (ec *entityCtx) page(ctx context.Context) *pageBuild {
+	title := ec.title()
+	pb := &pageBuild{
+		page: &halyard.Page{
+			Title: title, Subject: entityBlock, Lens: vocab.TypeItemV1,
+			Classes: map[string]halyard.Class{},
+		},
+		fields: map[string]fieldRef{},
+	}
+	// presence@1 is a lead block: it stands before the header.
+	if av, ok := ec.presence(ctx); ok {
+		pb.page.Blocks = append(pb.page.Blocks, av)
+	}
+	pb.page.Blocks = append(pb.page.Blocks, ec.header(pb))
+	if n, ok := ec.faceNotice(); ok {
+		pb.page.Blocks = append(pb.page.Blocks, n)
+	}
+	commentable := ec.def.Commentable || ec.e.CommentCount != nil
+	if commentable {
+		// The body's marks (core 3.1) need the thread before the sections.
+		ec.comments, ec.hasComments = readComments(ctx, ec.in.API, ec.typ, ec.addr)
+	}
+	ec.sections(pb)
+	ec.changesSection(ctx, pb)
+	if commentable {
+		ec.commentsTab(ctx, pb)
+	}
+	pb.layout()
+	ec.toolbar(ctx, pb)
+	ec.fieldActions(pb)
+	for _, c := range ec.rowClasses(pb) {
+		id := "open:" + strings.TrimPrefix(c, "t:")
+		t := c[2:]
+		pb.page.Actions = append(pb.page.Actions, halyard.Action{Kind: halyard.KindOpen,
+			ID: id, Label: T(ctx, "Open"),
+			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{
+				Selector: map[string]string{"class": c}}},
+			To: inSpace(ec.in.Target.Space, entityRel(ec.in.Config, t)+"{props.key}"),
+		})
+	}
+	return pb
+}
+
+// header is the subject block: the title, the key, the primary property
+// as an editable field, then the type, the lease and the face as fields.
+func (ec *entityCtx) header(pb *pageBuild) halyard.Block {
+	h := rec{Key: ec.e.ID, Fields: []baseline.Field{}}
+	b := halyard.Block{ID: entityBlock, Type: vocab.TypeRecordV1, Label: ec.title()}
+	if p := ec.def.Primary; p != "" {
+		f := baseline.Field{Label: propLabel(ec.def.Properties[p], p),
+			Value: displayValue(ec.in.Lang, ec.schema, ec.def.Properties[p], ec.e.Properties[p])}
+		if ec.editable(p) && pb.addField(ec, p, "") {
+			f.Field = p
+			b.Class = entityBlock
+			pb.page.Classes[entityBlock] = halyard.Class{Edit: []string{p}}
+			if t := ec.versions()[p]; t != "" {
+				b.V = map[string]string{p: t}
+			}
+		}
+		// The primary value is the header's label already; a field with the
+		// same text draws it twice (as body text on iOS). The field action
+		// and the class's edit entry stay, so the title can still be edited
+		// on the header.
+		if f.Value != b.Label {
+			h.Fields = append(h.Fields, f)
+		}
+	}
+	// These keys start with _ so they cannot clash with a property's key.
+	h.field("_kind", T(ec.in, "Kind"), ec.typeLabel())
+	if l := ec.e.Lease; l != nil {
+		h.field("_lease", T(ec.in, "Lease"), leaseText(ec.in.Lang, l))
+		h.Tone = vocab.ToneWaiting
+	}
+	if o := ec.view.Entry.World; o != nil && o.Via == "fallback-default" {
+		h.field("_face", T(ec.in, "Face"), T(ec.in, "Shown from the default face"))
+	}
+	b.Props, b.Decor = h.props(), h.decor()
+	return b
+}
+
+func leaseText(lang Lang, l *v1.EntityLease) string {
+	who := l.User
+	if l.Tool != "" {
+		who += " (" + l.Tool + ")"
+	}
+	if l.Label != "" {
+		return Tf(lang, "Being edited by %s: %s", who, l.Label)
+	}
+	return Tf(lang, "Being edited by %s", who)
+}
+
+// addField records property name as editable on the page and reports
+// whether it has an input kind a field action can offer.
+func (pb *pageBuild) addField(ec *entityCtx, name, widget string) bool {
+	prop, ok := ec.def.Properties[name]
+	if !ok {
+		return false
+	}
+	k := kindOf(ec.schema, prop, widget)
+	if k == kindFile || k == kindNone || k == kindExternalRef {
+		return false
+	}
+	if old, seen := pb.fields[name]; seen {
+		return old.kind == k
+	}
+	pb.fields[name] = fieldRef{prop: prop, kind: k}
+	return true
+}
+
+// presence is the presence@1 block of the other viewers rela reports, if
+// any. Page reads never register presence: the page's stream does that.
+func (ec *entityCtx) presence(ctx context.Context) (halyard.Block, bool) {
+	if ec.past {
+		return halyard.Block{}, false
+	}
+	pr := readPresence(ctx, ec.in.API, ec.plural, ec.writeAddr())
+	if len(pr.Viewers) == 0 && pr.More == 0 {
+		return halyard.Block{}, false
+	}
+	av := vocab.PresenceV1{People: []vocab.Person{}}
+	for _, v := range pr.Viewers {
+		if len(av.People) == maxPeople-1 {
+			break
+		}
+		av.People = append(av.People, vocab.Person{Name: v.User, Detail: v.Tool, Agent: isAgentTool(v.Tool)})
+	}
+	if rest := pr.More + len(pr.Viewers) - len(av.People); rest > 0 {
+		av.People = append(av.People, vocab.Person{Name: strconv.Itoa(rest) + " more"})
+	}
+	return halyard.Block{ID: presenceBlock, Type: vocab.TypePresenceV1, Label: T(ctx, "Also here"), Props: av.Encode()}, true
+}
+
+func isAgentTool(tool string) bool {
+	t := strings.ToLower(tool)
+	return strings.Contains(t, "agent") || strings.Contains(t, "mcp") || strings.Contains(t, "claude")
+}
+
+// sections turns the view's sections into tabs: the sections without a
+// heading go to the Properties tab, each section with a heading is a tab of
+// its own.
+func (ec *entityCtx) sections(pb *pageBuild) {
+	props := tabBuild{id: propsTab, count: -1}
+	for i, s := range ec.view.Sections {
+		var blocks []halyard.Block
+		var groups, forms []halyard.Markup
+		switch s.Display {
+		case "properties":
+			blocks, forms = ec.propertiesBlocks(pb, i, s)
+		case "content":
+			blocks = append(blocks, ec.bodyBlock(pb, s))
+		default:
+			blocks, groups = ec.rowBlocks(pb, i, s)
+			section := ""
+			if s.Heading != "" {
+				section = "tab:" + ec.sectionKey(i)
+			}
+			ec.relationActions(pb, i, section, blocks)
+		}
+		if s.Heading == "" {
+			props.blocks = append(props.blocks, blocks...)
+			props.groups = append(props.groups, groups...)
+			props.forms = append(props.forms, forms...)
+			continue
+		}
+		t := tabBuild{id: "tab:" + ec.sectionKey(i), label: s.Heading, blocks: blocks, groups: groups, forms: forms}
+		t.count = int64(len(blocks))
+		if s.Display == "properties" || s.Display == "content" || s.Truncated || s.Incomplete {
+			t.count = -1
+		}
+		if len(blocks) == 0 {
+			t.blocks = []halyard.Block{emptyBlock(ec.in.Lang, t.id, s.EmptyMessage)}
+			t.count = 0
+		}
+		pb.tabs = append(pb.tabs, t)
+	}
+	if len(props.blocks) > 0 {
+		pb.tabs = append([]tabBuild{props}, pb.tabs...)
+	}
+}
+
+// sectionKey is the key of section i in block and markup ids: its section
+// id, with the index added when another section has the same id (an
+// outgoing and an incoming relation may share a heading), or "s<i>".
+func (ec *entityCtx) sectionKey(i int) string {
+	id := ec.view.Sections[i].SectionID
+	if id == "" {
+		return "s" + strconv.Itoa(i)
+	}
+	for j, o := range ec.view.Sections {
+		if j != i && o.SectionID == id {
+			return id + "-" + strconv.Itoa(i)
+		}
+	}
+	return id
+}
+
+func emptyBlock(l Lang, tab, message string) halyard.Block {
+	if message == "" {
+		message = T(l, "None")
+	}
+	return halyard.Block{ID: "empty:" + tab, Type: baseline.TypeEntryV1, Label: message,
+		Props: baseline.EntryV1{Fields: []baseline.Field{}}.Encode()}
+}
+
+// propertiesBlocks are the blocks and markup of a properties section: the
+// autosave form of its live inputs (core 6.5.4), a record@1 of its other
+// fields, then a text@1 per long-text field with a value, which shows it
+// as Markdown, as the SPA does. Fields edited by a field action carry
+// their key, and each block carries their version tokens.
+func (ec *entityCtx) propertiesBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyard.Block, []halyard.Markup) {
+	var out []halyard.Block
+	short := s
+	short.Fields = nil
+	var files []halyard.Block
+	var inputs []formInput
+	refs := map[string]fieldRef{}
+	for _, f := range s.Fields {
+		if ref, ok := ec.autoInput(f); ok {
+			if _, seen := refs[f.Property]; seen {
+				continue
+			}
+			if in, ok := ec.fieldInputOf(f.Property, ref.prop, f.Widget); ok {
+				in.Name, in.Label = f.Property, cmpOr(f.Label, in.Label)
+				refs[f.Property] = ref
+				inputs = append(inputs, in)
+				continue
+			}
+		}
+		if f.Property != "" && !f.Inaccessible && ec.def.Properties[f.Property].Rows != nil {
+			out = append(out, ec.rowsBlocks(pb, i, f)...)
+			continue
+		}
+		if f.Property != "" && !f.Inaccessible && kindOf(ec.schema, ec.def.Properties[f.Property], f.Widget) == kindFile {
+			files = append(files, ec.fileBlocks(pb, i, f)...)
+			continue
+		}
+		if f.Property == "" || f.Inaccessible || len(f.Values) == 0 ||
+			kindOf(ec.schema, ec.def.Properties[f.Property], f.Widget) != kindLongText {
+
+			short.Fields = append(short.Fields, f)
+			continue
+		}
+		out = append(out, ec.longTextBlock(pb, i, f))
+	}
+	if b, ok := ec.propertiesBlock(pb, i, short); ok {
+		out = append([]halyard.Block{b}, out...)
+	}
+	label := cmpOr(s.Heading, T(ec.in, "Properties"))
+	form, markup := ec.sectionForm(pb, i, label, refs, inputs)
+	return append(append(form, out...), files...), markup
+}
+
+// longTextBlock is a long-text field as text@1 with its value as Markdown.
+func (ec *entityCtx) longTextBlock(pb *pageBuild, i int, f v1.SectionField) halyard.Block {
+	text := strings.Join(f.Values, "\n\n")
+	id := "prop:" + ec.sectionKey(i) + ":" + f.Property
+	b := halyard.Block{ID: id, Type: vocab.TypeTextV1, Label: f.Label,
+		Props: vocab.TextV1{Text: text, Markdown: text}.Encode()}
+	if ec.editable(f.Property) && pb.addField(ec, f.Property, f.Widget) {
+		b.Class = id
+		pb.page.Classes[id] = halyard.Class{Edit: []string{f.Property}}
+		if t := ec.versions()[f.Property]; t != "" {
+			b.V = map[string]string{f.Property: t}
+		}
+	}
+	return b
+}
+
+// propertiesBlock is a record@1 of the section's fields. Editable fields
+// carry their key, and the block carries their version tokens.
+func (ec *entityCtx) propertiesBlock(pb *pageBuild, i int, s v1.ViewSection) (halyard.Block, bool) {
+	id := "props:" + ec.sectionKey(i)
+	// record@1 rather than entry@1: it carries field looks, so an enum
+	// value shows as its colored tag, as in the SPA. It falls back to
+	// entry@1.
+	entry := rec{Fields: []baseline.Field{}}
+	vals := NewValues(ec.schema, ec.in.Config, ec.in.Lang)
+	keyed := map[string]bool{}
+	var lk FieldLook
+	var edit []string
+	v := map[string]string{}
+	for _, f := range s.Fields {
+		if f.Inaccessible {
+			entry.Fields = append(entry.Fields, baseline.Field{Label: f.Label, Value: T(ec.in, "Encrypted")})
+			continue
+		}
+		if f.Relation != "" {
+			titles := make([]string, 0, len(f.Targets))
+			for _, t := range f.Targets {
+				titles = append(titles, t.Title)
+			}
+			entry.Fields = append(entry.Fields, baseline.Field{Label: f.Label, Value: strings.Join(titles, ", ")})
+			continue
+		}
+		bf := withRaw(ec.in.Lang, baseline.Field{Label: f.Label, Value: ec.fieldText(f)}, ec.def.Properties[f.Property].Type, f.Values)
+		if f.Property != "" && !keyed[f.Property] {
+			keyed[f.Property] = true
+			bf.Field = f.Property
+			vals.Decorate(ec.typ, f.Property, ec.e.Properties[f.Property], &lk)
+		}
+		if bf.Field != "" && ec.editable(f.Property) && pb.addField(ec, f.Property, f.Widget) {
+			edit = append(edit, f.Property)
+			if t := ec.versions()[f.Property]; t != "" {
+				v[f.Property] = t
+			}
+		}
+		entry.Fields = append(entry.Fields, bf)
+	}
+	if len(entry.Fields) == 0 {
+		return halyard.Block{}, false
+	}
+	entry.look(lk)
+	b := entry.block(id, T(ec.in, "Properties"))
+	if len(edit) > 0 {
+		b.Class = id
+		pb.page.Classes[id] = halyard.Class{Edit: edit}
+	}
+	if len(v) > 0 {
+		b.V = v
+	}
+	return b, true
+}
+
+// fieldText is the display text of a section field: enum values as their
+// labels, "None" for no value.
+func (ec *entityCtx) fieldText(f v1.SectionField) string {
+	if len(f.Values) == 0 {
+		return T(ec.in, "None")
+	}
+	prop := ec.def.Properties[f.Property]
+	vals := propValues(ec.schema, prop)
+	out := make([]string, 0, len(f.Values))
+	for _, v := range f.Values {
+		if slices.Contains(vals, v) {
+			v = valueLabel(ec.schema, prop, v)
+		} else if isDateType(prop.Type) {
+			v = shownDate(ec.in.Lang, v)
+		}
+		out = append(out, v)
+	}
+	return strings.Join(out, ", ")
+}
+
+// bodyBlock is the Markdown body as text@1. The edit action is a block
+// action on it; its version token is the content token.
+func (ec *entityCtx) bodyBlock(pb *pageBuild, s v1.ViewSection) halyard.Block {
+	content := s.Content
+	if content == "" {
+		content = ec.e.Content
+	}
+	label, shown := leadHeading(content)
+	empty := strings.TrimSpace(content) == ""
+	text := vocab.TextV1{Text: shown, Markdown: shown}
+	if empty {
+		// A placeholder in place of an empty body, so the block says what
+		// is missing rather than showing only its menu.
+		none := T(ec.in, "No description yet")
+		text = vocab.TextV1{Text: none, Markdown: "_" + none + "_"}
+	}
+	b := halyard.Block{ID: bodyBlock, Type: vocab.TypeTextV1, Label: orStr(label, T(ec.in, "Description")),
+		Props: text.Encode()}
+	if ec.e.Versions != nil && ec.e.Versions.Content != "" {
+		b.V = map[string]string{"content": ec.e.Versions.Content}
+	}
+	var acts []string
+	if ec.quotable() && !empty {
+		b.Marks = ec.commentMarks(pb.page, content, shown)
+		acts = append(acts, actQuote)
+		pb.page.Actions = append(pb.page.Actions, ec.quoteActions()...)
+	}
+	if !ec.past && ec.e.Actions["update"] {
+		editLabel := T(ec.in, "Edit description")
+		if empty {
+			editLabel = T(ec.in, "Add description")
+		}
+		acts = append(acts, "body")
+		if sameTasks(shown, ec.e.Content) && len(vocab.Tasks(shown)) > 0 {
+			// Task ticks (vocabulary 5.3): the boxes the client draws are
+			// those of the stored body, so an index means the same item.
+			acts = append(acts, actTick)
+			// A client that draws no boxes sends the tick without values;
+			// the action form page then asks which item (vocabulary 5.3).
+			var items []choice
+			for i, t := range vocab.Tasks(shown) {
+				box := "☐ "
+				if t.Done {
+					box = "☑ "
+				}
+				items = append(items, choice{Value: strconv.Itoa(i), Label: box + t.Text})
+			}
+			pb.page.Actions = append(pb.page.Actions, withForm(halyard.Action{
+				ID: actTick, Label: T(ec.in, "Tick a checklist item"), Kind: halyard.KindSubmit,
+				Scope:   halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: bodyBlock}},
+				Touches: []string{"content"}, Props: map[string]any{"tick": true},
+			}, formInput{Name: "task", Label: T(ec.in, "Checklist item"), Type: "choice", Required: true, Choices: items}))
+		}
+		pb.page.Actions = append(pb.page.Actions, editForm(halyard.Action{
+			ID: "body", Label: editLabel, Key: "b",
+			Scope:   halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: bodyBlock}},
+			Touches: []string{"content"}, Kind: halyard.KindSubmit,
+			// The client draws the edit action as a pen in the body's corner
+			// (halyard-components vocabulary 5.4).
+			Props: map[string]any{"icon": "edit"},
+		}, formInput{Name: "content", Label: T(ec.in, "Description"), Type: "longtext",
+			Format: formatMarkdown, Value: content, Suggest: mentionSuggest(ec.in.Target.Space)}))
+	}
+	if len(acts) > 0 {
+		b.Class = bodyBlock
+		pb.page.Classes[bodyBlock] = halyard.Class{Actions: acts}
+	}
+	return b
+}
+
+// leadHeading splits a body that opens with an ATX heading ("## Text")
+// into the heading's text and the rest. A client draws the block label as
+// the body's heading, so the label takes the heading's place and the
+// heading is not drawn twice. A body without one gives "" and the body.
+func leadHeading(content string) (string, string) {
+	rest := strings.TrimLeft(content, " \t\r\n")
+	line, after, _ := strings.Cut(rest, "\n")
+	hashes := len(line) - len(strings.TrimLeft(line, "#"))
+	if hashes == 0 || hashes > 6 || (len(line) > hashes && line[hashes] != ' ' && line[hashes] != '\t') {
+		return "", content
+	}
+	text := strings.TrimSpace(strings.TrimRight(strings.TrimSpace(line[hashes:]), "#"))
+	if text == "" {
+		return "", content
+	}
+	return text, strings.TrimLeft(after, "\r\n")
+}
+
+// rowClass is the class of a related row of entity type t; the open action
+// of t selects it.
+func rowClass(t string) string { return "t:" + t }
+
+// rowBlocks are the related rows of a relation section, as record@1 blocks, and
+// group@1 markup for a grouped section.
+func (ec *entityCtx) rowBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyard.Block, []halyard.Markup) {
+	prefix := "r:" + ec.sectionKey(i) + ":"
+	var blocks []halyard.Block
+	seen := map[string]bool{}
+	add := func(b halyard.Block, typ string) {
+		if seen[b.ID] {
+			return
+		}
+		seen[b.ID] = true
+		if typ != "" {
+			b.Class = rowClass(typ)
+			pb.page.Classes[b.Class] = halyard.Class{}
+		}
+		blocks = append(blocks, b)
+	}
+	addEntities := func(es []v1.ViewEntity) {
+		for _, e := range es {
+			add(ec.entityRow(prefix, e), e.Type)
+		}
+	}
+	addRows := func(rows []v1.ViewRow, cols []v1.ViewColumn) {
+		for _, r := range rows {
+			add(ec.tableRow(prefix, r, cols), r.EntityType)
+		}
+	}
+	// A nested section is a tree of group@1 (vocabulary 2): a part per
+	// top-level node and per node with children, holding the node's row
+	// and then its children. count is the node's items the user may see,
+	// also those rela cut; a deeper node starts closed.
+	var parts []halyard.Markup
+	var walk func(nodes []v1.ViewTreeNode, parent string, depth int)
+	walk = func(nodes []v1.ViewTreeNode, parent string, depth int) {
+		for _, n := range nodes {
+			start := len(blocks)
+			add(ec.entityRow(prefix, n.Entity), n.Entity.Type)
+			if len(blocks) == start {
+				continue
+			}
+			if depth > 0 && len(n.Children) == 0 && !n.HasMoreChildren {
+				continue
+			}
+			id := "n:" + blocks[start].ID
+			mi := len(parts)
+			parts = append(parts, halyard.Markup{ID: id, Kind: vocab.TypeGroupV1, Label: blocks[start].Label, Parent: parent})
+			walk(n.Children, id, depth+1)
+			shown := int64(len(blocks) - start)
+			count := shown
+			switch {
+			case n.ChildCount > len(n.Children):
+				count += int64(n.ChildCount - len(n.Children))
+			case n.HasMoreChildren:
+				count = -1
+			}
+			parts[mi].Start, parts[mi].End = blocks[start].ID, blocks[len(blocks)-1].ID
+			parts[mi].Props = vocab.GroupV1{Collapsed: depth > 0, Count: count}.Encode()
+		}
+	}
+	var groups []halyard.Markup
+	if len(s.Groups) > 0 {
+		for gi, g := range s.Groups {
+			start := len(blocks)
+			addEntities(g.Entities)
+			cols := g.Columns
+			if len(cols) == 0 {
+				cols = s.Columns
+			}
+			addRows(g.Rows, cols)
+			if len(blocks) == start {
+				continue
+			}
+			groups = append(groups, halyard.Markup{
+				ID: "g:" + ec.sectionKey(i) + ":" + strconv.Itoa(gi), Kind: vocab.TypeGroupV1, Label: g.GroupName,
+				Start: blocks[start].ID, End: blocks[len(blocks)-1].ID,
+				Props: vocab.GroupV1{Count: int64(len(blocks) - start)}.Encode(),
+			})
+		}
+		return blocks, groups
+	}
+	addEntities(s.Entities)
+	addRows(s.Rows, s.Columns)
+	walk(s.Tree, "", 0)
+	return blocks, parts
+}
+
+// entityRow is a related entity of a cards or list section as record@1.
+func (ec *entityCtx) entityRow(prefix string, e v1.ViewEntity) halyard.Block {
+	r := rec{Key: e.ID, Fields: []baseline.Field{}}
+	def := ec.schema.Entities[e.Type]
+	vals := NewValues(ec.schema, ec.in.Config, ec.in.Lang)
+	var lk FieldLook
+	if len(e.Fields) > 0 {
+		for _, f := range e.Fields {
+			bf := withRaw(ec.in.Lang, baseline.Field{Label: f.Label, Value: ec.shownValues(e.Type, f.Property, f.Values)},
+				def.Properties[f.Property].Type, f.Values)
+			if f.Property != "" && !slices.ContainsFunc(r.Fields, func(o baseline.Field) bool { return o.Field == f.Property }) {
+				bf.Field = f.Property
+				vals.Decorate(e.Type, f.Property, rawOr(e.Props[f.Property], f.Values), &lk)
+			}
+			r.Fields = append(r.Fields, bf)
+		}
+	} else {
+		for _, name := range slices.Sorted(maps.Keys(e.Props)) {
+			if name == def.Primary {
+				continue
+			}
+			prop := def.Properties[name]
+			r.Fields = append(r.Fields, baseline.Field{Field: name, Label: propLabel(prop, name),
+				Value: displayValue(ec.in.Lang, ec.schema, prop, e.Props[name])})
+			vals.Decorate(e.Type, name, e.Props[name], &lk)
+		}
+	}
+	r.look(lk)
+	r.Thumb = vals.Thumb(e.Type, def.Plural, e.ID, e.Props)
+	if e.Type != ec.typ {
+		r.field("_kind", T(ec.in, "Kind"), labelOfType(ec.schema, e.Type))
+	}
+	r.Tone = ec.statusTone(e.Type, e.Props)
+	label := e.Title
+	if label == "" {
+		label = e.ID
+	}
+	return r.block(prefix+e.ID, label)
+}
+
+// rawOr is the raw value v, or the first of the shown values when rela
+// sent no raw value, for a color lookup.
+func rawOr(v any, shown []string) any {
+	if v == nil && len(shown) > 0 {
+		return shown[0]
+	}
+	return v
+}
+
+// tableRow is a related entity of a table section as record@1, one field per
+// column.
+func (ec *entityCtx) tableRow(prefix string, row v1.ViewRow, cols []v1.ViewColumn) halyard.Block {
+	r := rec{Key: row.EntityID, Fields: []baseline.Field{}}
+	vals := NewValues(ec.schema, ec.in.Config, ec.in.Lang)
+	var lk FieldLook
+	label := ""
+	for ci, c := range row.Cells {
+		name := T(ec.in, "Value")
+		if ci < len(cols) {
+			name = cols[ci].Label
+			if name == "" && cols[ci].Property != "" {
+				name = propLabel(ec.schema.Entities[row.EntityType].Properties[cols[ci].Property], cols[ci].Property)
+			}
+			if name == "" {
+				name = humanize(cols[ci].Relation)
+			}
+		}
+		val := strings.Join(c.Values, ", ")
+		if ci < len(cols) && cols[ci].Relation == "" {
+			val = ec.shownValues(row.EntityType, cols[ci].Property, c.Values)
+		}
+		if ci == 0 && label == "" {
+			label = val
+		}
+		bf := baseline.Field{Label: name, Value: val}
+		if ci < len(cols) && cols[ci].Relation == "" {
+			bf = withRaw(ec.in.Lang, bf, ec.schema.Entities[row.EntityType].Properties[cols[ci].Property].Type, c.Values)
+		}
+		if ci < len(cols) && cols[ci].Property != "" && cols[ci].Relation == "" &&
+			!slices.ContainsFunc(r.Fields, func(o baseline.Field) bool { return o.Field == cols[ci].Property }) {
+
+			prop := cols[ci].Property
+			bf.Field = prop
+			vals.Decorate(row.EntityType, prop, rawOr(row.Props[prop], c.Values), &lk)
+		}
+		r.Fields = append(r.Fields, bf)
+	}
+	if label == "" {
+		label = row.EntityID
+	}
+	r.look(lk)
+	r.Thumb = vals.Thumb(row.EntityType, ec.schema.Entities[row.EntityType].Plural, row.EntityID, row.Props)
+	r.Tone = ec.statusTone(row.EntityType, row.Props)
+	return r.block(prefix+row.EntityID, label)
+}
+
+// shownValues joins the values rela shows for property name of type typ,
+// with enum values as their labels and dates in the reader's language.
+func (ec *entityCtx) shownValues(typ, name string, values []string) string {
+	prop := ec.schema.Entities[typ].Properties[name]
+	enum := propValues(ec.schema, prop)
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		if slices.Contains(enum, v) {
+			v = valueLabel(ec.schema, prop, v)
+		} else if isDateType(prop.Type) {
+			v = shownDate(ec.in.Lang, v)
+		}
+		out = append(out, v)
+	}
+	return strings.Join(out, ", ")
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func labelOfType(schema *v1.Schema, t string) string {
+	if d, ok := schema.Entities[t]; ok && d.Label != "" {
+		return d.Label
+	}
+	return humanize(t)
+}
+
+// statusTone is the tone of a row from its status property, when the
+// config styles the value and the style means a state (Values.Tone).
+func (ec *entityCtx) statusTone(typ string, props map[string]any) string {
+	if _, ok := ec.schema.Entities[typ]; !ok || ec.in.Config == nil {
+		return ""
+	}
+	if _, ok := props["status"].(string); !ok {
+		return ""
+	}
+	return NewValues(ec.schema, ec.in.Config, ec.in.Lang).Tone(typ, "status", props["status"])
+}
+
+// layout lays the sections out on the page, stacked as in the SPA: their
+// blocks in order, one section@1 per section with a heading. A section
+// without a label (the unheaded properties) has no markup. Labels are made
+// unique, since an outgoing and an incoming relation may share a heading.
+func (pb *pageBuild) layout() {
+	seen := map[string]int{}
+	for _, t := range pb.tabs {
+		if len(t.blocks) == 0 {
+			continue
+		}
+		pb.page.Blocks = append(pb.page.Blocks, t.blocks...)
+		if t.label == "" {
+			pb.page.Markup = append(pb.page.Markup, slices.Concat(t.groups, t.forms)...)
+			continue
+		}
+		label := t.label
+		if seen[t.label]++; seen[t.label] > 1 {
+			label += " (" + strconv.Itoa(seen[t.label]) + ")"
+		}
+		pb.page.Markup = append(pb.page.Markup, halyard.Markup{
+			ID: t.id, Kind: baseline.TypeSectionV1, Label: label,
+			Start: t.blocks[0].ID, End: t.blocks[len(t.blocks)-1].ID,
+		})
+		for _, g := range slices.Concat(t.groups, t.forms) {
+			if g.Parent == "" {
+				g.Parent = t.id
+			}
+			pb.page.Markup = append(pb.page.Markup, g)
+		}
+	}
+}
+
+// rowClasses lists the classes of the related rows on the page: "t:<type>"
+// for a row, "u:<type>" for a row that can be unlinked.
+func (ec *entityCtx) rowClasses(pb *pageBuild) []string {
+	var out []string
+	for c := range pb.page.Classes {
+		if strings.HasPrefix(c, "t:") || strings.HasPrefix(c, "u:") {
+			out = append(out, c)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// fieldActions adds one field action per editable property.
+func (ec *entityCtx) fieldActions(pb *pageBuild) {
+	for _, name := range slices.Sorted(maps.Keys(pb.fields)) {
+		f := pb.fields[name]
+		in, ok := ec.fieldInputOf(name, f.prop, "")
+		if !ok {
+			continue
+		}
+		if f.kind == kindLongText {
+			in.Type = "longtext"
+		}
+		pb.page.Actions = append(pb.page.Actions, editForm(halyard.Action{
+			ID: "set:" + name, Label: Tf(ec.in, "Set %s", propLabel(f.prop, name)),
+			Scope:   halyard.Scope{Level: halyard.LevelField, Field: name},
+			Touches: []string{name}, Optimistic: "set", Kind: halyard.KindSubmit,
+		}, in))
+	}
+}
+
+// errBadValue is the refusal of a value that does not fit its input.
+func errBadValue(l Lang, subject, name string, err error) *halyard.Outcome {
+	return Refused(halyard.Problem{Code: halyard.CodeInvalid, Path: "/values/" + name, Subject: subject,
+		Detail: Tf(l, "The value is not valid: %v.", err)})
+}

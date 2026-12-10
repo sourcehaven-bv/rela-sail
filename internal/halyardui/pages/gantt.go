@@ -73,7 +73,7 @@ func buildGantt(ctx context.Context, in Input) (Built, error) {
 		schema = s
 	}
 
-	g := ganttBuilder{lang: in.Lang, vals: NewValues(schema, in.Config, in.Lang), cfg: cfg, schema: schema, depth: depth, nodes: map[string]ganttNodeInfo{},
+	g := ganttBuilder{lang: in.Lang, vals: newValuesIn(schema, in), cfg: cfg, schema: schema, depth: depth, nodes: map[string]ganttNodeInfo{},
 		swatches: ganttSwatches(cfg), classes: map[string]string{}, period: per,
 		page: &halyard.Page{Title: title, Lens: vocab.TypeTimelineV1, Blocks: []halyard.Block{},
 			Props: vocab.TimelineV1{Footer: joinMarkdown(cfg.Footer, ganttLegend(in.Lang))}.Encode()}}

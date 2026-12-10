@@ -267,7 +267,7 @@ func (d *dashboardBuilder) labelGroups(c v1.DashboardCardEntry, groups []v1.Dash
 	if !ok || c.GroupBy == "" {
 		return
 	}
-	vals := NewValues(d.schema, d.in.Config, d.in.Lang)
+	vals := newValuesIn(d.schema, d.in)
 	for i, g := range groups {
 		if g.Label == "" && g.Value != "" {
 			groups[i].Label = vals.Text(l.EntityType, c.GroupBy, g.Value)
@@ -371,7 +371,7 @@ func (d *dashboardBuilder) tableRow(card, id, typ, title string, props map[strin
 		if label == "" {
 			label = d.typeProperty(typ, col.Property)
 		}
-		fields = append(fields, NewValues(d.schema, d.in.Config, d.in.Lang).Field(typ, col.Property, label, props[col.Property], nil))
+		fields = append(fields, newValuesIn(d.schema, d.in).Field(typ, col.Property, label, props[col.Property], nil))
 	}
 	if title == "" {
 		title = id
@@ -550,7 +550,7 @@ func (d *dashboardBuilder) searchGroups(c v1.DashboardCardEntry, groups []v1.Lis
 			}
 		}
 	}
-	vals := NewValues(d.schema, d.in.Config, d.in.Lang)
+	vals := newValuesIn(d.schema, d.in)
 	out := make([]v1.DashboardGroup, 0, len(groups))
 	for _, g := range groups {
 		dg := v1.DashboardGroup{Count: g.Total}

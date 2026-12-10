@@ -69,6 +69,9 @@ type listDef struct {
 	// `query_scope`. Both go on every read of its rows.
 	static []staticFilter
 	scope  string
+	// named is set when the rows come from a rela named query (a ui.sail
+	// screen) rather than a configured list or board.
+	named *namedRead
 }
 
 // staticFilter is one configured `filters:` entry of a list or board.
@@ -320,7 +323,7 @@ func (l *listDef) restQuery(q url.Values, world string) url.Values {
 	if world != "" {
 		rq.Set("world", world)
 	}
-	return rq
+	return l.named.apply(rq)
 }
 
 // sortParam is rela's sort for the query: the reader's sort when it names
@@ -378,6 +381,11 @@ func buildList(ctx context.Context, in Input) (Built, error) {
 	if err != nil {
 		return Built{}, err
 	}
+	return listBuilt(lb, path, in), nil
+}
+
+// listBuilt is the Built of list page lb whose rows read at path.
+func listBuilt(lb *listBuild, path string, in Input) Built {
 	b := Built{Page: withPanel(lb.page, in.Target), Submit: lb.sub.submit}
 	// rela refuses a live subscription with q (livepath.go), so a search
 	// watches the rows without q; each frame builds the page again, which
@@ -388,7 +396,7 @@ func buildList(ctx context.Context, in Input) (Built, error) {
 		path = apiPath(rq, lb.l.plural)
 	}
 	b.Live = []uihost.LiveSub{{Key: "rows", Path: path}}
-	return b, nil
+	return b
 }
 
 // makeList reads and builds the list page at in, and returns the GET path
@@ -398,6 +406,11 @@ func makeList(ctx context.Context, in Input) (*listBuild, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+	return makeListOf(ctx, in, l)
+}
+
+// makeListOf reads and builds the list page of l.
+func makeListOf(ctx context.Context, in Input, l *listDef) (*listBuild, string, error) {
 	t := in.Target
 	path := apiPath(l.restQuery(t.Query, t.Read.World), l.plural)
 	res, err := getJSON[listRead](ctx, in.API, path)
@@ -409,7 +422,7 @@ func makeList(ctx context.Context, in Input) (*listBuild, string, error) {
 			return nil, "", ReadError(err)
 		}
 	}
-	lb := &listBuild{vals: NewValues(l.schema, in.Config, in.Lang), l: l, in: in, res: res, page: &halyard.Page{Title: orStr(l.cfg.Title, l.id), Lens: vocab.TypeTableV1}}
+	lb := &listBuild{vals: newValuesIn(l.schema, in), l: l, in: in, res: res, page: &halyard.Page{Title: orStr(l.cfg.Title, l.id), Lens: vocab.TypeTableV1}}
 	lb.loadPiles(ctx)
 	lb.build()
 	lb.page.Actions = append(lb.page.Actions, spaceCreateActions(ctx, in)...)
@@ -480,7 +493,7 @@ func (lb *listBuild) here() string { return lb.in.Target.Query.Get("deleted") }
 
 // selfPath is the page's own path with q.
 func (lb *listBuild) selfPath(q url.Values) string {
-	return queryWith(inSpace(lb.in.Target.Space, EntryPath("list", lb.l.id)), q)
+	return queryWith(inSpace(lb.in.Target.Space, lb.l.entry("list", lb.l.id)), q)
 }
 
 func (lb *listBuild) build() {

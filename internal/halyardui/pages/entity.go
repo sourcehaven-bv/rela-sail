@@ -485,7 +485,7 @@ func (ec *entityCtx) propertiesBlock(pb *pageBuild, i int, s v1.ViewSection) (ha
 	// value shows as its colored tag, as in the SPA. It falls back to
 	// entry@1.
 	entry := rec{Fields: []baseline.Field{}}
-	vals := NewValues(ec.schema, ec.in.Config, ec.in.Lang)
+	vals := newValuesIn(ec.schema, ec.in)
 	keyed := map[string]bool{}
 	var lk FieldLook
 	var edit []string
@@ -734,7 +734,7 @@ func (ec *entityCtx) rowBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyar
 func (ec *entityCtx) entityRow(prefix string, e v1.ViewEntity) halyard.Block {
 	r := rec{Key: e.ID, Fields: []baseline.Field{}}
 	def := ec.schema.Entities[e.Type]
-	vals := NewValues(ec.schema, ec.in.Config, ec.in.Lang)
+	vals := newValuesIn(ec.schema, ec.in)
 	var lk FieldLook
 	if len(e.Fields) > 0 {
 		for _, f := range e.Fields {
@@ -783,7 +783,7 @@ func rawOr(v any, shown []string) any {
 // column.
 func (ec *entityCtx) tableRow(prefix string, row v1.ViewRow, cols []v1.ViewColumn) halyard.Block {
 	r := rec{Key: row.EntityID, Fields: []baseline.Field{}}
-	vals := NewValues(ec.schema, ec.in.Config, ec.in.Lang)
+	vals := newValuesIn(ec.schema, ec.in)
 	var lk FieldLook
 	label := ""
 	for ci, c := range row.Cells {
@@ -866,7 +866,7 @@ func (ec *entityCtx) statusTone(typ string, props map[string]any) string {
 	if _, ok := props["status"].(string); !ok {
 		return ""
 	}
-	return NewValues(ec.schema, ec.in.Config, ec.in.Lang).Tone(typ, "status", props["status"])
+	return newValuesIn(ec.schema, ec.in).Tone(typ, "status", props["status"])
 }
 
 // layout lays the sections out on the page, stacked as in the SPA: their

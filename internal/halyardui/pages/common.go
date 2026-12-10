@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
+
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/server"
@@ -163,6 +165,16 @@ type Values struct {
 	lang   Lang
 	schema *v1.Schema
 	styles map[string]map[string]string
+	// sail holds the operator's tones from `ui.sail.types`; they win over
+	// the tone a style suggests.
+	sail *sailconf.Config
+}
+
+// newValuesIn is [NewValues] for a build, with the operator's tones.
+func newValuesIn(schema *v1.Schema, in Input) Values {
+	v := NewValues(schema, in.Config, in.Lang)
+	v.sail = in.Sail
+	return v
 }
 
 // NewValues returns the Values of schema and cfg; either may be nil.
@@ -288,6 +300,11 @@ func (v Values) Swatch(typ, name string, val any) *vocab.Swatch {
 // Tone is the tone of val when its style means a state (valueTone), else
 // "".
 func (v Values) Tone(typ, name string, val any) string {
+	if s, ok := firstString(val); ok {
+		if t := v.sail.Tone(typ, name, s); t != "" {
+			return t
+		}
+	}
 	s, cls := v.style(typ, name, val)
 	if cls == "" {
 		return ""
@@ -430,4 +447,16 @@ func sourceSwatches(colors []string) []*vocab.Swatch {
 		}
 	}
 	return out
+}
+
+// firstString is val as a string, or the first item of a list.
+func firstString(val any) (string, bool) {
+	if list, ok := val.([]any); ok {
+		if len(list) == 0 {
+			return "", false
+		}
+		val = list[0]
+	}
+	s, ok := val.(string)
+	return s, ok && s != ""
 }

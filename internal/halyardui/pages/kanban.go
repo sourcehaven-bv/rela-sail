@@ -214,7 +214,7 @@ func (b *boardDef) restQuery(q url.Values, world string) url.Values {
 	if world != "" {
 		rq.Set("world", world)
 	}
-	return rq
+	return b.named.apply(rq)
 }
 
 // laneID is the markup id of the lane for column value col in swimlane
@@ -231,6 +231,11 @@ func buildKanban(ctx context.Context, in Input) (Built, error) {
 	if err != nil {
 		return Built{}, err
 	}
+	return buildBoardOf(ctx, in, b)
+}
+
+// buildBoardOf reads and builds the board page of b.
+func buildBoardOf(ctx context.Context, in Input, b *boardDef) (Built, error) {
 	t := in.Target
 	if b.col == "" && b.rel == "" {
 		return Built{Page: withSide(stubPage(langOf(ctx), orStr(b.board.Title, b.id), "board"), t)}, nil
@@ -291,7 +296,7 @@ func (b *boardDef) loadTargets(ctx context.Context, in Input) (uihost.LiveSub, e
 		return uihost.LiveSub{}, server.ErrNotFound
 	}
 	cf := b.board.ColumnsFrom
-	vals := NewValues(b.schema, in.Config, in.Lang)
+	vals := newValuesIn(b.schema, in)
 	var rows []v1.Entity
 	first := ""
 	for page := 1; page <= boardTargetPages; page++ {
@@ -424,7 +429,7 @@ func (kb *boardBuild) build() *halyard.Page {
 			g, ok := groups[sw.Value+"\x00"+c.Value]
 			lane := vocab.GroupV1{Count: 0, Collapsed: kb.collapsed(c), Summary: kb.emptySummary()}
 			m := halyard.Markup{ID: id, Kind: vocab.TypeGroupV1, Decor: toneDecor(kb.cellTone(c.Value, sw.Value)),
-				Label: orStr(c.Label, NewValues(b.schema, kb.in.Config, kb.in.Lang).Text(b.typ, b.col, c.Value))}
+				Label: orStr(c.Label, newValuesIn(b.schema, kb.in).Text(b.typ, b.col, c.Value))}
 			if b.swim != "" {
 				m.Parent = "swim:" + sw.Value
 			}
@@ -449,7 +454,7 @@ func (kb *boardBuild) build() *halyard.Page {
 			p.Markup = append(p.Markup, m)
 		}
 		if b.swim != "" {
-			grp := halyard.Markup{ID: "swim:" + sw.Value, Kind: vocab.TypeGroupV1, Label: orStr(sw.Label, orStr(NewValues(b.schema, kb.in.Config, kb.in.Lang).Text(b.typ, b.swim, sw.Value), T(kb.in, "(none)"))),
+			grp := halyard.Markup{ID: "swim:" + sw.Value, Kind: vocab.TypeGroupV1, Label: orStr(sw.Label, orStr(newValuesIn(b.schema, kb.in).Text(b.typ, b.swim, sw.Value), T(kb.in, "(none)"))),
 				Props: vocab.GroupV1{Count: -1}.Encode()}
 			if n := len(p.Blocks); n > swimFirst {
 				grp.Start, grp.End = p.Blocks[swimFirst].ID, p.Blocks[n-1].ID
@@ -487,7 +492,7 @@ func (kb *boardBuild) cellTone(col, swim string) string {
 			return stateTone(c)
 		}
 	}
-	return NewValues(kb.b.schema, kb.in.Config, kb.in.Lang).Tone(kb.b.typ, kb.b.col, col)
+	return newValuesIn(kb.b.schema, kb.in).Tone(kb.b.typ, kb.b.col, col)
 }
 
 // placeEmpty gives each empty markup an `at`: the first block of the next
@@ -545,7 +550,7 @@ func (kb *boardBuild) foldActions(p *halyard.Page, cols []laneCfg) {
 		if kb.collapsed(c) {
 			label = T(kb.in, "Expand")
 		}
-		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "fold:" + m.ID, Label: label, To: queryWith(inSpace(t.Space, EntryPath("kanban", kb.b.id)), q),
+		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "fold:" + m.ID, Label: label, To: queryWith(inSpace(t.Space, kb.b.entry("kanban", kb.b.id)), q),
 			Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: m.ID}}})
 	}
 }
@@ -561,7 +566,7 @@ func (kb *boardBuild) createActions(p *halyard.Page) {
 func (kb *boardBuild) card(e *rowEntity, col string, classes map[string]halyard.Class, cols []laneCfg, swim string) halyard.Block {
 	b := kb.b
 	card := rec{Key: e.ID, Fields: []baseline.Field{}}
-	vals := NewValues(b.schema, kb.in.Config, kb.in.Lang)
+	vals := newValuesIn(b.schema, kb.in)
 	var lk FieldLook
 	for _, f := range b.board.CardFields {
 		if fld, ok := kb.cardField(e, f, vals, &lk); ok {
@@ -705,7 +710,7 @@ func fieldWritable(e *rowEntity, field string) bool {
 
 func (kb *boardBuild) actions(p *halyard.Page, truncated bool) {
 	b, t := kb.b, kb.in.Target
-	self := func(q url.Values) string { return queryWith(inSpace(t.Space, EntryPath("kanban", b.id)), q) }
+	self := func(q url.Values) string { return queryWith(inSpace(t.Space, b.entry("kanban", b.id)), q) }
 	p.Actions = append(p.Actions, inPanel(halyard.Action{Kind: halyard.KindOpen,
 		ID: "open", Label: T(kb.in, "Open"),
 		Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"type": vocab.TypeRecordV1}}},
@@ -991,7 +996,7 @@ func (kb *boardBuild) summary(sums []v1.GroupSummary) string {
 	if len(sums) == 0 {
 		return ""
 	}
-	vals := NewValues(kb.b.schema, kb.in.Config, kb.in.Lang)
+	vals := newValuesIn(kb.b.schema, kb.in)
 	lines := make([]string, 0, len(sums))
 	for i, sm := range sums {
 		label := T(kb.in, summaryLabels[sm.Function])

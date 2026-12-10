@@ -72,7 +72,7 @@ func (ec *entityCtx) fieldInputOf(name string, prop v1.PropertyDef, widget strin
 		}
 	}
 	in, ok := fieldInput(ec.in.Lang, ec.schema, name, prop, widget, ec.e.Properties[name], tr, opts)
-	return withChoiceColors(in, NewValues(ec.schema, ec.in.Config, ec.in.Lang), ec.typ, name), ok
+	return withChoiceColors(in, newValuesIn(ec.schema, ec.in), ec.typ, name), ok
 }
 
 // sectionForm is the autosave form of properties section i over inputs,

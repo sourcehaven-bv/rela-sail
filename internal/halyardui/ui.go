@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
+
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"
@@ -70,6 +72,13 @@ func New(h uihost.Host) (*UI, error) {
 		return nil, err
 	}
 	hub := &server.Hub{}
+	router.SetSail(func() *sailconf.Config {
+		c, err := sailconf.Of(h.State().Config)
+		if err != nil {
+			return nil
+		}
+		return c
+	})
 	p, err := newProvider(h.State, router, newLiveBridge(h.Watch, hub))
 	if err != nil {
 		return nil, err

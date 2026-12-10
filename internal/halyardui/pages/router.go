@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
+
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 
@@ -128,6 +130,8 @@ type Input struct {
 	Args map[string]string
 	// Lang is the language of the mapper's own text.
 	Lang Lang
+	// Sail is the operator's `ui.sail:` block; never nil.
+	Sail *sailconf.Config
 	// router builds other pages, for the action form page.
 	router *Router
 }
@@ -150,6 +154,21 @@ type Route struct {
 type Router struct {
 	be     Backend
 	routes []Route
+	sail   func() *sailconf.Config
+}
+
+// SetSail sets the source of the `ui.sail:` block, read on every build so
+// a config reload takes effect. Nil fn reads an absent block.
+func (r *Router) SetSail(fn func() *sailconf.Config) { r.sail = fn }
+
+// sailConf is the current `ui.sail:` block; never nil.
+func (r *Router) sailConf() *sailconf.Config {
+	if r.sail != nil {
+		if c := r.sail(); c != nil {
+			return c
+		}
+	}
+	return &sailconf.Config{}
 }
 
 // New returns the router over the full route table. Nil is rejected.
@@ -168,7 +187,7 @@ func NewWith(be Backend, routes []Route) (*Router, error) {
 func (r *Router) match(cfg *v1.Config, t Target) (*Route, Input, bool) {
 	for i := range r.routes {
 		if args, ok := matchPattern(r.routes[i].Pattern, t.Segs); ok {
-			return &r.routes[i], Input{Reads: r.be, Writes: r.be, API: r.be, Config: cfg, Target: t, Args: args, router: r}, true
+			return &r.routes[i], Input{Reads: r.be, Writes: r.be, API: r.be, Config: cfg, Target: t, Args: args, Sail: r.sailConf(), router: r}, true
 		}
 	}
 	return nil, Input{}, false

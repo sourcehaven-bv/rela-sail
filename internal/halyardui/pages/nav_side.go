@@ -73,6 +73,7 @@ func buildSide(ctx context.Context, in Input) (Built, error) {
 	b.addSwitch()
 	b.addReadOnly()
 	b.addPinned()
+	b.addSailMenu()
 	if err := b.addGroups(); err != nil {
 		return Built{}, err
 	}
@@ -396,6 +397,22 @@ func (b *sideBuild) addItem(it v1.SidebarItem) error {
 		b.setMain(id, it.Weight)
 	}
 	return nil
+}
+
+// addSailMenu adds the operator's `ui.sail.menu` as the first section:
+// one entry per screen.
+func (b *sideBuild) addSailMenu() {
+	if len(b.in.Sail.Menu) == 0 {
+		return
+	}
+	first := len(b.page.Blocks)
+	for _, m := range b.in.Sail.Menu {
+		sc := b.in.Sail.Screens[m.Screen]
+		id := b.item("sail:"+m.Screen, orStr(m.Label, orStr(sc.Title, m.Screen)), orStr(m.Icon, orStr(sc.Icon, "list")),
+			b.href(EntryPath("screen", m.Screen)), -1, "")
+		b.setMain(id, m.Weight)
+	}
+	b.section("", first)
 }
 
 // addViews adds the dashboard and every configured view, one section per

@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -79,7 +80,8 @@ func isQueryForm(p *halyard.Page, a *halyard.Action) bool {
 		return true
 	}
 	r, err := action.NewResolver(p)
-	return err == nil && a.Scope.Target != nil && r.IsQueryForm(a, a.Scope.Target.ID)
+	return err == nil && action.IsQueryForm(a) && slices.ContainsFunc(r.FormActions(a.Form),
+		func(f *halyard.Action) bool { return f.ID == a.ID })
 }
 
 // actForm builds the action form page an open action a opens, with {id}

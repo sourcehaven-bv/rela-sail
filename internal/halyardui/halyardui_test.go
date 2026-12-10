@@ -89,9 +89,9 @@ func TestFallback_Composed(t *testing.T) {
 			Actions: []halyard.Action{
 				{Kind: halyard.KindOpen, ID: "go", Label: "Go", To: "/x/{id}", Scope: halyard.Scope{Level: halyard.LevelBlock,
 					Target: &halyard.Target{Selector: map[string]string{"type": vocab.TypeRecordV1}}}},
-				{Kind: halyard.KindSubmit, ID: "note", Label: "Note", Scope: halyard.Scope{Level: halyard.LevelMarkup,
+				{Kind: halyard.KindSubmit, ID: "note", Label: "Note", Form: "f:note", Scope: halyard.Scope{Level: halyard.LevelMarkup,
 					Target: &halyard.Target{ID: "f:note"}}},
-				{Kind: halyard.KindSubmit, ID: "attach", Label: "Attach", Scope: halyard.Scope{Level: halyard.LevelMarkup,
+				{Kind: halyard.KindSubmit, ID: "attach", Label: "Attach", Form: "f:attach", Scope: halyard.Scope{Level: halyard.LevelMarkup,
 					Target: &halyard.Target{ID: "f:attach"}}},
 			},
 		}

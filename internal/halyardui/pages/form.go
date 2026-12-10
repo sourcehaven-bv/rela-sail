@@ -554,7 +554,7 @@ func (fc *formCtx) page(ctx context.Context) *halyard.Page {
 		// A second action of the same form (core 6.5): it saves the same
 		// values, then opens a fresh form.
 		p.Actions = append(p.Actions, halyard.Action{ID: saveAnother, Label: T(ctx, "Create and add another"),
-			Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: formID("save")}}})
+			Kind: halyard.KindSubmit, Form: formID("save"), Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: formID("save")}}})
 	}
 	if a, ok := fc.templateChoice(ctx); ok {
 		p.Actions = append(p.Actions, a)

@@ -81,7 +81,7 @@ func TestLocal_FormUploadAttachesAndDownloads(t *testing.T) {
 		t.Errorf("page without upload@1 keeps a file input")
 	}
 	out := submit(t, h, halyard.Submit{Path: "/new/ticket", Action: "save", Subject: "form:save",
-		Values: map[string]any{"p:title": "With file", "f:screenshot": up.ID, "accept_warnings": true}}, formCaps)
+		Values: map[string]any{"p:title": "With file", "f:screenshot": up.ID}}, formCaps)
 	if out.Outcome != halyard.Stored || out.Focus == "" || len(out.Warnings) != 0 {
 		t.Fatalf("save = %+v", out)
 	}
@@ -100,7 +100,7 @@ func TestLocal_FormUploadAttachesAndDownloads(t *testing.T) {
 		t.Errorf("unknown download = %d", rec.Code)
 	}
 	out = submit(t, h, halyard.Submit{Path: "/new/ticket", Action: "save", Subject: "form:save",
-		Values: map[string]any{"p:title": "Reuse", "f:screenshot": up.ID, "accept_warnings": true}}, formCaps)
+		Values: map[string]any{"p:title": "Reuse", "f:screenshot": up.ID}}, formCaps)
 	if out.Outcome != halyard.Refused || out.Refused[0].Path != "/values/f:screenshot" {
 		t.Errorf("reused upload id = %+v, want invalid", out)
 	}
@@ -126,7 +126,7 @@ forms:
 	}).handler
 	save := func(target string) *halyard.Outcome {
 		return submit(t, h, halyard.Submit{Path: "/form/new_ticket", Action: "save", Subject: "form:save",
-			Values: map[string]any{"p:title": "T", "r+:implements": target, "accept_warnings": true}}, formCaps)
+			Values: map[string]any{"p:title": "T", "r+:implements": target}}, formCaps)
 	}
 	missing := save("feature:FEAT-404")
 	if missing.Outcome != halyard.Refused || missing.Refused[0].Code != halyard.CodeInvalid ||

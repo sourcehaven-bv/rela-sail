@@ -134,6 +134,7 @@ func buildActForm(ctx context.Context, in Input) (Built, error) {
 		label = T(ctx, "Save")
 	}
 	submit := halyard.Action{ID: a.ID, Kind: halyard.KindSubmit, Label: label, Weight: "main", Key: "Enter",
+		Form:    actFormID,
 		Scope:   halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: actFormID}},
 		Touches: a.Touches, Confirm: a.Confirm}
 	if a.Weight == "danger" {

@@ -333,7 +333,7 @@ func placeForms(ctx context.Context, t Target, b *Built) {
 				pl.onPage[a.ID] = true
 			}
 			markup = append(markup, ms...)
-			a.Scope = halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: id}}
+			a.Scope, a.Form = halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: id}}, id
 		case a.Kind != halyard.KindSubmit || len(f.inputs) == 0:
 		case a.Scope.Level == halyard.LevelPage || a.Scope.Level == halyard.LevelMarkup:
 			subject := ""

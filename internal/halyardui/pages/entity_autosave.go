@@ -101,7 +101,7 @@ func (ec *entityCtx) sectionForm(pb *pageBuild, i int, label string, refs map[st
 	blocks, markup := formBlocks(id, label, v, nil, inputs)
 	pb.page.Actions = append(pb.page.Actions, halyard.Action{
 		ID: saveAction + key, Label: T(ec.in, "Save"), Kind: halyard.KindSubmit, Commit: action.CommitChange,
-		Touches: names, Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: id}},
+		Touches: names, Form: id, Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: id}},
 	})
 	if pb.autos == nil {
 		pb.autos = map[string]autoForm{}

@@ -28,7 +28,7 @@ type namedRead struct {
 
 // namedPassThrough are the list and board read params a query read keeps.
 var namedPassThrough = []string{
-	"page", "per_page", "per_group", "include", "field_verdicts", "comment_counts", "world", "group_by", "sort",
+	"page", "per_page", "per_group", "include", "field_verdicts", "comment_counts", "world", "group_by", "sort", "q",
 }
 
 // apply rewrites a list or board read rq into a query read. Nil n returns

@@ -217,6 +217,21 @@ func matchPattern(pattern string, segs []string) (map[string]string, bool) {
 	return args, len(parts) == len(segs)
 }
 
+// itemScreenTarget is t moved to the item screen of `ui.sail` when t is an
+// entity page of a type that has one, so "Open as page" from the
+// inspector opens the operator's screen.
+func (r *Router) itemScreenTarget(t Target) Target {
+	if len(t.Segs) != 3 || t.Segs[0] != "entity" {
+		return t
+	}
+	sc := r.sailConf().ItemScreen(t.Segs[1])
+	if sc == "" {
+		return t
+	}
+	t.Segs = []string{"screen", sc, t.Segs[2]}
+	return t
+}
+
 // Build builds the page at t. An unknown path is [server.ErrNotFound].
 func (r *Router) Build(ctx context.Context, cfg *v1.Config, t Target) (Built, error) {
 	ctx = WithConfigLang(ctx, cfg)
@@ -227,7 +242,7 @@ func (r *Router) Build(ctx context.Context, cfg *v1.Config, t Target) (Built, er
 	placeForms(ctx, t, &b)
 	r.taskIntents(cfg, &b)
 	if b.Page != nil && t.Query.Has(panelParam) {
-		b.Page.Actions = append(b.Page.Actions, openAsPage(langOf(ctx), t))
+		b.Page.Actions = append(b.Page.Actions, openAsPage(langOf(ctx), r.itemScreenTarget(t)))
 	}
 	b.Live = trimLive(b.Live, t.Read.AsOf != "")
 	return b, nil

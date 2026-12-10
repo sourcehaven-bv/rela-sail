@@ -24,6 +24,12 @@
 //	          group: <facet of the query>   # required for board
 //	          params: {<param>: <value or list>}
 //	          fields: [<property>]          # columns or card fields
+//	      <id>:                             # an item screen
+//	        for: <entity type>              # its items open here
+//	        tabs:                           # after the implicit details tab
+//	          - id: <id>
+//	            label: <text>
+//	            show: {query: ..., via: <anchor relation>, as: ...}
 //	    menu:
 //	      - {label: <text>, screen: <id>, icon: <icon name>, weight: main}
 package sailconf
@@ -74,10 +80,49 @@ func (c *Config) Tone(typ, prop, value string) string {
 }
 
 // Screen is one operator-defined screen: a view over one query.
+//
+// An item screen (For set) is about one item of that type, its context. It
+// has no show of its own: its first tab is the item's details, and each
+// of Tabs shows a query narrowed to the item through one of the query's
+// anchors.
 type Screen struct {
 	Title string `yaml:"title"`
 	Icon  string `yaml:"icon"`
 	Show  Show   `yaml:"show"`
+	For   string `yaml:"for"`
+	Tabs  []Tab  `yaml:"tabs"`
+}
+
+// Tab is one tab of an item screen.
+type Tab struct {
+	ID    string `yaml:"id"`
+	Label string `yaml:"label"`
+	Show  Show   `yaml:"show"`
+}
+
+// DetailsTab is the id of the implicit first tab of an item screen.
+const DetailsTab = "details"
+
+// ItemScreen is the id of the item screen for entity type typ, by id, or
+// "" when there is none.
+func (c *Config) ItemScreen(typ string) string {
+	if c == nil || typ == "" {
+		return ""
+	}
+	for _, id := range slices.Sorted(maps.Keys(c.Screens)) {
+		if c.Screens[id].For == typ {
+			return id
+		}
+	}
+	return ""
+}
+
+// Via is the index of the query anchor over relation via, or -1.
+func (c *Config) Via(query, via string) int {
+	if c == nil {
+		return -1
+	}
+	return slices.IndexFunc(c.Queries[query].Anchors, func(a uiconf.QueryAnchor) bool { return a.Relation == via })
 }
 
 // Show names what a screen shows and how.
@@ -87,6 +132,9 @@ type Show struct {
 	Group  string         `yaml:"group"`
 	Params map[string]any `yaml:"params"`
 	Fields []string       `yaml:"fields"`
+	// Via narrows to the context item over this anchor of the query; only
+	// on a tab of an item screen.
+	Via string `yaml:"via"`
 }
 
 // ParamValues are the screen's preset params as request values.
@@ -122,8 +170,9 @@ const (
 var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
 	typeKeys   = []string{"icon", "tones"}
-	screenKeys = []string{"title", "icon", "show"}
-	showKeys   = []string{"query", "as", "group", "params", "fields"}
+	screenKeys = []string{"title", "icon", "show", "for", "tabs"}
+	tabKeys    = []string{"id", "label", "show"}
+	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
 	tones      = []string{"neutral", "info", "active", "waiting", "success", "warning", "danger"}
 )
@@ -160,6 +209,12 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		for id, s := range screens {
 			if m, ok := s.(map[string]any); ok {
 				errs = append(errs, uiconf.UnknownKeysIn("screens."+id+".show", asMap(m["show"]), showKeys)...)
+				errs = append(errs, uiconf.UnknownKeysInList("screens."+id+".tabs", m["tabs"], tabKeys)...)
+				tabs, _ := m["tabs"].([]any)
+				for i, t := range tabs {
+					errs = append(errs, uiconf.UnknownKeysIn(fmt.Sprintf("screens.%s.tabs[%d].show", id, i),
+						asMap(asMap(t)["show"]), showKeys)...)
+				}
 			}
 		}
 	}
@@ -181,18 +236,61 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		}
 	}
 	queries := cfg.Queries()
+	fors := map[string]string{}
 	for _, id := range slices.Sorted(maps.Keys(c.Screens)) {
-		errs = append(errs, checkShow("screens."+id+".show", c.Screens[id].Show, queries)...)
+		sc := c.Screens[id]
+		if sc.For == "" {
+			if len(sc.Tabs) > 0 {
+				errs = append(errs, "screens."+id+".tabs: only an item screen (for:) has tabs")
+			}
+			if sc.Show.Via != "" {
+				errs = append(errs, "screens."+id+".show.via: only a tab of an item screen narrows to an item")
+			}
+			errs = append(errs, checkShow("screens."+id+".show", sc.Show, queries)...)
+			continue
+		}
+		if other, dup := fors[sc.For]; dup {
+			errs = append(errs, fmt.Sprintf("screens.%s.for: %q already has item screen %q", id, sc.For, other))
+		}
+		fors[sc.For] = id
+		if sc.Show.Query != "" {
+			errs = append(errs, "screens."+id+".show: an item screen shows its tabs, not a show")
+		}
+		errs = append(errs, checkTabs("screens."+id+".tabs", sc.Tabs, queries)...)
 	}
 	for i, m := range c.Menu {
-		if _, ok := c.Screens[m.Screen]; !ok {
+		if sc, ok := c.Screens[m.Screen]; !ok {
 			errs = append(errs, fmt.Sprintf("menu[%d].screen: unknown screen %q", i, m.Screen))
+		} else if sc.For != "" {
+			errs = append(errs, fmt.Sprintf("menu[%d].screen: item screen %q needs an item; it opens from one", i, m.Screen))
 		}
 		if m.Weight != "" && m.Weight != "main" {
 			errs = append(errs, fmt.Sprintf("menu[%d].weight: must be main or empty", i))
 		}
 	}
 	slices.Sort(errs)
+	return errs
+}
+
+func checkTabs(at string, tabs []Tab, queries map[string]uiconf.Query) []string {
+	var errs []string
+	seen := map[string]bool{DetailsTab: true}
+	for i, t := range tabs {
+		tat := fmt.Sprintf("%s[%d]", at, i)
+		if t.ID == "" || seen[t.ID] {
+			errs = append(errs, fmt.Sprintf("%s.id: must be set, unique and not %q", tat, DetailsTab))
+		}
+		seen[t.ID] = true
+		errs = append(errs, checkShow(tat+".show", t.Show, queries)...)
+		q, ok := queries[t.Show.Query]
+		switch {
+		case !ok:
+		case t.Show.Via == "":
+			errs = append(errs, tat+".show.via: a tab narrows to the item; name one of the query's anchors")
+		case !slices.ContainsFunc(q.Anchors, func(a uiconf.QueryAnchor) bool { return a.Relation == t.Show.Via }):
+			errs = append(errs, fmt.Sprintf("%s.show.via: %q is not an anchor of query %q", tat, t.Show.Via, t.Show.Query))
+		}
+	}
 	return errs
 }
 

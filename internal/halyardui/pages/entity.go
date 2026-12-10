@@ -57,13 +57,17 @@ type entityCtx struct {
 // inside the space of in. A type with a custom entity page opens there, as
 // the SPA does; else the generic entity page.
 func EntityPath(in Input, typ, addr string) string {
-	return inSpace(in.Target.Space, entityRel(in.Config, typ)+url.PathEscape(addr))
+	return inSpace(in.Target.Space, entityRel(in, typ)+url.PathEscape(addr))
 }
 
 // entityRel is the space-relative path prefix of an entity of type typ,
-// up to and including the "/" before its address.
-func entityRel(cfg *v1.Config, typ string) string {
-	if page := entityPageOf(cfg, typ); page != "" {
+// up to and including the "/" before its address. An item screen of
+// `ui.sail` for the type wins over a configured page.
+func entityRel(in Input, typ string) string {
+	if sc := in.Sail.ItemScreen(typ); sc != "" {
+		return "/screen/" + url.PathEscape(sc) + "/"
+	}
+	if page := entityPageOf(in.Config, typ); page != "" {
 		return "/p/" + url.PathEscape(page) + "/"
 	}
 	return "/entity/" + url.PathEscape(typ) + "/"
@@ -246,7 +250,7 @@ func (ec *entityCtx) page(ctx context.Context) *pageBuild {
 			ID: id, Label: T(ctx, "Open"),
 			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{
 				Selector: map[string]string{"class": c}}},
-			To: inSpace(ec.in.Target.Space, entityRel(ec.in.Config, t)+"{props.key}"),
+			To: inSpace(ec.in.Target.Space, entityRel(ec.in, t)+"{props.key}"),
 		})
 	}
 	return pb

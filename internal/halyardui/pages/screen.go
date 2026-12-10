@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/url"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 
@@ -23,7 +25,12 @@ import (
 type namedRead struct {
 	query  string
 	params map[string][]string
-	screen string
+	// via and context narrow to one item over the query's anchor via;
+	// via is -1 for none.
+	via     int
+	context string
+	// self is the space-relative path of the page.
+	self string
 }
 
 // namedPassThrough are the list and board read params a query read keeps.
@@ -46,6 +53,10 @@ func (n *namedRead) apply(rq url.Values) url.Values {
 	for k, vs := range n.params {
 		out["p."+k] = vs
 	}
+	if n.via >= 0 {
+		out.Set("via", strconv.Itoa(n.via))
+		out.Set("context", n.context)
+	}
 	return out
 }
 
@@ -53,7 +64,7 @@ func (n *namedRead) apply(rq url.Values) url.Values {
 // the configured view's.
 func (l *listDef) entry(kind, id string) string {
 	if l.named != nil {
-		return EntryPath("screen", l.named.screen)
+		return l.named.self
 	}
 	return EntryPath(kind, id)
 }
@@ -64,7 +75,21 @@ func buildScreen(ctx context.Context, in Input) (Built, error) {
 	if !ok {
 		return Built{}, server.ErrNotFound
 	}
-	q, ok := in.Sail.Queries[sc.Show.Query]
+	rest := in.Args["..."]
+	if sc.For != "" {
+		return buildItemScreen(ctx, in, id, sc, rest)
+	}
+	if rest != "" {
+		return Built{}, server.ErrNotFound
+	}
+	return buildShow(ctx, in, sc.Show, orStr(sc.Title, id),
+		&namedRead{query: sc.Show.Query, params: sc.Show.ParamValues(), via: -1, self: EntryPath("screen", id)})
+}
+
+// buildShow builds the table or board of show, titled title, over the
+// named read n.
+func buildShow(ctx context.Context, in Input, show sailconf.Show, title string, n *namedRead) (Built, error) {
+	q, ok := in.Sail.Queries[show.Query]
 	if !ok {
 		return Built{}, server.ErrNotFound
 	}
@@ -76,27 +101,88 @@ func buildScreen(ctx context.Context, in Input) (Built, error) {
 	if !ok || def.Plural == "" {
 		return Built{}, server.ErrNotFound
 	}
-	base := listDef{
-		id: id, typ: q.EntityType, plural: def.Plural, def: def, schema: schema,
-		named: &namedRead{query: sc.Show.Query, params: sc.Show.ParamValues(), screen: id},
-	}
-	title := orStr(sc.Title, id)
-	if sc.Show.As == sailconf.AsBoard {
-		b := &boardDef{listDef: base, id: id, col: sc.Show.Group,
-			board: kanbanCfg{Title: title, CardFields: cardFields(sc.Show.Fields)}}
+	id := show.Query
+	base := listDef{id: id, typ: q.EntityType, plural: def.Plural, def: def, schema: schema, named: n}
+	if show.As == sailconf.AsBoard {
+		b := &boardDef{listDef: base, id: id, col: show.Group,
+			board: kanbanCfg{Title: title, CardFields: cardFields(show.Fields)}}
 		return buildBoardOf(ctx, in, b)
 	}
 	base.cfg = v1.List{List: uiconf.List{
-		EntityType: q.EntityType, Title: title, Columns: listColumns(def.Primary, sc.Show.Fields), Sort: q.Sort,
+		EntityType: q.EntityType, Title: title, Columns: listColumns(def.Primary, show.Fields), Sort: q.Sort,
 	}}
-	if sc.Show.Group != "" {
-		base.cfg.GroupBy = &uiconf.ListGroupBy{Property: sc.Show.Group}
+	if show.Group != "" {
+		base.cfg.GroupBy = &uiconf.ListGroupBy{Property: show.Group}
 	}
 	lb, path, err := makeListOf(ctx, in, &base)
 	if err != nil {
 		return Built{}, err
 	}
 	return listBuilt(lb, path, in), nil
+}
+
+// buildItemScreen builds item screen id about one item, rest being
+// "<item>[/<tab>]": the item's details as the first tab, then each of the
+// screen's tabs over the item. The tab bar works as on a configured page
+// (tabs.go).
+func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Screen, rest string) (Built, error) {
+	anchor, tabSeg, _ := strings.Cut(rest, "/")
+	if anchor == "" || strings.Contains(tabSeg, "/") {
+		return Built{}, server.ErrNotFound
+	}
+	tabs := []v1.SidebarPageTab{{ID: sailconf.DetailsTab, Label: T(ctx, "Details")}}
+	for _, t := range sc.Tabs {
+		tabs = append(tabs, v1.SidebarPageTab{ID: t.ID, Label: orStr(t.Label, t.ID)})
+	}
+	open := 0
+	if tabSeg != "" {
+		open = slices.IndexFunc(tabs, func(t v1.SidebarPageTab) bool { return t.ID == tabSeg })
+		if open < 0 {
+			return Built{}, server.ErrNotFound
+		}
+	}
+	title, live, err := tabAnchor(ctx, in, uiconf.Page{PageHeader: uiconf.PageHeader{EntityType: sc.For, Label: sc.Title}}, anchor)
+	if err != nil {
+		return Built{}, err
+	}
+	tabRel := func(t v1.SidebarPageTab) string { return viewPath(Target{}, nil, "screen", id, anchor, t.ID) }
+	tabPath := func(t v1.SidebarPageTab) string { return inSpace(in.Target.Space, tabRel(t)) }
+
+	var inner Built
+	innerBase := ""
+	if open == 0 {
+		q := url.Values{}
+		for k, v := range in.Target.Query {
+			if k != "world" && k != "as_of" {
+				q[k] = v
+			}
+		}
+		innerPath := viewPath(in.Target, q, "entity", sc.For, anchor)
+		innerBase, _, _ = strings.Cut(innerPath, "?")
+		inner, err = buildInner(ctx, in, innerPath)
+	} else {
+		show := sc.Tabs[open-1].Show
+		inner, err = buildShow(ctx, in, show, title, &namedRead{query: show.Query, params: show.ParamValues(),
+			via: in.Sail.Via(show.Query, show.Via), context: anchor, self: tabRel(tabs[open])})
+	}
+	if err != nil {
+		return Built{}, err
+	}
+	p := inner.Page
+	p.Title = title
+	if len(p.Blocks) == 0 {
+		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "Nothing here"), T(ctx, "This view is empty.")))
+	}
+	tabMarkup(p, tabs, open, nil)
+	if innerBase != "" {
+		outer := tabPath(tabs[0])
+		for i := range p.Actions {
+			p.Actions[i].To = rebase(p.Actions[i].To, innerBase, outer)
+		}
+	}
+	p.Actions = anchorCreateActions(ctx, in, sc.For, anchor, p.Actions)
+	p.Actions = append(p.Actions, tabActions(langOf(ctx), tabs, open, false, tabPath)...)
+	return Built{Page: p, Live: append(live, inner.Live...), Submit: inner.Submit}, nil
 }
 
 func listColumns(primary string, fields []string) []uiconf.ListColumn {

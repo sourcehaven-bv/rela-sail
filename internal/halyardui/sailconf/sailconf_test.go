@@ -30,6 +30,7 @@ queries:
     entity_type: task
     params: {status: {property: status}}
     facets: [status]
+    anchors: [{relation: part_of}]
 `
 
 func TestValidateAcceptsAScreen(t *testing.T) {
@@ -40,6 +41,9 @@ ui:
     types: {task: {tones: {status: {blocked: danger}}}}
     screens:
       board: {show: {query: open, as: board, group: status, params: {status: [a, b]}}}
+      project:
+        for: project
+        tabs: [{id: tasks, label: Tasks, show: {query: open, via: part_of, as: table}}]
     menu: [{screen: board, weight: main}]
 `)
 	if errs := validate(sec, cfg); len(errs) > 0 {
@@ -58,12 +62,17 @@ ui:
       a: {show: {query: nope, as: table}}
       b: {show: {query: open, as: board}}
       c: {show: {query: open, as: grid, group: owner, params: {secret: x}}}
-    menu: [{screen: missing}]
+      d: {show: {query: open, as: table, via: part_of}}
+      e: {for: project, tabs: [{id: details, show: {query: open, as: table}}, {id: x, show: {query: open, as: table, via: nope}}]}
+      f: {for: project}
+    menu: [{screen: missing}, {screen: e}]
 `)
 	got := strings.Join(validate(sec, cfg), "\n")
 	for _, want := range []string{
 		"version: must be 1", "extra", `tone "red"`, `unknown query "nope"`, "a board needs a group",
 		"as: must be table or board", `"owner" is not a facet`, "params.secret", `unknown screen "missing"`,
+		"only a tab of an item screen", `"project" already has item screen "e"`, `not "details"`,
+		"name one of the query's anchors", `"nope" is not an anchor`, `item screen "e" needs an item`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)

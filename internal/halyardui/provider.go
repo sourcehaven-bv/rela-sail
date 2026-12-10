@@ -113,11 +113,12 @@ func (p *provider) hostLang(r *http.Request) string {
 }
 
 func (p *provider) Shell(ctx context.Context) (*halyard.Shell, error) {
+	ctx = p.withPrincipal(ctx)
 	cfg, err := p.config(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pages.Shell(ctx, cfg), nil
+	return p.router.Shell(ctx, cfg), nil
 }
 
 // Page builds the page at path. On a stream it answers from the live slot

@@ -891,3 +891,41 @@ func TestSideViewsWithoutNavigation(t *testing.T) {
 		}
 	}
 }
+
+// The router's shell opens on the home rela's sidebar names for the user's
+// first space, in the space the sidebar resolved. A failed sidebar read,
+// and a home no route builds, leave the dashboard.
+func TestRouterShellHome(t *testing.T) {
+	cfg := &v1.Config{Spaces: []uiconf.Space{{ID: "projecten"}, {ID: "other"}}}
+	sidebar := "/api/v1/_sidebar?space=projecten"
+	cases := []struct {
+		name string
+		sb   any
+		home string
+		menu string
+	}{
+		{"home", v1.SidebarResponse{Space: "projecten", Spaces: []v1.SidebarSpace{
+			{ID: "projecten", Home: "/list/mijn_taken"}, {ID: "other", Home: "/kanban/b"}}},
+			"/s/projecten/list/mijn_taken", "/s/projecten/_side"},
+		{"other space", v1.SidebarResponse{Space: "other", Spaces: []v1.SidebarSpace{{ID: "other", Home: "/kanban/b"}}},
+			"/s/other/kanban/b", "/s/other/_side"},
+		{"unserved", v1.SidebarResponse{Space: "projecten", Spaces: []v1.SidebarSpace{{ID: "projecten", Home: "/nowhere/x"}}},
+			"/s/projecten/dashboard", "/s/projecten/_side"},
+		{"no home", v1.SidebarResponse{Space: "projecten", Spaces: []v1.SidebarSpace{{ID: "projecten"}}},
+			"/s/projecten/dashboard", "/s/projecten/_side"},
+		{"sidebar fails", nil, "/s/projecten/dashboard", "/s/projecten/_side"},
+	}
+	for _, c := range cases {
+		api := &fakeAPI{gets: map[string]any{}}
+		if c.sb != nil {
+			api.gets[sidebar] = c.sb
+		}
+		r, err := New(api)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := r.Shell(context.Background(), cfg); s.Home != c.home || s.Menu != c.menu {
+			t.Errorf("%s: shell home %q menu %q, want %q %q", c.name, s.Home, s.Menu, c.home, c.menu)
+		}
+	}
+}

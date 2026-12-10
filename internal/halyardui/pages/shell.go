@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+	"strings"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 
@@ -17,7 +18,8 @@ const paletteHits = 20
 // menu and the flyout region. The menu is the side page (core 10.6), of
 // the first space when spaces are configured; a page in another space
 // names its own. With spaces configured, home is in the first space, so
-// that the first screen already carries the `/s/<space>/` prefix.
+// that the first screen already carries the `/s/<space>/` prefix. Home is
+// the dashboard; [Router.Shell] puts the space's own home there.
 func Shell(ctx context.Context, cfg *v1.Config) *halyard.Shell {
 	ctx = WithConfigLang(ctx, cfg)
 	// Lang is the language of the mapper's own text, so the client's own
@@ -46,4 +48,50 @@ func Shell(ctx context.Context, cfg *v1.Config) *halyard.Shell {
 // EntryPath is the Halyard path of config entry id under prefix.
 func EntryPath(prefix, id string) string {
 	return "/" + prefix + "/" + url.PathEscape(id)
+}
+
+// Shell is [Shell] with home set to where the user's first space opens.
+// rela's sidebar names that home for the user: the space's `home:` entry,
+// else the first navigation entry the user can see, else the dashboard.
+// It also names the space, which is another one when the user cannot see
+// the first. A home this router does not serve, or a failed sidebar read,
+// leaves the dashboard, so the shell never fails on it.
+func (r *Router) Shell(ctx context.Context, cfg *v1.Config) *halyard.Shell {
+	s := Shell(ctx, cfg)
+	if cfg == nil || len(cfg.Spaces) == 0 {
+		return s
+	}
+	sb, err := getJSON[v1.SidebarResponse](ctx, r.be, sidebarPath(cfg.Spaces[0].ID))
+	if err != nil || sb.Space == "" {
+		return s
+	}
+	space := sb.Space
+	home := "/dashboard"
+	for _, sp := range sb.Spaces {
+		if sp.ID == space && strings.HasPrefix(sp.Home, "/") {
+			home = sp.Home
+		}
+	}
+	path := inSpace(space, home)
+	if !r.serves(cfg, path) {
+		path = inSpace(space, "/dashboard")
+	}
+	s.Home = path
+	s.Menu = sidePath(Target{Space: space})
+	s.Search = queryWith(inSpace(space, "/search"), url.Values{"limit": {strconv.Itoa(paletteHits)}})
+	return s
+}
+
+// serves reports whether path is a valid path that one of r's routes
+// builds.
+func (r *Router) serves(cfg *v1.Config, path string) bool {
+	if !validPath(path) {
+		return false
+	}
+	t, err := ParseTarget(path)
+	if err != nil {
+		return false
+	}
+	_, _, ok := r.match(cfg, t)
+	return ok
 }

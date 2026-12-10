@@ -334,3 +334,66 @@ kanbans:
 		}
 	}
 }
+
+// The shell's home is where the user's first space opens: its `home:`,
+// else its first navigation entry, else the dashboard. The home is a page
+// the UI builds.
+func TestLocalNav_ShellHomeFollowsSpace(t *testing.T) {
+	const views = `app:
+  name: Test App
+lists:
+  open:
+    entity_type: ticket
+    title: Open tickets
+    columns:
+      - property: title
+kanbans:
+  board:
+    entity_type: ticket
+    title: Board
+    column_property: status
+    columns:
+      - value: open
+      - value: done
+    card:
+      title: title
+`
+	cases := []struct{ name, spaces, want string }{
+		{"home", `spaces:
+  - id: work
+    label: Work
+    home: {list: open}
+    navigation:
+      - label: Board
+        kanban: board
+  - id: other
+    label: Other
+`, "/s/work/list/open"},
+		{"first entry", `spaces:
+  - id: work
+    label: Work
+    navigation:
+      - label: Board
+        kanban: board
+`, "/s/work/kanban/board"},
+		{"dashboard", `spaces:
+  - id: work
+    label: Work
+`, "/s/work/dashboard"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			h := openProject(t, fixture{dataEntry: views + c.spaces,
+				entities: []testEntity{ent("TKT-1", "ticket", "title", "one", "status", "open")}}).handler
+			rec := serveGet(h, halyardui.Prefix+"/shell")
+			var s halyard.Shell
+			if err := json.Unmarshal(rec.Body.Bytes(), &s); rec.Code != http.StatusOK || err != nil {
+				t.Fatalf("shell = %d %s", rec.Code, rec.Body)
+			}
+			if s.Home != c.want || s.Menu != "/s/work/_side" {
+				t.Fatalf("shell home %q menu %q, want %q and the work side page", s.Home, s.Menu, c.want)
+			}
+			decodePage(t, halyardPage(h, s.Home, navCaps))
+		})
+	}
+}

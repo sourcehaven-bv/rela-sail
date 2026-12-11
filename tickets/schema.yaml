@@ -1,0 +1,2178 @@
+# @managed: agent-workflow v1
+# Metamodel for rela's own development
+# Dogfooding: using rela to track architecture, features, tickets, QA, and docs
+
+version: "1.0"
+namespace: "https://rela.dev/ontology/development#"
+types:
+  # Lifecycle statuses
+  concept_status:
+    values: [draft, stable, deprecated]
+    default: draft
+  decision_status:
+    values: [proposed, accepted, superseded, deprecated]
+    default: proposed
+  feature_status:
+    values: [proposed, planned, in-progress, implemented, removed]
+    default: proposed
+  ticket_status:
+    values: [backlog, ready, planning, in-progress, review, done, wont-fix, blocked]
+    default: backlog
+  bug_status:
+    values: [backlog, ready, analyzing, in-progress, review, done, wont-fix, blocked]
+    default: backlog
+  checklist_status:
+    values: [pending, in-progress, done]
+    default: pending
+  review_response_status:
+    values: [open, addressed, wont-fix, deferred]
+    default: open
+  review_response_severity:
+    values: [critical, significant, minor, nit]
+    default: minor
+  risk_status:
+    values: [identified, mitigated, accepted, resolved]
+    default: identified
+  test_status:
+    values: [draft, active, skipped, deprecated]
+    default: active
+  qa_result:
+    values: [in-progress, passed, failed, blocked]
+    default: in-progress
+  doc_status:
+    values: [stub, draft, review, published, outdated]
+    default: stub
+  research_status:
+    values: [open, in-progress, done, superseded]
+    default: open
+  # Enums
+  priority:
+    values: [critical, high, medium, low]
+    default: medium
+  layer:
+    values: [core, cli, tui, server, infra]
+  ticket_kind:
+    values: [enhancement, refactor, docs, test, chore]
+  effort:
+    values: [xs, s, m, l, xl]
+  likelihood:
+    values: [low, medium, high]
+  impact:
+    values: [low, medium, high]
+  test_kind:
+    values: [unit, integration, e2e, manual, fuzz, property]
+  automated_measure_kind:
+    values: [test, lint, ci, type-check, monitoring]
+  manual_measure_kind:
+    values: [review, docs, process, checklist]
+  measure_status:
+    values: [proposed, active, deprecated]
+    default: proposed
+  audience:
+    values: [beginner, intermediate, advanced]
+    default: beginner
+  # Ideation statuses
+  idea_status:
+    values: [captured, exploring, validated, promoted, parked, rejected]
+    default: captured
+  idea_category:
+    values: [feature, ux, integration, ai, visualization, performance, dx, architecture]
+  idea_effort:
+    values: [trivial, small, medium, large, epic]
+  idea_value:
+    values: [nice-to-have, useful, valuable, critical]
+  ticket_tag:
+    values: [good-first, needs-investigation, needs-design, tech-debt, regression, blocked-upstream, security]
+entities:
+  # ===================
+  # Architecture
+  # ===================
+  concept:
+    label: Concept
+    id_type: manual
+    color: "#E3F2FD"
+    border_color: "#1976D2"
+    properties:
+      title:
+        type: string
+        required: true
+      summary:
+        type: string
+        description: Brief explanation for documentation
+      description:
+        type: string
+      package:
+        type: string
+        description: Go package location (e.g., internal/graph)
+      layer:
+        type: layer
+      status:
+        type: concept_status
+        required: true
+    default_sort:
+      - property: layer
+      - property: title
+  # ===================
+  # Ideation
+  # ===================
+  idea:
+    label: Idea
+    aliases: [brainstorm]
+    id_prefix: "IDEA-"
+    id_type: short
+    color: "#F3E5F5"
+    border_color: "#9C27B0"
+    properties:
+      title:
+        type: string
+        required: true
+      description:
+        type: string
+        description: What is the idea? What problem does it solve?
+      category:
+        type: idea_category
+        description: What area does this idea relate to?
+      inspiration:
+        type: string
+        description: Where did this idea come from? (tool, article, user feedback)
+      effort:
+        type: idea_effort
+        description: Rough estimate of implementation effort
+      value:
+        type: idea_value
+        description: Potential value if implemented
+      notes:
+        type: string
+        description: Additional thoughts, considerations, or open questions
+      status:
+        type: idea_status
+        required: true
+    default_sort:
+      - property: status
+      - property: category
+      - property: title
+  future-concept:
+    label: Future Concept
+    aliases: [possibility, exploration]
+    id_type: manual
+    color: "#E1BEE7"
+    border_color: "#7B1FA2"
+    properties:
+      title:
+        type: string
+        required: true
+      summary:
+        type: string
+        description: Brief explanation of the concept
+      description:
+        type: string
+        description: Detailed explanation of what this would involve
+      rationale:
+        type: string
+        description: Why would this be valuable?
+      challenges:
+        type: string
+        description: What makes this difficult or risky?
+      prerequisites:
+        type: string
+        description: What needs to exist first?
+      effort:
+        type: idea_effort
+      value:
+        type: idea_value
+      status:
+        type: idea_status
+        required: true
+    default_sort:
+      - property: status
+      - property: value
+        direction: desc
+      - property: title
+  decision:
+    label: Decision
+    aliases: [dec, adr]
+    id_prefix: "DEC-"
+    id_type: short
+    color: "#FFF3E0"
+    border_color: "#F57C00"
+    properties:
+      title:
+        type: string
+        required: true
+      context:
+        type: string
+        description: Why this decision was needed
+      consequences:
+        type: string
+        description: Implications of this decision
+      date:
+        type: date
+      status:
+        type: decision_status
+        required: true
+    default_sort:
+      - property: date
+        direction: desc
+  research:
+    label: Research
+    aliases: [research-doc, spike]
+    id_prefix: "RES-"
+    id_type: short
+    color: "#E8EAF6"
+    border_color: "#5C6BC0"
+    description: Structured research document surveying approaches before implementation
+    properties:
+      title:
+        type: string
+        required: true
+      summary:
+        type: string
+        description: One-line summary of what was researched and the conclusion
+      status:
+        type: research_status
+        required: true
+    default_sort:
+      - property: status
+      - property: title
+    content:
+      required-headers:
+        - "## Problem"
+        - "## Options"
+        - "## Recommendation"
+  # ===================
+  # Planning
+  # ===================
+  feature:
+    label: Feature
+    id_prefix: "FEAT-"
+    id_type: short
+    color: "#E8F5E9"
+    border_color: "#388E3C"
+    properties:
+      title:
+        type: string
+        required: true
+      summary:
+        type: string
+        description: Brief explanation for documentation
+      description:
+        type: string
+      priority:
+        type: priority
+      status:
+        type: feature_status
+        required: true
+    default_sort:
+      - property: priority
+      - property: status
+  bug:
+    label: Bug
+    aliases: [defect]
+    id_prefix: "BUG-"
+    id_type: short
+    color: "#FFCDD2"
+    border_color: "#D32F2F"
+    properties:
+      title:
+        type: string
+        required: true
+      description:
+        type: string
+      priority:
+        type: priority
+      effort:
+        type: effort
+      why1:
+        type: string
+        description: "5-Whys level 1: What was the immediate cause?"
+      why2:
+        type: string
+        description: "5-Whys level 2: Why did that happen?"
+      why3:
+        type: string
+        description: "5-Whys level 3: Why did that happen?"
+      why4:
+        type: string
+        description: "5-Whys level 4: Why did that happen?"
+      why5:
+        type: string
+        description: "5-Whys level 5: What is the systemic root cause?"
+      prevention:
+        type: string
+        description: How to prevent similar bugs
+      started:
+        type: date
+        description: "Set by automation when work starts"
+      completed:
+        type: date
+        description: "Set by automation when status becomes done"
+      status:
+        type: bug_status
+        required: true
+    default_sort:
+      - property: priority
+      - property: status
+  ticket:
+    label: Ticket
+    aliases: [task, issue]
+    id_prefix: "TKT-"
+    id_type: short
+    color: "#FFFDE7"
+    border_color: "#FBC02D"
+    query_scopes:
+      # Picked up but not finished: everything past backlog that is not closed.
+      open_work: "entity.status ~= 'backlog' and entity.status ~= 'done' and entity.status ~= 'wont-fix'"
+    properties:
+      title:
+        type: string
+        required: true
+      kind:
+        type: ticket_kind
+        required: true
+      priority:
+        type: priority
+      effort:
+        type: effort
+      tags:
+        type: ticket_tag
+        list: true
+      started:
+        type: date
+        description: "Set by automation when work starts"
+      completed:
+        type: date
+        description: "Set by automation when status becomes done"
+      status:
+        type: ticket_status
+        required: true
+    default_sort:
+      - property: priority
+      - property: status
+    content:
+      required-headers:
+        - "## Description"
+  risk:
+    label: Risk
+    id_prefix: "RISK-"
+    id_type: short
+    color: "#FFEBEE"
+    border_color: "#D32F2F"
+    properties:
+      title:
+        type: string
+        required: true
+      description:
+        type: string
+      likelihood:
+        type: likelihood
+        required: true
+      impact:
+        type: impact
+        required: true
+      mitigation:
+        type: string
+        description: How this risk will be/was addressed
+      status:
+        type: risk_status
+        required: true
+    default_sort:
+      - property: impact
+        direction: desc
+      - property: likelihood
+        direction: desc
+  # ===================
+  # QA / Testing
+  # ===================
+  test-case:
+    label: Test Case
+    aliases: [test]
+    id_prefix: "TC-"
+    id_type: short
+    color: "#F3E5F5"
+    border_color: "#7B1FA2"
+    properties:
+      title:
+        type: string
+        required: true
+      description:
+        type: string
+      kind:
+        type: test_kind
+        required: true
+      automated:
+        type: boolean
+        default: "true"
+      location:
+        type: string
+        description: File path or test function name
+      status:
+        type: test_status
+        required: true
+    default_sort:
+      - property: kind
+      - property: title
+  test-suite:
+    label: Test Suite
+    aliases: [suite]
+    id_prefix: "TS-"
+    id_type: short
+    color: "#EDE7F6"
+    border_color: "#512DA8"
+    properties:
+      title:
+        type: string
+        required: true
+      description:
+        type: string
+      kind:
+        type: test_kind
+      status:
+        type: test_status
+        required: true
+    default_sort:
+      - property: kind
+      - property: title
+  qa-report:
+    label: QA Report
+    aliases: [qa]
+    id_prefix: "QA-"
+    id_type: short
+    color: "#FCE4EC"
+    border_color: "#C2185B"
+    properties:
+      title:
+        type: string
+        required: true
+      date:
+        type: date
+        required: true
+      version:
+        type: string
+        description: Version or commit being tested
+      passed:
+        type: integer
+      failed:
+        type: integer
+      skipped:
+        type: integer
+      notes:
+        type: string
+      status:
+        type: qa_result
+        required: true
+    default_sort:
+      - property: date
+        direction: desc
+  # ===================
+  # Preventive Measures
+  # ===================
+  automated-measure:
+    label: Automated Measure
+    aliases: [check, guard]
+    id_type: manual
+    color: "#C8E6C9"
+    border_color: "#388E3C"
+    properties:
+      title:
+        type: string
+        required: true
+      description:
+        type: string
+      kind:
+        type: automated_measure_kind
+        required: true
+      location:
+        type: string
+        required: true
+        description: Where this measure is implemented (file, CI config, etc.)
+      status:
+        type: measure_status
+        required: true
+    default_sort:
+      - property: kind
+      - property: title
+  manual-measure:
+    label: Manual Measure
+    aliases: [process, guideline]
+    id_type: manual
+    color: "#E8EAF6"
+    border_color: "#3F51B5"
+    properties:
+      title:
+        type: string
+        required: true
+      description:
+        type: string
+      kind:
+        type: manual_measure_kind
+        required: true
+      location:
+        type: string
+        description: Where this measure is documented (file, wiki, etc.)
+      status:
+        type: measure_status
+        required: true
+    default_sort:
+      - property: kind
+      - property: title
+  # ===================
+  # Documentation
+  # ===================
+  guide:
+    label: Guide
+    id_type: manual
+    color: "#E0F7FA"
+    border_color: "#0097A7"
+    properties:
+      title:
+        type: string
+        required: true
+      summary:
+        type: string
+      order:
+        type: integer
+        description: Display order within section
+      audience:
+        type: audience
+      path:
+        type: string
+        description: File path relative to docs/
+      status:
+        type: doc_status
+        required: true
+    default_sort:
+      - property: order
+      - property: title
+  tutorial:
+    label: Tutorial
+    id_type: manual
+    color: "#E0F2F1"
+    border_color: "#00796B"
+    properties:
+      title:
+        type: string
+        required: true
+      summary:
+        type: string
+      audience:
+        type: audience
+      path:
+        type: string
+        description: File path relative to docs/
+      status:
+        type: doc_status
+        required: true
+    default_sort:
+      - property: audience
+      - property: title
+  scenario:
+    label: Scenario
+    id_type: manual
+    color: "#F1F8E9"
+    border_color: "#689F38"
+    properties:
+      title:
+        type: string
+        required: true
+      summary:
+        type: string
+      domain:
+        type: string
+        description: Domain this scenario applies to (e.g., compliance, architecture)
+      path:
+        type: string
+        description: File path relative to docs/
+      status:
+        type: doc_status
+        required: true
+    default_sort:
+      - property: domain
+      - property: title
+  doc-task:
+    label: Doc Task
+    id_prefix: "DOC-"
+    id_type: short
+    color: "#ECEFF1"
+    border_color: "#546E7A"
+    properties:
+      title:
+        type: string
+        required: true
+      description:
+        type: string
+      priority:
+        type: priority
+      status:
+        type: ticket_status
+        required: true
+    default_sort:
+      - property: priority
+      - property: status
+  # ===================
+  # Workflow Checklists
+  # ===================
+  planning-checklist:
+    label: Planning Checklist
+    id_prefix: "PLAN-"
+    id_type: short
+    color: "#E3F2FD"
+    border_color: "#1976D2"
+    properties:
+      title:
+        type: string
+        required: true
+        default: "Planning"
+      started:
+        type: date
+        description: "Set by automation when the phase starts"
+      completed:
+        type: date
+        description: "Set by automation when the checklist is done"
+      status:
+        type: checklist_status
+        required: true
+    content:
+      required-headers:
+        - "## Understanding"
+        - "## Approach"
+        - "## Risk Assessment"
+  bug-analysis-checklist:
+    label: Bug Analysis Checklist
+    id_prefix: "BUGA-"
+    id_type: short
+    color: "#FFCDD2"
+    border_color: "#D32F2F"
+    properties:
+      title:
+        type: string
+        required: true
+        default: "Bug Analysis"
+      started:
+        type: date
+        description: "Set by automation when the phase starts"
+      completed:
+        type: date
+        description: "Set by automation when the checklist is done"
+      status:
+        type: checklist_status
+        required: true
+    content:
+      required-headers:
+        - "## Reproduction"
+        - "## Root Cause"
+        - "## Fix Planning"
+  implementation-checklist:
+    label: Implementation Checklist
+    id_prefix: "IMPL-"
+    id_type: short
+    color: "#E8F5E9"
+    border_color: "#388E3C"
+    properties:
+      title:
+        type: string
+        required: true
+        default: "Implementation"
+      started:
+        type: date
+        description: "Set by automation when the phase starts"
+      completed:
+        type: date
+        description: "Set by automation when the checklist is done"
+      status:
+        type: checklist_status
+        required: true
+    content:
+      required-headers:
+        - "## Development"
+        - "## Quality"
+  review-checklist:
+    label: Review Checklist
+    id_prefix: "REV-"
+    id_type: short
+    color: "#FFF3E0"
+    border_color: "#F57C00"
+    properties:
+      title:
+        type: string
+        required: true
+        default: "Review"
+      started:
+        type: date
+        description: "Set by automation when the phase starts"
+      completed:
+        type: date
+        description: "Set by automation when the checklist is done"
+      status:
+        type: checklist_status
+        required: true
+    content:
+      required-headers:
+        - "## Automated Checks"
+        - "## Manual Review"
+  docs-checklist:
+    label: Documentation Checklist
+    id_prefix: "DOCS-"
+    id_type: short
+    color: "#E0F7FA"
+    border_color: "#0097A7"
+    properties:
+      title:
+        type: string
+        required: true
+        default: "Documentation"
+      started:
+        type: date
+        description: "Set by automation when the phase starts"
+      completed:
+        type: date
+        description: "Set by automation when the checklist is done"
+      status:
+        type: checklist_status
+        required: true
+    content:
+      required-headers:
+        - "## Code Documentation"
+        - "## Project Documentation"
+  # ===================
+  # Code Review Tracking
+  # ===================
+  review-response:
+    label: Review Response
+    aliases: [review-finding, code-review-item]
+    id_prefix: "RR-"
+    id_type: short
+    color: "#FFF8E1"
+    border_color: "#FF8F00"
+    description: Tracks code review findings and their resolutions
+    properties:
+      title:
+        type: string
+        required: true
+        description: Brief description of the review finding
+      finding:
+        type: string
+        required: true
+        description: The specific issue identified in code review
+      severity:
+        type: review_response_severity
+        required: true
+        description: How critical is this finding?
+      resolution:
+        type: string
+        description: How this finding was addressed (required when status != open)
+      reason:
+        type: string
+        description: Justification for wont-fix or deferred status
+      status:
+        type: review_response_status
+        required: true
+relations:
+  # ===================
+  # Ticket → Work Relations
+  # ===================
+  implements:
+    label: implements
+    description: Ticket delivers this feature
+    from: [ticket]
+    to: [feature]
+    inverse: implementedBy
+    min_outgoing: 1 # Every ticket should implement at least one feature
+  fixes:
+    label: fixes
+    description: Bug fixes an issue in this feature
+    from: [bug]
+    to: [feature]
+    inverse: fixedBy
+    min_outgoing: 1 # Every bug must be linked to the feature it fixes
+  affects:
+    label: affects
+    description: Work touches this architectural concept
+    from: [ticket, bug, doc-task]
+    to: [concept]
+    inverse: affectedBy
+    min_outgoing: 1 # Work items must specify which concepts they affect
+  depends-on:
+    label: depends on
+    description: Requires this to be completed first
+    from: [ticket, bug, feature, doc-task]
+    to: [ticket, bug, feature, doc-task]
+    inverse: blocks
+  # ===================
+  # Architecture Relations
+  # ===================
+  decides:
+    label: decides
+    description: Decision governs how this concept works
+    from: [decision]
+    to: [concept]
+    inverse: decidedBy
+    min_outgoing: 1 # Every decision must relate to at least one concept
+  supersedes:
+    label: supersedes
+    description: Replaces previous decision
+    from: [decision]
+    to: [decision]
+    inverse: supersededBy
+    max_outgoing: 1 # A decision supersedes at most one other
+  refines:
+    label: refines
+    description: More specific version of
+    from: [concept, feature]
+    to: [concept, feature]
+    inverse: refinedBy
+  requires:
+    label: requires
+    description: Feature requires this concept to exist
+    from: [feature]
+    to: [concept]
+    inverse: requiredBy
+    min_outgoing: 1 # Features must be grounded in at least one concept
+  concept-depends-on:
+    label: depends on
+    description: Concept depends on another concept
+    from: [concept]
+    to: [concept]
+    inverse: dependencyOf
+  # ===================
+  # Ideation Relations
+  # ===================
+  inspires:
+    label: inspires
+    description: Idea inspires this feature, concept, or other idea
+    from: [idea]
+    to: [feature, concept, future-concept, idea]
+    inverse: inspiredBy
+  promotes-to:
+    label: promotes to
+    description: Idea was promoted to a feature or future-concept
+    from: [idea]
+    to: [feature, future-concept]
+    inverse: promotedFrom
+    max_outgoing: 1 # An idea promotes to at most one thing
+  elaborates:
+    label: elaborates
+    description: Future concept elaborates on an idea
+    from: [future-concept]
+    to: [idea]
+    inverse: elaboratedBy
+    min_outgoing: 1 # Future concepts should trace back to ideas
+  extends-concept:
+    label: extends
+    description: Future concept would extend this existing concept
+    from: [future-concept]
+    to: [concept]
+    inverse: extendedBy
+  enables:
+    label: enables
+    description: Future concept would enable these features
+    from: [future-concept]
+    to: [feature]
+    inverse: enabledBy
+  replaces:
+    label: would replace
+    description: Future concept would replace this existing concept or feature
+    from: [future-concept]
+    to: [concept, feature]
+    inverse: replacedBy
+  blocked-by-concept:
+    label: blocked by
+    description: Idea/future-concept is blocked by missing concept or feature
+    from: [idea, future-concept]
+    to: [concept, feature, future-concept]
+    inverse: blocks-idea
+  related-idea:
+    label: related to
+    description: Ideas that are related or could be combined
+    from: [idea]
+    to: [idea]
+    symmetric: true
+  # ===================
+  # Root Cause Analysis (bugs only)
+  # ===================
+  caused-by:
+    label: caused by
+    description: Bug was caused by this concept, decision, or prior change
+    from: [bug]
+    to: [concept, decision, ticket, bug]
+    inverse: caused
+  # ===================
+  # Prevention (bugs only)
+  # ===================
+  prevented-by:
+    label: could be prevented by
+    description: Bug could have been caught by this measure (but wasn't)
+    from: [bug]
+    to: [automated-measure, manual-measure]
+    inverse: shouldPrevent
+  detected-by:
+    label: detected by
+    description: Bug was detected by this measure
+    from: [bug]
+    to: [automated-measure, manual-measure, test-case, test-suite, qa-report]
+    inverse: detected
+  adds-measure:
+    label: adds measure
+    description: Bug fix must add an automated preventive measure
+    from: [bug]
+    to: [automated-measure]
+    inverse: addedBy
+    min_outgoing: 1 # Every bug must result in an automated preventive measure
+  protects:
+    label: protects
+    description: Measure protects this concept from bugs
+    from: [automated-measure, manual-measure]
+    to: [concept]
+    inverse: protectedBy
+  # ===================
+  # Risk Relations
+  # ===================
+  mitigates:
+    label: mitigates
+    description: Addresses this risk
+    from: [ticket, bug, decision]
+    to: [risk]
+    inverse: mitigatedBy
+  introduces:
+    label: introduces
+    description: This change introduces a risk
+    from: [ticket, bug, decision, feature]
+    to: [risk]
+    inverse: introducedBy
+  # ===================
+  # QA Relations (logical verification)
+  # ===================
+  verifies:
+    label: verifies
+    description: Test validates this feature/ticket/bug-fix works correctly
+    from: [test-case, test-suite]
+    to: [feature, ticket, bug]
+    inverse: verifiedBy
+    min_outgoing: 1 # Tests must verify at least one feature/ticket/bug
+  test-covers:
+    label: covers
+    description: Test exercises this architectural concept
+    from: [test-case, test-suite]
+    to: [concept]
+    inverse: testedBy
+    min_outgoing: 1 # Tests must cover at least one concept
+  contains:
+    label: contains
+    description: Suite contains these test cases
+    from: [test-suite]
+    to: [test-case]
+    inverse: containedIn
+    min_outgoing: 1 # Suites must contain at least one test
+  found-by:
+    label: found by
+    description: Bug was discovered by this test or QA session
+    from: [bug]
+    to: [test-case, qa-report]
+    inverse: found
+  regression-for:
+    label: regression test for
+    description: Test prevents regression of this fixed bug
+    from: [test-case]
+    to: [bug]
+    inverse: hasRegressionTest
+  blocks-release:
+    label: blocks release
+    description: This issue blocks the release
+    from: [ticket, bug, risk]
+    to: [qa-report]
+    inverse: releaseBlockedBy
+  tested-in:
+    label: tested in
+    description: Feature/ticket/bug was tested in this QA session
+    from: [feature, ticket, bug]
+    to: [qa-report]
+    inverse: tests
+    min_incoming: 1 # QA reports must test at least one feature/ticket/bug
+  # ===================
+  # Documentation Relations
+  # ===================
+  explains:
+    label: explains
+    description: Guide/tutorial explains this concept
+    from: [guide, tutorial]
+    to: [concept]
+    inverse: explainedBy
+  covers:
+    label: covers
+    description: Guide/tutorial covers this feature
+    from: [guide, tutorial]
+    to: [feature]
+    inverse: coveredBy
+  demonstrates:
+    label: demonstrates
+    description: Scenario/tutorial demonstrates this feature in practice
+    from: [scenario, tutorial]
+    to: [feature]
+    inverse: demonstratedBy
+  prerequisite:
+    label: prerequisite
+    description: This guide/tutorial requires reading another first
+    from: [guide, tutorial]
+    to: [guide, concept]
+    inverse: prerequisiteFor
+  documents:
+    label: documents
+    description: Documentation describes this decision
+    from: [guide, tutorial, scenario]
+    to: [decision]
+    inverse: documentedBy
+  updates:
+    label: updates
+    description: Doc task updates this documentation
+    from: [doc-task]
+    to: [guide, tutorial, scenario]
+    inverse: updatedBy
+    min_outgoing: 1 # Every doc-task must update at least one doc
+  triggered-by:
+    label: triggered by
+    description: Doc work triggered by this change
+    from: [doc-task]
+    to: [ticket, bug, feature, decision]
+    inverse: triggers
+    min_outgoing: 1 # Doc tasks must be triggered by something
+  # ===================
+  # Research Relations
+  # ===================
+  has-research:
+    label: has research
+    description: Research document informing this work
+    from: [ticket, feature]
+    to: [research]
+    inverse: researches-for
+    max_outgoing: 3
+  researches:
+    label: researches
+    description: Research touches this architectural concept
+    from: [research]
+    to: [concept]
+    inverse: researchedBy
+    min_outgoing: 1
+  informs:
+    label: informs
+    description: Research findings inform this decision or ticket
+    from: [research]
+    to: [decision, ticket]
+    inverse: informedBy
+  # ===================
+  # Workflow Checklist Relations
+  # ===================
+  has-planning:
+    label: has planning
+    description: Ticket's planning checklist
+    from: [ticket, feature]
+    to: [planning-checklist]
+    inverse: plans
+    max_outgoing: 1
+  has-bug-analysis:
+    label: has analysis
+    description: Bug's root cause analysis checklist
+    from: [bug]
+    to: [bug-analysis-checklist]
+    inverse: analyzes
+    max_outgoing: 1
+  has-implementation:
+    label: has implementation
+    description: Implementation checklist for this work
+    from: [ticket, bug]
+    to: [implementation-checklist]
+    inverse: implementation-for
+    max_outgoing: 1
+  has-review:
+    label: has review
+    description: Review checklist for this work
+    from: [ticket, bug, feature]
+    to: [review-checklist]
+    inverse: reviews
+    max_outgoing: 1
+  has-docs:
+    label: has docs
+    description: Documentation checklist for this work
+    from: [ticket, bug, feature]
+    to: [docs-checklist]
+    inverse: docs-for
+    max_outgoing: 1
+  has-review-response:
+    label: has review response
+    description: Code review finding that needs to be addressed
+    from: [ticket, bug]
+    to: [review-response]
+    inverse: responds-to
+# ===================
+# Validation Rules
+# ===================
+validations:
+  # --- Research completeness (progressive) ---
+  - name: done-research-needs-summary
+    description: "Done research must have a summary of findings"
+    entity_type: research
+    when:
+      - "status=done"
+    then:
+      - "summary!="
+    severity: error
+  # --- Ticket completeness (progressive) ---
+  - name: ready-tickets-need-effort
+    description: "Ready tickets must have effort estimated"
+    entity_type: ticket
+    when:
+      - "status=ready"
+    then:
+      - "effort!="
+    severity: error
+  - name: ready-tickets-need-priority
+    description: "Ready tickets must have priority set"
+    entity_type: ticket
+    when:
+      - "status=ready"
+    then:
+      - "priority!="
+    severity: error
+  - name: in-progress-tickets-need-priority
+    description: "In-progress tickets must have priority set"
+    entity_type: ticket
+    when:
+      - "status=in-progress"
+    then:
+      - "priority!="
+    severity: error
+  # --- Bug completeness (progressive) ---
+  - name: bugs-should-have-description
+    description: "Bugs should have a description"
+    entity_type: bug
+    then:
+      - "description!="
+    severity: error
+  - name: ready-bugs-need-effort
+    description: "Ready bugs must have effort estimated"
+    entity_type: bug
+    when:
+      - "status=ready"
+    then:
+      - "effort!="
+    severity: error
+  - name: ready-bugs-need-priority
+    description: "Ready bugs must have priority set"
+    entity_type: bug
+    when:
+      - "status=ready"
+    then:
+      - "priority!="
+    severity: error
+  - name: ready-bugs-need-description
+    description: "Ready bugs must have a description"
+    entity_type: bug
+    when:
+      - "status=ready"
+    then:
+      - "description!="
+    severity: error
+  - name: in-progress-bugs-need-priority
+    description: "In-progress bugs must have priority set"
+    entity_type: bug
+    when:
+      - "status=in-progress"
+    then:
+      - "priority!="
+    severity: error
+  - name: in-progress-bugs-should-have-why1
+    description: "In-progress bugs should identify immediate cause"
+    entity_type: bug
+    when:
+      - "status=in-progress"
+    then:
+      - "why1!="
+    severity: error
+  - name: in-progress-bugs-should-have-why2
+    description: "In-progress bugs should start 5-whys analysis"
+    entity_type: bug
+    when:
+      - "status=in-progress"
+    then:
+      - "why2!="
+    severity: error
+  - name: done-bugs-need-5-whys
+    description: "Done bugs must have 5-whys analysis (at least 3 levels)"
+    entity_type: bug
+    when:
+      - "status=done"
+    then:
+      - "why1!="
+      - "why2!="
+      - "why3!="
+    severity: error
+  - name: done-bugs-should-have-deep-analysis
+    description: "Done bugs should have full 5-whys analysis"
+    entity_type: bug
+    when:
+      - "status=done"
+    then:
+      - "why4!="
+      - "why5!="
+    severity: error
+  - name: done-bugs-need-prevention
+    description: "Done bugs must document prevention strategy"
+    entity_type: bug
+    when:
+      - "status=done"
+    then:
+      - "prevention!="
+    severity: error
+  - name: done-bugs-need-description
+    description: "Done bugs must have a description"
+    entity_type: bug
+    when:
+      - "status=done"
+    then:
+      - "description!="
+    severity: error
+  # --- Measure completeness ---
+  # --- Automated measure completeness ---
+  - name: active-automated-measures-need-description
+    description: "Active automated measures must have a description"
+    entity_type: automated-measure
+    when:
+      - "status=active"
+    then:
+      - "description!="
+    severity: error
+  - name: proposed-automated-measures-should-have-description
+    description: "Proposed automated measures should have a description"
+    entity_type: automated-measure
+    when:
+      - "status=proposed"
+    then:
+      - "description!="
+    severity: error
+  # --- Manual measure completeness ---
+  - name: active-manual-measures-need-description
+    description: "Active manual measures must have a description"
+    entity_type: manual-measure
+    when:
+      - "status=active"
+    then:
+      - "description!="
+    severity: error
+  - name: proposed-manual-measures-should-have-description
+    description: "Proposed manual measures should have a description"
+    entity_type: manual-measure
+    when:
+      - "status=proposed"
+    then:
+      - "description!="
+    severity: error
+  # --- Decision completeness (progressive) ---
+  - name: proposed-decisions-should-have-date
+    description: "Proposed decisions should have a date"
+    entity_type: decision
+    when:
+      - "status=proposed"
+    then:
+      - "date!="
+    severity: error
+  - name: proposed-decisions-should-have-context
+    description: "Proposed decisions should document their context"
+    entity_type: decision
+    when:
+      - "status=proposed"
+    then:
+      - "context!="
+    severity: error
+  - name: accepted-decisions-need-date
+    description: "Accepted decisions must have a date"
+    entity_type: decision
+    when:
+      - "status=accepted"
+    then:
+      - "date!="
+    severity: error
+  - name: accepted-decisions-need-context
+    description: "Accepted decisions must document their context"
+    entity_type: decision
+    when:
+      - "status=accepted"
+    then:
+      - "context!="
+    severity: error
+  - name: accepted-decisions-need-consequences
+    description: "Accepted decisions must document consequences"
+    entity_type: decision
+    when:
+      - "status=accepted"
+    then:
+      - "consequences!="
+    severity: error
+  # --- Feature completeness (progressive) ---
+  - name: proposed-features-should-have-description
+    description: "Proposed features should have a description"
+    entity_type: feature
+    when:
+      - "status=proposed"
+    then:
+      - "description!="
+    severity: error
+  - name: planned-features-need-priority
+    description: "Planned features must have priority assigned"
+    entity_type: feature
+    when:
+      - "status=planned"
+    then:
+      - "priority!="
+    severity: error
+  - name: planned-features-need-description
+    description: "Planned features must have a description"
+    entity_type: feature
+    when:
+      - "status=planned"
+    then:
+      - "description!="
+    severity: error
+  - name: in-progress-features-need-description
+    description: "In-progress features must have a description"
+    entity_type: feature
+    when:
+      - "status=in-progress"
+    then:
+      - "description!="
+    severity: error
+  - name: implemented-features-need-summary
+    description: "Implemented features must have a summary for docs"
+    entity_type: feature
+    when:
+      - "status=implemented"
+    then:
+      - "summary!="
+    severity: error
+  - name: implemented-features-need-description
+    description: "Implemented features must have a description"
+    entity_type: feature
+    when:
+      - "status=implemented"
+    then:
+      - "description!="
+    severity: error
+  # --- Risk completeness (progressive) ---
+  - name: identified-risks-need-assessment
+    description: "Identified risks must have likelihood and impact"
+    entity_type: risk
+    when:
+      - "status=identified"
+    then:
+      - "likelihood!="
+      - "impact!="
+    severity: error
+  - name: identified-risks-should-have-description
+    description: "Identified risks should have a description"
+    entity_type: risk
+    when:
+      - "status=identified"
+    then:
+      - "description!="
+    severity: error
+  - name: mitigated-risks-need-mitigation
+    description: "Mitigated risks must document the mitigation"
+    entity_type: risk
+    when:
+      - "status=mitigated"
+    then:
+      - "mitigation!="
+    severity: error
+  - name: mitigated-risks-need-description
+    description: "Mitigated risks must have a description"
+    entity_type: risk
+    when:
+      - "status=mitigated"
+    then:
+      - "description!="
+    severity: error
+  - name: resolved-risks-need-mitigation
+    description: "Resolved risks must document how they were addressed"
+    entity_type: risk
+    when:
+      - "status=resolved"
+    then:
+      - "mitigation!="
+    severity: error
+  # --- Test completeness ---
+  - name: automated-tests-need-location
+    description: "Automated tests must specify their location"
+    entity_type: test-case
+    when:
+      - "automated=true"
+    then:
+      - "location!="
+    severity: error
+  - name: active-tests-should-have-description
+    description: "Active tests should have a description"
+    entity_type: test-case
+    when:
+      - "status=active"
+    then:
+      - "description!="
+    severity: error
+  - name: test-suites-need-kind
+    description: "Test suites must specify their kind"
+    entity_type: test-suite
+    then:
+      - "kind!="
+    severity: error
+  - name: active-suites-should-have-description
+    description: "Active test suites should have a description"
+    entity_type: test-suite
+    when:
+      - "status=active"
+    then:
+      - "description!="
+    severity: error
+  # --- QA completeness ---
+  - name: completed-qa-needs-counts
+    description: "Completed QA reports must have test counts"
+    entity_type: qa-report
+    when:
+      - "status=passed"
+    then:
+      - "passed!="
+    severity: error
+  - name: failed-qa-needs-counts
+    description: "Failed QA reports must document failure count"
+    entity_type: qa-report
+    when:
+      - "status=failed"
+    then:
+      - "failed!="
+    severity: error
+  # --- Documentation completeness ---
+  - name: published-guides-need-path
+    description: "Published guides must have a file path"
+    entity_type: guide
+    when:
+      - "status=published"
+    then:
+      - "path!="
+    severity: error
+  - name: published-tutorials-need-path
+    description: "Published tutorials must have a file path"
+    entity_type: tutorial
+    when:
+      - "status=published"
+    then:
+      - "path!="
+    severity: error
+  - name: published-scenarios-need-path
+    description: "Published scenarios must have a file path"
+    entity_type: scenario
+    when:
+      - "status=published"
+    then:
+      - "path!="
+    severity: error
+  - name: guides-should-have-audience
+    description: "Guides should specify target audience"
+    entity_type: guide
+    then:
+      - "audience!="
+    severity: error
+  - name: tutorials-should-have-audience
+    description: "Tutorials should specify target audience"
+    entity_type: tutorial
+    then:
+      - "audience!="
+    severity: error
+  # --- Doc task completeness (progressive) ---
+  - name: ready-doc-tasks-need-priority
+    description: "Ready doc tasks must have priority set"
+    entity_type: doc-task
+    when:
+      - "status=ready"
+    then:
+      - "priority!="
+    severity: error
+  - name: ready-doc-tasks-need-description
+    description: "Ready doc tasks must have a description"
+    entity_type: doc-task
+    when:
+      - "status=ready"
+    then:
+      - "description!="
+    severity: error
+  - name: done-doc-tasks-need-description
+    description: "Done doc tasks must have a description"
+    entity_type: doc-task
+    when:
+      - "status=done"
+    then:
+      - "description!="
+    severity: error
+  # --- Concept completeness (progressive) ---
+  - name: draft-concepts-should-have-layer
+    description: "Draft concepts should specify their layer"
+    entity_type: concept
+    when:
+      - "status=draft"
+    then:
+      - "layer!="
+    severity: error
+  - name: draft-concepts-should-have-description
+    description: "Draft concepts should have a description"
+    entity_type: concept
+    when:
+      - "status=draft"
+    then:
+      - "description!="
+    severity: error
+  - name: stable-concepts-need-layer
+    description: "Stable concepts must specify their layer"
+    entity_type: concept
+    when:
+      - "status=stable"
+    then:
+      - "layer!="
+    severity: error
+  - name: stable-concepts-need-package
+    description: "Stable concepts must specify their package location"
+    entity_type: concept
+    when:
+      - "status=stable"
+    then:
+      - "package!="
+    severity: error
+  - name: stable-concepts-need-description
+    description: "Stable concepts must have a description"
+    entity_type: concept
+    when:
+      - "status=stable"
+    then:
+      - "description!="
+    severity: error
+  - name: stable-concepts-need-summary
+    description: "Stable concepts must have a summary for docs"
+    entity_type: concept
+    when:
+      - "status=stable"
+    then:
+      - "summary!="
+    severity: error
+  # --- Idea completeness (progressive) ---
+  - name: captured-ideas-should-have-description
+    description: "Captured ideas should have a description"
+    entity_type: idea
+    when:
+      - "status=captured"
+    then:
+      - "description!="
+    severity: error
+  - name: exploring-ideas-need-category
+    description: "Ideas being explored must have a category"
+    entity_type: idea
+    when:
+      - "status=exploring"
+    then:
+      - "category!="
+    severity: error
+  - name: exploring-ideas-need-description
+    description: "Ideas being explored must have a description"
+    entity_type: idea
+    when:
+      - "status=exploring"
+    then:
+      - "description!="
+    severity: error
+  - name: validated-ideas-need-effort
+    description: "Validated ideas must have effort estimated"
+    entity_type: idea
+    when:
+      - "status=validated"
+    then:
+      - "effort!="
+    severity: error
+  - name: validated-ideas-need-value
+    description: "Validated ideas must have value assessed"
+    entity_type: idea
+    when:
+      - "status=validated"
+    then:
+      - "value!="
+    severity: error
+  - name: validated-ideas-need-description
+    description: "Validated ideas must have a description"
+    entity_type: idea
+    when:
+      - "status=validated"
+    then:
+      - "description!="
+    severity: error
+  - name: parked-ideas-should-have-notes
+    description: "Parked ideas should document why they were parked"
+    entity_type: idea
+    when:
+      - "status=parked"
+    then:
+      - "notes!="
+    severity: error
+  - name: rejected-ideas-need-notes
+    description: "Rejected ideas must document why they were rejected"
+    entity_type: idea
+    when:
+      - "status=rejected"
+    then:
+      - "notes!="
+    severity: error
+  # --- Future concept completeness (progressive) ---
+  - name: captured-future-concepts-should-have-summary
+    description: "Captured future concepts should have a summary"
+    entity_type: future-concept
+    when:
+      - "status=captured"
+    then:
+      - "summary!="
+    severity: error
+  - name: exploring-future-concepts-need-description
+    description: "Future concepts being explored must have a description"
+    entity_type: future-concept
+    when:
+      - "status=exploring"
+    then:
+      - "description!="
+    severity: error
+  - name: exploring-future-concepts-need-rationale
+    description: "Future concepts being explored must have a rationale"
+    entity_type: future-concept
+    when:
+      - "status=exploring"
+    then:
+      - "rationale!="
+    severity: error
+  - name: validated-future-concepts-need-effort
+    description: "Validated future concepts must have effort estimated"
+    entity_type: future-concept
+    when:
+      - "status=validated"
+    then:
+      - "effort!="
+    severity: error
+  - name: validated-future-concepts-need-value
+    description: "Validated future concepts must have value assessed"
+    entity_type: future-concept
+    when:
+      - "status=validated"
+    then:
+      - "value!="
+    severity: error
+  - name: validated-future-concepts-need-challenges
+    description: "Validated future concepts must document challenges"
+    entity_type: future-concept
+    when:
+      - "status=validated"
+    then:
+      - "challenges!="
+    severity: error
+  - name: parked-future-concepts-should-have-description
+    description: "Parked future concepts should document the reasoning"
+    entity_type: future-concept
+    when:
+      - "status=parked"
+    then:
+      - "description!="
+    severity: error
+  - name: rejected-future-concepts-need-description
+    description: "Rejected future concepts must document the reasoning"
+    entity_type: future-concept
+    when:
+      - "status=rejected"
+    then:
+      - "description!="
+    severity: error
+  # --- Checklist completeness (planning) ---
+  - name: done-planning-checklist-no-unchecked
+    description: "Done planning checklists cannot have unchecked items"
+    entity_type: planning-checklist
+    when:
+      - "status=done"
+    content:
+      checklist:
+        all-checked: true
+        allow-skipped: true
+    severity: error
+  # --- Checklist completeness (bug-analysis) ---
+  - name: done-bug-analysis-checklist-no-unchecked
+    description: "Done bug analysis checklists cannot have unchecked items"
+    entity_type: bug-analysis-checklist
+    when:
+      - "status=done"
+    content:
+      checklist:
+        all-checked: true
+        allow-skipped: true
+    severity: error
+  # --- Checklist completeness (implementation) ---
+  - name: done-implementation-checklist-no-unchecked
+    description: "Done implementation checklists cannot have unchecked items"
+    entity_type: implementation-checklist
+    when:
+      - "status=done"
+    content:
+      checklist:
+        all-checked: true
+        allow-skipped: true
+    severity: error
+  # --- Checklist completeness (review) ---
+  - name: done-review-checklist-no-unchecked
+    description: "Done review checklists cannot have unchecked items"
+    entity_type: review-checklist
+    when:
+      - "status=done"
+    content:
+      checklist:
+        all-checked: true
+        allow-skipped: true
+    severity: error
+  # --- Checklist completeness (docs) ---
+  - name: done-docs-checklist-no-unchecked
+    description: "Done docs checklists cannot have unchecked items"
+    entity_type: docs-checklist
+    when:
+      - "status=done"
+    content:
+      checklist:
+        all-checked: true
+        allow-skipped: true
+    severity: error
+  # --- Ticket workflow gates ---
+  - name: planning-ticket-needs-checklist
+    description: "Planning tickets must have a planning checklist"
+    entity_type: ticket
+    when:
+      - "status=planning"
+    relations:
+      has-planning:
+        min: 1
+    severity: error
+  - name: in-progress-ticket-needs-planning-done
+    description: "In-progress tickets require completed planning checklist"
+    entity_type: ticket
+    when:
+      - "status=in-progress"
+    relations:
+      has-planning:
+        where:
+          - "status=done"
+        min: 1
+    severity: error
+  - name: review-ticket-needs-implementation-done
+    description: "Review tickets must have completed implementation checklist"
+    entity_type: ticket
+    when:
+      - "status=review"
+    relations:
+      has-implementation:
+        where:
+          - "status=done"
+        min: 1
+    severity: error
+  - name: done-ticket-needs-review-done
+    description: "Done tickets must have completed review checklist"
+    entity_type: ticket
+    when:
+      - "status=done"
+    relations:
+      has-review:
+        where:
+          - "status=done"
+        min: 1
+    severity: error
+  - name: done-enhancement-needs-docs-done
+    description: "Done enhancement tickets must have completed docs checklist"
+    entity_type: ticket
+    when:
+      - "status=done"
+      - "kind=enhancement"
+    relations:
+      has-docs:
+        where:
+          - "status=done"
+        min: 1
+    severity: error
+  - name: done-docs-ticket-needs-docs-done
+    description: "Done docs tickets must have completed docs checklist"
+    entity_type: ticket
+    when:
+      - "status=done"
+      - "kind=docs"
+    relations:
+      has-docs:
+        where:
+          - "status=done"
+        min: 1
+    severity: error
+  # --- Bug workflow gates ---
+  - name: analyzing-bug-needs-checklist
+    description: "Analyzing bugs must have a bug analysis checklist"
+    entity_type: bug
+    when:
+      - "status=analyzing"
+    relations:
+      has-bug-analysis:
+        min: 1
+    severity: error
+  - name: in-progress-bug-needs-analysis-done
+    description: "In-progress bugs require completed analysis checklist"
+    entity_type: bug
+    when:
+      - "status=in-progress"
+    relations:
+      has-bug-analysis:
+        where:
+          - "status=done"
+        min: 1
+    severity: error
+  - name: review-bug-needs-implementation-done
+    description: "Review bugs must have completed implementation checklist"
+    entity_type: bug
+    when:
+      - "status=review"
+    relations:
+      has-implementation:
+        where:
+          - "status=done"
+        min: 1
+    severity: error
+  - name: done-bug-needs-review-done
+    description: "Done bugs must have completed review checklist"
+    entity_type: bug
+    when:
+      - "status=done"
+    relations:
+      has-review:
+        where:
+          - "status=done"
+        min: 1
+    severity: error
+  # --- Review response completeness ---
+  - name: addressed-review-response-needs-resolution
+    description: "Addressed review responses must document how they were fixed"
+    entity_type: review-response
+    when:
+      - "status=addressed"
+    then:
+      - "resolution!="
+    severity: error
+  - name: wontfix-review-response-needs-reason
+    description: "Won't-fix review responses must justify the decision"
+    entity_type: review-response
+    when:
+      - "status=wont-fix"
+    then:
+      - "reason!="
+    severity: error
+  - name: deferred-review-response-needs-reason
+    description: "Deferred review responses must explain when/why deferred"
+    entity_type: review-response
+    when:
+      - "status=deferred"
+    then:
+      - "reason!="
+    severity: error
+  - name: critical-wontfix-needs-thorough-justification
+    description: "Critical findings marked wont-fix/deferred need thorough justification"
+    entity_type: review-response
+    severity: error
+    when:
+      - "severity=critical"
+    lua_file: validate-justification.lua
+    lua_args: ["200"]
+  - name: significant-wontfix-needs-adequate-justification
+    description: "Significant findings marked wont-fix/deferred need adequate justification"
+    entity_type: review-response
+    when:
+      - "severity=significant"
+    lua_file: validate-justification.lua
+    lua_args: ["150"]
+  # --- Ticket review response gates ---
+  - name: done-ticket-no-open-critical-responses
+    description: "Done tickets cannot have open critical review responses"
+    entity_type: ticket
+    when:
+      - "status=done"
+    relations:
+      has-review-response:
+        where:
+          - "status=open"
+          - "severity=critical"
+        max: 0
+    severity: error
+  - name: done-ticket-no-open-significant-responses
+    description: "Done tickets cannot have open significant review responses"
+    entity_type: ticket
+    when:
+      - "status=done"
+    relations:
+      has-review-response:
+        where:
+          - "status=open"
+          - "severity=significant"
+        max: 0
+    severity: error
+  # --- Bug review response gates ---
+  - name: done-bug-no-open-critical-responses
+    description: "Done bugs cannot have open critical review responses"
+    entity_type: bug
+    when:
+      - "status=done"
+    relations:
+      has-review-response:
+        where:
+          - "status=open"
+          - "severity=critical"
+        max: 0
+    severity: error
+  - name: done-bug-no-open-significant-responses
+    description: "Done bugs cannot have open significant review responses"
+    entity_type: bug
+    when:
+      - "status=done"
+    relations:
+      has-review-response:
+        where:
+          - "status=open"
+          - "severity=significant"
+        max: 0
+    severity: error
+  # ===================
+  # CI Gates: No Partial Work
+  # ===================
+  # These rules prevent merging PRs with incomplete work.
+  # Tickets/bugs must be either not started (backlog/ready) or fully complete (done/wont-fix).
+  #
+  # SCOPE — these rules and the "Ticket done-before-merge check" job in
+  # .github/workflows/ci.yml enforce related but DIFFERENT things, and the
+  # difference is deliberate:
+  #
+  #   * These rules run over the WHOLE corpus, every run. So a status they
+  #     reject cannot exist anywhere in the repo, on any entity, touched or not.
+  #   * That job runs only over the entities a PR actually CHANGED. So it can
+  #     reject a status that is fine to exist but wrong to merge alongside code.
+  #
+  # `ready` is exactly that case, which is why there is deliberately NO
+  # ci-no-ready-* rule here: a ready item is legitimately parked in the repo
+  # (12 exist on develop today), but a PR that touches one and merges its code
+  # has shipped a stale ticket (TKT-QXHFJZ). Only the diff-scoped job can tell
+  # those apart, so `ready` is enforced there and nowhere else. Adding a rule
+  # here would fail CI on every pre-existing ready item.
+  #
+  # `blocked` is NOT that case: it is rejected by both, and the job's accept
+  # list was corrected to match these rules rather than contradict them.
+  # --- Tickets in progress ---
+  - name: ci-no-planning-tickets
+    description: "CI: Tickets in 'planning' status cannot be merged - complete or revert"
+    entity_type: ticket
+    when:
+      - "status=planning"
+    then:
+      - "status!=planning"
+    severity: error
+  - name: ci-no-in-progress-tickets
+    description: "CI: Tickets in 'in-progress' status cannot be merged - complete or revert"
+    entity_type: ticket
+    when:
+      - "status=in-progress"
+    then:
+      - "status!=in-progress"
+    severity: error
+  - name: ci-no-review-tickets
+    description: "CI: Tickets in 'review' status cannot be merged - complete or revert"
+    entity_type: ticket
+    when:
+      - "status=review"
+    then:
+      - "status!=review"
+    severity: error
+  - name: ci-no-blocked-tickets
+    description: "CI: Tickets in 'blocked' status cannot be merged - resolve or revert"
+    entity_type: ticket
+    when:
+      - "status=blocked"
+    then:
+      - "status!=blocked"
+    severity: error
+  # --- Bugs in progress ---
+  - name: ci-no-analyzing-bugs
+    description: "CI: Bugs in 'analyzing' status cannot be merged - complete or revert"
+    entity_type: bug
+    when:
+      - "status=analyzing"
+    then:
+      - "status!=analyzing"
+    severity: error
+  - name: ci-no-in-progress-bugs
+    description: "CI: Bugs in 'in-progress' status cannot be merged - complete or revert"
+    entity_type: bug
+    when:
+      - "status=in-progress"
+    then:
+      - "status!=in-progress"
+    severity: error
+  - name: ci-no-review-bugs
+    description: "CI: Bugs in 'review' status cannot be merged - complete or revert"
+    entity_type: bug
+    when:
+      - "status=review"
+    then:
+      - "status!=review"
+    severity: error
+  - name: ci-no-blocked-bugs
+    description: "CI: Bugs in 'blocked' status cannot be merged - resolve or revert"
+    entity_type: bug
+    when:
+      - "status=blocked"
+    then:
+      - "status!=blocked"
+    severity: error
+  # --- Research in progress ---
+  - name: ci-no-in-progress-research
+    description: "CI: Research in 'in-progress' status cannot be merged - complete or revert"
+    entity_type: research
+    when:
+      - "status=in-progress"
+    then:
+      - "status!=in-progress"
+    severity: error
+  # --- Checklists in progress ---
+  - name: ci-no-in-progress-checklists-planning
+    description: "CI: Planning checklists in 'in-progress' cannot be merged"
+    entity_type: planning-checklist
+    when:
+      - "status=in-progress"
+    then:
+      - "status!=in-progress"
+    severity: error
+  - name: ci-no-in-progress-checklists-bug-analysis
+    description: "CI: Bug analysis checklists in 'in-progress' cannot be merged"
+    entity_type: bug-analysis-checklist
+    when:
+      - "status=in-progress"
+    then:
+      - "status!=in-progress"
+    severity: error
+  - name: ci-no-in-progress-checklists-implementation
+    description: "CI: Implementation checklists in 'in-progress' cannot be merged"
+    entity_type: implementation-checklist
+    when:
+      - "status=in-progress"
+    then:
+      - "status!=in-progress"
+    severity: error
+  - name: ci-no-in-progress-checklists-review
+    description: "CI: Review checklists in 'in-progress' cannot be merged"
+    entity_type: review-checklist
+    when:
+      - "status=in-progress"
+    then:
+      - "status!=in-progress"
+    severity: error
+  - name: ci-no-in-progress-checklists-docs
+    description: "CI: Docs checklists in 'in-progress' cannot be merged"
+    entity_type: docs-checklist
+    when:
+      - "status=in-progress"
+    then:
+      - "status!=in-progress"
+    severity: error
+  # --- Review responses must be resolved ---
+  # Conditional on the parent work item, not unconditional. A finding raised by
+  # /design-review on a ticket still in the backlog is SUPPOSED to stay open
+  # until the ticket is picked up; failing CI for it pressures people into
+  # flipping it to a resolved status that misrepresents the state. The script
+  # allows `open` only while every parent is backlog/ready. See TKT-W76LRP.
+  - name: ci-no-open-review-responses
+    description: "CI: Open review responses cannot be merged - address or close them"
+    entity_type: review-response
+    when:
+      - "status=open"
+    lua_file: open-review-response-parent-started.lua
+    severity: error
+  # --- Risk validations ---
+  - name: identified-risk-needs-description
+    description: "Identified risks should have a description"
+    entity_type: risk
+    when:
+      - "status=identified"
+    then:
+      - "description!="
+    severity: error
+  - name: mitigated-risk-needs-mitigation
+    description: "Mitigated risks must document how they were addressed"
+    entity_type: risk
+    when:
+      - "status=mitigated"
+    then:
+      - "mitigation!="
+    severity: error
+  - name: accepted-risk-needs-mitigation
+    description: "Accepted risks must document why acceptance is appropriate"
+    entity_type: risk
+    when:
+      - "status=accepted"
+    then:
+      - "mitigation!="
+    severity: error
+  - name: resolved-risk-needs-mitigation
+    description: "Resolved risks must document how they were eliminated"
+    entity_type: risk
+    when:
+      - "status=resolved"
+    then:
+      - "mitigation!="
+    severity: error
+  # --- Test validations ---
+  - name: active-test-case-needs-location
+    description: "Active test cases should specify their location (file/function)"
+    entity_type: test-case
+    when:
+      - "status=active"
+    then:
+      - "location!="
+    severity: error
+  - name: active-test-case-needs-description
+    description: "Active test cases should have a description"
+    entity_type: test-case
+    when:
+      - "status=active"
+    then:
+      - "description!="
+    severity: error
+  - name: active-test-suite-needs-description
+    description: "Active test suites should have a description"
+    entity_type: test-suite
+    when:
+      - "status=active"
+    then:
+      - "description!="
+    severity: error
+  # --- Doc-task validations ---
+  - name: in-progress-doc-task-needs-priority
+    description: "In-progress doc tasks must have priority assigned"
+    entity_type: doc-task
+    when:
+      - "status=in-progress"
+    then:
+      - "priority!="
+    severity: error
+  - name: ready-doc-task-needs-description
+    description: "Ready doc tasks should have a description"
+    entity_type: doc-task
+    when:
+      - "status=ready"
+    then:
+      - "description!="
+    severity: error
+  - name: in-progress-doc-task-needs-description
+    description: "In-progress doc tasks must have a description"
+    entity_type: doc-task
+    when:
+      - "status=in-progress"
+    then:
+      - "description!="
+    severity: error

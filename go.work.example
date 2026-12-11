@@ -1,0 +1,9 @@
+// Copy to go.work to build against a local rela checkout instead of the
+// version pinned in go.mod. go.work is gitignored. The rela path is relative
+// to this directory; adjust it to your checkout.
+go 1.26.10
+
+use (
+	.
+	../rela
+)

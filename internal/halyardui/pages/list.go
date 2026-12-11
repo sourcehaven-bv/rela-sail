@@ -1,0 +1,927 @@
+package pages
+
+import (
+	"context"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/server"
+
+	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
+	"github.com/Sourcehaven-BV/rela/pkg/uihost"
+	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
+)
+
+// The list page (S4): /list/<id> as a `table@1` page. Its query holds the
+// reader's choices, which a query form sets:
+//
+//	q          free text
+//	sort       a sortable column, "-" before it for descending
+//	page       the page, from 1
+//	filter_<k> a filter control's value; repeated for a multi-select. A
+//	           property of the list's type without a control takes one
+//	           value, as a dashboard matrix cell links to its rows.
+//	deleted    the row just deleted, for its undo
+//
+// The mapper forwards them to GET /{plural}?list_id=<id>. rela applies the
+// list's `condition:` through list_id; the list's static `filters:` and its
+// `query_scope` travel on the read as filter[...] and query_scope params,
+// as the SPA sends them (listBaseParams), because rela does not apply them
+// for a list_id.
+
+// rowEntity is one row of a list read.
+type rowEntity = v1.Entity
+
+// rowAddr is the address of the face row e shows, for a write. rela
+// refuses a write on a bare id of a faced type (face_required), so a write
+// names the face its world resolved, else the one its self link names.
+func rowAddr(e *rowEntity) string {
+	if e.World != nil && e.World.Face != "" {
+		return e.ID + "@" + e.World.Face
+	}
+	return viewEntityRef(*e)
+}
+
+// listPageSize is the page size of a list that sets none, as in the SPA.
+const listPageSize = 50
+
+// maxListPageSize caps a configured page size.
+const maxListPageSize = 500
+
+// listQueryKeys are the Halyard query keys a list page reads besides the
+// filter_ keys; the query form must not reuse them in its `to`.
+var listQueryKeys = []string{"q", "sort", "page", "deleted"}
+
+// listDef is the config list with what the page needs of the schema.
+type listDef struct {
+	id     string
+	cfg    v1.List
+	typ    string
+	plural string
+	def    v1.EntityType
+	schema *v1.Schema
+	// static are the view's configured `filters:`; scope is its
+	// `query_scope`. Both go on every read of its rows.
+	static []staticFilter
+	scope  string
+}
+
+// staticFilter is one configured `filters:` entry of a list or board.
+type staticFilter struct {
+	Property, Operator, Value string
+}
+
+// apiOperators maps a config filter operator to rela's filter param
+// operator, as the SPA's OPERATOR_MAP does. An operator not in the map is
+// passed through, so rela refuses it rather than the mapper guessing.
+var apiOperators = map[string]string{
+	"=": "eq", "==": "eq", "!=": "ne", ">": "gt", ">=": "gte", "<": "lt", "<=": "lte", "~": "contains", "in": "in",
+}
+
+// setStatic adds the static filters fs and the query scope to rq. Two
+// filters with the same property and operator join with a comma, as in the
+// SPA. An entry without a property, operator or value is skipped, as the
+// SPA skips it.
+func setStatic(rq url.Values, fs []staticFilter, scope string) {
+	for _, f := range fs {
+		if f.Property == "" || f.Operator == "" || f.Value == "" {
+			continue
+		}
+		op, ok := apiOperators[f.Operator]
+		if !ok {
+			op = f.Operator
+		}
+		key := "filter[" + f.Property + "][" + op + "]"
+		if have := rq.Get(key); have != "" {
+			rq.Set(key, have+","+f.Value)
+		} else {
+			rq.Set(key, f.Value)
+		}
+	}
+	if scope != "" {
+		rq.Set("query_scope", scope)
+	}
+}
+
+// setPageScope copies the page tab scope (scope_page, scope_tab, anchor)
+// from the view query q to the read rq. rela resolves the tab's relation
+// and direction from config and keeps only the rows the anchor reaches, so
+// a list or board on an entity page's tab shows that entity's rows.
+func setPageScope(rq, q url.Values) {
+	for _, k := range []string{"scope_page", "scope_tab", "anchor"} {
+		if v := q.Get(k); v != "" {
+			rq.Set(k, v)
+		}
+	}
+}
+
+// staticParams are the static filters fs as rela's filter params, keyed by
+// param, for a scope descriptor's `filters`.
+func staticParams(fs []staticFilter) map[string]string {
+	rq := url.Values{}
+	setStatic(rq, fs, "")
+	if len(rq) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(rq))
+	for k := range rq {
+		out[k] = rq.Get(k)
+	}
+	return out
+}
+
+func loadList(ctx context.Context, in Input) (*listDef, error) {
+	if in.Config == nil {
+		return nil, server.ErrNotFound
+	}
+	id := in.Args["id"]
+	l, ok := in.Config.Lists[id]
+	if !ok {
+		return nil, server.ErrNotFound
+	}
+	schema, err := in.Reads.Schema(ctx)
+	if err != nil {
+		return nil, ReadError(err)
+	}
+	def, ok := schema.Entities[l.EntityType]
+	if !ok || def.Plural == "" {
+		return nil, server.ErrNotFound
+	}
+	var static []staticFilter
+	for _, f := range l.Filters {
+		static = append(static, staticFilter(f))
+	}
+	return &listDef{id: id, cfg: l, typ: l.EntityType, plural: def.Plural, def: def, schema: schema,
+		static: static, scope: l.QueryScope}, nil
+}
+
+// colKey is the field key of column c: its property or relation.
+func colKey(c listColumn) string {
+	if c.Relation != "" {
+		return c.Relation
+	}
+	return c.Property
+}
+
+// listColumn is the element type of the config's columns.
+type listColumn = struct {
+	Property  string
+	Relation  string
+	Direction string
+	Label     string
+	Sortable  bool
+	Widget    string
+	On, Off   string
+	Other     string
+}
+
+// columns are the list's columns in the shape the page uses.
+func (l *listDef) columns() []listColumn {
+	out := make([]listColumn, 0, len(l.cfg.Columns))
+	for _, c := range l.cfg.Columns {
+		out = append(out, listColumn{
+			Property: c.Property, Relation: c.Relation, Direction: string(c.Direction), Label: c.Label,
+			Sortable: c.Sortable, Widget: c.Widget, On: c.On, Off: c.Off, Other: c.Other,
+		})
+	}
+	return out
+}
+
+// label is the heading of column c.
+func (l *listDef) label(c listColumn) string {
+	if c.Label != "" {
+		return c.Label
+	}
+	if p, ok := l.def.Properties[c.Property]; ok && p.Label != "" {
+		return p.Label
+	}
+	if c.Relation != "" && l.schema != nil {
+		if rt, ok := l.schema.Relations[c.Relation]; ok && rt.Label != "" {
+			return rt.Label
+		}
+	}
+	return humanize(colKey(c))
+}
+
+// choicesOf are the allowed values of property name: its enum values or
+// those of its custom type.
+func (l *listDef) choicesOf(name string) []string {
+	p, ok := l.def.Properties[name]
+	if !ok {
+		return nil
+	}
+	if len(p.Values) > 0 {
+		return p.Values
+	}
+	if t, ok := l.schema.Types[p.Type]; ok {
+		return t.Values
+	}
+	return nil
+}
+
+// tableColumns are the columns the table shows: all but the title, which
+// is the row's label, and the column the list groups by, which the group
+// headings show.
+func (l *listDef) tableColumns() []listColumn {
+	var out []listColumn
+	g := l.groupProp()
+	for _, c := range l.columns() {
+		if c.Relation == "" && (c.Property == "title" || c.Property == l.def.Primary || (g != "" && c.Property == g)) {
+			continue
+		}
+		if gb := l.cfg.GroupBy; gb != nil && gb.Relation != "" && c.Relation == gb.Relation {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func (l *listDef) filterControls() []filterControl {
+	out := make([]filterControl, 0, len(l.cfg.FilterControls))
+	for _, fc := range l.cfg.FilterControls {
+		out = append(out, filterControl{Property: fc.Property, Relation: fc.Relation, Label: fc.Label})
+	}
+	return out
+}
+
+func (l *listDef) isToggle(c listColumn) bool {
+	return c.Property != "" && (c.Widget == "toggle" || c.Widget == "switch")
+}
+
+// restQuery is the GET query of the rows for the Halyard query q.
+func (l *listDef) restQuery(q url.Values, world string) url.Values {
+	rq := url.Values{"list_id": {l.id}}
+	setStatic(rq, l.static, l.scope)
+	setPageScope(rq, q)
+	size := l.cfg.PageSize
+	if size <= 0 {
+		size = listPageSize
+	}
+	if l.grouped() {
+		// A grouped list is not paged for the reader: readAll reads every
+		// row up to max_rows in pages of groupReadSize, so no section is
+		// cut in half (uiconf.ListGroupBy).
+		size = groupReadSize
+	} else if p := atoiOr(q.Get("page"), 1); p > 1 {
+		rq.Set("page", strconv.Itoa(p))
+	}
+	rq.Set("per_page", strconv.Itoa(min(size, maxListPageSize)))
+	if slices.ContainsFunc(l.cfg.Columns, func(c v1ListColumn) bool { return c.Relation != "" }) ||
+		(l.cfg.GroupBy != nil && l.cfg.GroupBy.Relation != "") {
+		// The titles of related rows, for relation columns and groups.
+		rq.Set("include", "*")
+	}
+	sort := l.sortParam(q)
+	if sort != "" {
+		rq.Set("sort", sort)
+	} else if l.cfg.Order == "manual" {
+		rq.Set("manual_order", "1")
+	}
+	if s := strings.TrimSpace(q.Get("q")); s != "" {
+		rq.Set("q", s)
+	}
+	for _, fc := range l.filterControls() {
+		if fc.Relation != "" || fc.Property == "" {
+			continue
+		}
+		vals := nonEmpty(q["filter_"+fc.Property])
+		switch len(vals) {
+		case 0:
+		case 1:
+			rq.Set("filter["+fc.Property+"]", vals[0])
+		default:
+			rq.Set("filter["+fc.Property+"][in]", strings.Join(vals, ","))
+		}
+	}
+	for k, vals := range q {
+		p, ok := strings.CutPrefix(k, "filter_")
+		if _, known := l.def.Properties[p]; !ok || !known || rq.Has("filter["+p+"]") || rq.Has("filter["+p+"][in]") {
+			continue
+		}
+		if vals = nonEmpty(vals); len(vals) == 1 {
+			rq.Set("filter["+p+"]", vals[0])
+		}
+	}
+	var toggles []string
+	for _, c := range l.columns() {
+		if l.isToggle(c) {
+			toggles = append(toggles, c.Property)
+		}
+	}
+	if len(toggles) > 0 {
+		rq.Set("field_verdicts", strings.Join(toggles, ","))
+	}
+	if world != "" {
+		rq.Set("world", world)
+	}
+	return rq
+}
+
+// sortParam is rela's sort for the query: the reader's sort when it names
+// a sortable column, else the list's default sort, with the group property
+// first on a grouped list.
+func (l *listDef) sortParam(q url.Values) string {
+	var parts []string
+	if s := q.Get("sort"); s != "" && l.sortable(strings.TrimPrefix(s, "-")) {
+		parts = append(parts, s)
+	} else {
+		for _, s := range l.cfg.Sort {
+			p := s.Property
+			if s.Direction == "desc" {
+				p = "-" + p
+			}
+			parts = append(parts, p)
+		}
+	}
+	if g := l.groupProp(); g != "" && !slices.ContainsFunc(parts, func(p string) bool {
+		return strings.TrimPrefix(p, "-") == g
+	}) {
+
+		parts = append([]string{g}, parts...)
+	}
+	return strings.Join(parts, ",")
+}
+
+func (l *listDef) sortable(prop string) bool {
+	return slices.ContainsFunc(l.columns(), func(c listColumn) bool { return c.Sortable && c.Property == prop })
+}
+
+// grouped reports whether the list has a group_by.
+func (l *listDef) grouped() bool { return l.cfg.GroupBy != nil }
+
+// groupProp is the property a grouped list groups by; empty for none.
+func (l *listDef) groupProp() string {
+	if l.cfg.GroupBy == nil {
+		return ""
+	}
+	return l.cfg.GroupBy.Property
+}
+
+func nonEmpty(vs []string) []string {
+	out := vs[:0:0]
+	for _, v := range vs {
+		if v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+func buildList(ctx context.Context, in Input) (Built, error) {
+	lb, path, err := makeList(ctx, in)
+	if err != nil {
+		return Built{}, err
+	}
+	b := Built{Page: withPanel(lb.page, in.Target), Submit: lb.sub.submit}
+	// rela refuses a live subscription with q (livepath.go), so a search
+	// watches the rows without q; each frame builds the page again, which
+	// reads with q and so filters again.
+	if lb.sub.restQuery.Get("q") != "" {
+		rq := cloneQuery(lb.sub.restQuery)
+		rq.Del("q")
+		path = apiPath(rq, lb.l.plural)
+	}
+	b.Live = []uihost.LiveSub{{Key: "rows", Path: path}}
+	return b, nil
+}
+
+// makeList reads and builds the list page at in, and returns the GET path
+// of its rows.
+func makeList(ctx context.Context, in Input) (*listBuild, string, error) {
+	l, err := loadList(ctx, in)
+	if err != nil {
+		return nil, "", err
+	}
+	t := in.Target
+	path := apiPath(l.restQuery(t.Query, t.Read.World), l.plural)
+	res, err := getJSON[listRead](ctx, in.API, path)
+	if err != nil {
+		return nil, "", ReadError(err)
+	}
+	if l.grouped() {
+		if err := l.readRest(ctx, in.API, res, l.restQuery(t.Query, t.Read.World)); err != nil {
+			return nil, "", ReadError(err)
+		}
+	}
+	lb := &listBuild{vals: NewValues(l.schema, in.Config, in.Lang), l: l, in: in, res: res, page: &halyard.Page{Title: orStr(l.cfg.Title, l.id), Lens: vocab.TypeTableV1}}
+	lb.loadPiles(ctx)
+	lb.build()
+	lb.page.Actions = append(lb.page.Actions, spaceCreateActions(ctx, in)...)
+	return lb, path, nil
+}
+
+// groupReadSize is the page size a grouped list reads in; rela serves at
+// most 100 rows a page, as the SPA's listAllEntities reads.
+const groupReadSize = 100
+
+// maxGroupPages bounds the reads of one grouped list.
+const maxGroupPages = 20
+
+// readRest reads the pages after the first of a grouped list into res, up
+// to max_rows, as the SPA's listAllEntities. HasMore stays set when rows
+// remain, so the group counts say they are unknown.
+func (l *listDef) readRest(ctx context.Context, api API, res *listRead, rq url.Values) error {
+	limit := l.cfg.GroupBy.MaxRows
+	if limit <= 0 {
+		limit = maxListPageSize
+	}
+	for page := 2; res.Meta.HasMore && len(res.Data) < limit && page <= maxGroupPages; page++ {
+		rq.Set("page", strconv.Itoa(page))
+		next, err := getJSON[listRead](ctx, api, apiPath(rq, l.plural))
+		if err != nil {
+			return err
+		}
+		res.Data = append(res.Data, next.Data...)
+		for k, v := range next.Included {
+			if res.Included == nil {
+				res.Included = map[string]v1.Entity{}
+			}
+			res.Included[k] = v
+		}
+		res.Meta.HasMore = next.Meta.HasMore
+		if len(next.Data) == 0 {
+			break
+		}
+	}
+	if len(res.Data) > limit {
+		res.Data, res.Meta.HasMore = res.Data[:limit], true
+	}
+	return nil
+}
+
+// listRead is a list read with the rows its include named.
+type listRead struct {
+	v1.ListResponse
+	Included map[string]v1.Entity `json:"included,omitempty"`
+}
+
+// v1ListColumn is a configured list column.
+type v1ListColumn = uiconf.ListColumn
+
+// listBuild grows one list page.
+type listBuild struct {
+	vals Values
+	l    *listDef
+	in   Input
+	res  *listRead
+	page *halyard.Page
+	sub  *listSubmit
+	// pileIn is the input of the "Add to stack" action; nil without piles.
+	pileIn *formInput
+}
+
+func (lb *listBuild) here() string { return lb.in.Target.Query.Get("deleted") }
+
+// selfPath is the page's own path with q.
+func (lb *listBuild) selfPath(q url.Values) string {
+	return queryWith(inSpace(lb.in.Target.Space, EntryPath("list", lb.l.id)), q)
+}
+
+func (lb *listBuild) build() {
+	l, t := lb.l, lb.in.Target
+	cols := l.tableColumns()
+	props := vocab.TableV1{Footer: l.cfg.Footer}
+	for _, c := range cols {
+		props.Columns = append(props.Columns, vocab.Column{Field: colKey(c), Label: l.label(c)})
+	}
+	lb.page.Props = props.Encode()
+	lb.page.Blocks = []halyard.Block{}
+	lb.sub = &listSubmit{
+		lang: lb.in.Lang, api: lb.in.API, l: l, rows: map[string]*rowEntity{}, restQuery: l.restQuery(t.Query, t.Read.World),
+		world: t.Read.World, self: lb.selfPath, query: t.Query, pileIn: lb.pileIn,
+	}
+	manual := l.cfg.Order == "manual" && t.Query.Get("sort") == "" && t.Query.Get("q") == ""
+	classes := map[string]halyard.Class{}
+	var secs []listSection
+	rows := make([]*v1.Entity, len(lb.res.Data))
+	for i := range lb.res.Data {
+		rows[i] = &lb.res.Data[i]
+	}
+	if l.grouped() {
+		// The rows go in section order, so each group is one run.
+		secs = lb.sections(viewNow())
+		rows = rows[:0]
+		for _, s := range secs {
+			rows = append(rows, s.rows...)
+		}
+	}
+	for _, e := range rows {
+		lb.sub.rows[e.ID] = e
+		lb.sub.order = append(lb.sub.order, e.ID)
+		block := halyard.Block{ID: e.ID, Type: vocab.TypeRecordV1, Label: orStr(e.Title, e.ID)}
+		row := rec{Fields: make([]baseline.Field, 0, len(cols))}
+		var lk FieldLook
+		var edit []string
+		for _, c := range cols {
+			// The table fills a cell from the field whose key matches the
+			// column; the class's edit list says which fields take edits.
+			f := baseline.Field{Field: colKey(c), Label: l.label(c), Value: lb.cell(e, c)}
+			if c.Relation == "" && !l.isToggle(c) && c.Property != "" {
+				f = lb.vals.Field(l.typ, c.Property, l.label(c), e.Properties[c.Property], &lk)
+			}
+			if l.isToggle(c) && toggleWritable(e, c) {
+				edit = append(edit, c.Property)
+			}
+			row.Fields = append(row.Fields, f)
+		}
+		row.look(lk)
+		row.Thumb = lb.vals.Thumb(l.typ, l.plural, e.ID, e.Properties)
+		block.Props, block.Decor = row.props(), row.decor()
+		if e.Versions != nil {
+			block.V = e.Versions.Properties
+		}
+		acts := lb.rowActions(e)
+		cls := classFor(classes, acts, edit, manual, l.typ)
+		block.Class = cls
+		lb.page.Blocks = append(lb.page.Blocks, block)
+	}
+	if len(classes) > 0 {
+		lb.page.Classes = classes
+	}
+	if len(lb.res.Data) == 0 {
+		// An empty list has no rows, not a fake one: the message goes under
+		// the table, and the page's New action creates the first row.
+		msg := orStr(l.cfg.EmptyMessage, Tf(lb.in, "No %s match.", strings.ToLower(orStr(l.def.LabelPlural, l.plural))))
+		props.Footer = joinMarkdown(msg, props.Footer)
+		lb.page.Props = props.Encode()
+	}
+	if l.grouped() {
+		lb.groupMarkup(secs)
+	} else {
+		lb.groups(manual)
+	}
+	leadText(lb.page, "lead:header", T(lb.in, "About"), joinMarkdown(l.cfg.Description, l.cfg.Header))
+	lb.actions(l.columns(), manual)
+}
+
+// classFor returns the id of the class with actions, edit and, for a
+// manual list, drop "*", adding it to classes when new. Every row of a list
+// is of one type, so all classes share one selection key (core 6.8).
+func classFor(classes map[string]halyard.Class, acts, edit []string, drop bool, typ string) string {
+	c := halyard.Class{Actions: acts, Edit: edit, Select: typ}
+	if drop {
+		c.Drop = []string{"*"}
+	}
+	if len(c.Actions) == 0 && len(c.Edit) == 0 && len(c.Drop) == 0 {
+		return ""
+	}
+	key := strings.Join(acts, ",") + "|" + strings.Join(edit, ",") + "|" + strings.Join(c.Drop, ",")
+	for id, have := range classes {
+		if strings.Join(have.Actions, ",")+"|"+strings.Join(have.Edit, ",")+"|"+strings.Join(have.Drop, ",") == key {
+			return id
+		}
+	}
+	id := "c" + strconv.Itoa(len(classes)+1)
+	classes[id] = c
+	return id
+}
+
+// cell is the text of column c on row e.
+func (lb *listBuild) cell(e *v1.Entity, c listColumn) string {
+	if c.Relation != "" {
+		ids := e.Relations[lb.relKey(c)]
+		names := make([]string, 0, len(ids))
+		for _, id := range ids {
+			if inc, ok := e.Included[id]; ok && inc.Title != "" {
+				names = append(names, inc.Title)
+			} else {
+				names = append(names, lb.title(id))
+			}
+		}
+		return strings.Join(names, ", ")
+	}
+	if c.Property == "title" && e.Properties["title"] == nil {
+		return e.Title
+	}
+	v := e.Properties[c.Property]
+	if lb.l.isToggle(c) {
+		return toggleText(v, c)
+	}
+	return strProp(v)
+}
+
+// toggleText is the cell text of a toggle: on, off or the other value.
+func toggleText(v any, c listColumn) string {
+	switch {
+	case v == true || (c.On != "" && v == c.On):
+		return "on"
+	case v == false || v == nil || (c.Off != "" && v == c.Off):
+		return "off"
+	}
+	return strProp(v)
+}
+
+// toggleWritable reports whether row e offers its toggle c: rela marks the
+// field writable, and its value is on or off rather than another one.
+func toggleWritable(e *v1.Entity, c listColumn) bool {
+	if e.FieldAffordances != nil {
+		if fa, ok := (*e.FieldAffordances)[c.Property]; ok && fa.Writable != nil && !*fa.Writable {
+			return false
+		}
+	}
+	if e.Redacted != nil && slices.Contains(*e.Redacted, c.Property) {
+		return false
+	}
+	t := toggleText(e.Properties[c.Property], c)
+	return t == "on" || t == "off"
+}
+
+// rowActions are the submit actions row e offers: delete and each of the
+// list's configured actions when rela's `_actions` allows it (an action
+// key is `action:<id>`), and assign.
+func (lb *listBuild) rowActions(e *v1.Entity) []string {
+	var out []string
+	if allowed(e, "delete") {
+		out = append(out, "delete")
+	}
+	for _, a := range lb.l.cfg.Actions {
+		if allowed(e, "action:"+a) {
+			out = append(out, "run:"+a)
+		}
+	}
+	if lb.l.cfg.Assign != nil {
+		out = append(out, "assign")
+	}
+	if lb.pileIn != nil {
+		out = append(out, "pile")
+	}
+	return out
+}
+
+// allowed reports whether rela's `_actions` permits op on e. Rows without
+// `_actions` permit it; rela checks every write again.
+func allowed(e *v1.Entity, op string) bool {
+	if e.Actions == nil {
+		return true
+	}
+	v, ok := e.Actions[op]
+	return !ok || v
+}
+
+// relKey is the key rela serializes relation column c's edges under: the
+// relation, or its inverse for an incoming column, as the SPA's
+// relationCellKey.
+func (lb *listBuild) relKey(c listColumn) string {
+	if c.Direction != "incoming" {
+		return c.Relation
+	}
+	if rt, ok := lb.l.schema.Relations[c.Relation]; ok && rt.Inverse != nil && rt.Inverse.ID != "" {
+		return rt.Inverse.ID
+	}
+	return c.Relation + "_inverse"
+}
+
+// groups wraps the rows of a manual list without group_by in one group@1,
+// so a row has a drop zone.
+func (lb *listBuild) groups(manual bool) {
+	rows := lb.res.Data
+	if len(rows) == 0 || !manual {
+		return
+	}
+	lb.page.Markup = append(lb.page.Markup, halyard.Markup{
+		ID: "rows", Kind: vocab.TypeGroupV1, Label: lb.page.Title, Start: rows[0].ID, End: rows[len(rows)-1].ID,
+		Props: vocab.GroupV1{Count: int64(len(rows))}.Encode(),
+	})
+}
+
+// groupMarkup gives each section of a grouped list a group@1 with its
+// tone and count. An empty section is kept as a place to add a row: it
+// sits before the next section with rows. When the read stopped at
+// max_rows a count is unknown.
+func (lb *listBuild) groupMarkup(secs []listSection) {
+	for _, s := range secs {
+		n := int64(len(s.rows))
+		if lb.res.Meta.HasMore {
+			n = -1
+		}
+		m := halyard.Markup{ID: s.id, Kind: vocab.TypeGroupV1, Label: s.label,
+			Props: vocab.GroupV1{Count: n}.Encode(), Decor: toneDecor(s.tone)}
+		if len(s.rows) > 0 {
+			m.Start, m.End = s.rows[0].ID, s.rows[len(s.rows)-1].ID
+		}
+		lb.page.Markup = append(lb.page.Markup, m)
+		lb.groupAdd(s)
+	}
+	placeEmpty(lb.page.Markup)
+}
+
+// groupAdd adds a section's Add action: the create form with the group
+// property set to the section's value, as the SPA's section Add control.
+func (lb *listBuild) groupAdd(s listSection) {
+	l, t := lb.l, lb.in.Target
+	if l.cfg.CreateForm == "" || s.prefill == "" || l.groupProp() == "" {
+		return
+	}
+	q := url.Values{formSetPrefix + l.groupProp(): {s.prefill}}
+	if w := t.Read.World; w != "" {
+		q.Set("world", w)
+	}
+	lb.page.Actions = append(lb.page.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new:" + s.id, Label: T(lb.in, "Add"),
+		Help: T(lb.in, "Create an item in this group"), Intent: "task",
+		To:    queryWith(inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)), q),
+		Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: s.id}}})
+}
+
+// actions adds the page's actions: the row actions, the field toggles,
+// manual order, the toolbar, the query form, paging and undo.
+func (lb *listBuild) actions(cols []listColumn, manual bool) {
+	l, t := lb.l, lb.in.Target
+	p := lb.page
+	rowSel := &halyard.Target{Selector: map[string]string{"type": vocab.TypeRecordV1}}
+	p.Actions = append(p.Actions, inPanelOf(t, halyard.Action{Kind: halyard.KindOpen,
+		ID: "open", Label: T(lb.in, "Open"), Scope: halyard.Scope{Level: halyard.LevelBlock, Target: rowSel},
+		To: viewEntityPattern(t, l.typ),
+	}))
+	if l.cfg.CreateForm != "" {
+		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new", Label: T(lb.in, "New"), Weight: "main", Key: "n",
+			Scope: halyard.Scope{Level: halyard.LevelPage},
+			To:    inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)), Intent: "task"})
+	}
+	for _, a := range l.cfg.ToolbarActions {
+		p.Actions = append(p.Actions, halyard.Action{ID: "tool:" + a, Label: actionLabel(lb.in.Config, a),
+			Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit})
+	}
+	// Delete, the configured actions and assign are bulk actions (core 6.8):
+	// the binding drops `many` for a client without many@1.
+	p.Actions = append(p.Actions, halyard.Action{ID: "delete", Label: T(lb.in, "Delete"), Weight: "danger", Confirm: T(lb.in, "Delete?"),
+		Scope: halyard.Scope{Level: halyard.LevelBlock, Target: rowSel}, Kind: halyard.KindSubmit, Many: true})
+	for _, a := range l.cfg.Actions {
+		p.Actions = append(p.Actions, halyard.Action{ID: "run:" + a, Label: actionLabel(lb.in.Config, a),
+			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: rowSel}, Kind: halyard.KindSubmit, Many: true})
+	}
+	if l.cfg.Assign != nil {
+		p.Actions = append(p.Actions, halyard.Action{ID: "assign", Label: T(lb.in, "Assign"),
+			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: rowSel}, Kind: halyard.KindSubmit, Many: true})
+	}
+	if a := lb.pileAction(rowSel); a != nil {
+		p.Actions = append(p.Actions, *a)
+	}
+	for _, c := range cols {
+		if !l.isToggle(c) {
+			continue
+		}
+		p.Actions = append(p.Actions, editForm(halyard.Action{
+			ID: "set:" + c.Property, Label: Tf(lb.in, "Set %s", l.label(c)), Kind: halyard.KindSubmit,
+			Scope:   halyard.Scope{Level: halyard.LevelField, Field: c.Property, Target: rowSel},
+			Touches: []string{c.Property},
+		}, formInput{Name: "value", Label: l.label(c), Type: "boolean"}))
+	}
+	if manual && len(lb.res.Data) > 0 {
+		p.Actions = append(p.Actions, halyard.Action{
+			ID: "move", Label: T(lb.in, "Move"), Kind: halyard.KindSubmit,
+			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
+				Target: &halyard.Target{Selector: map[string]string{"kind": vocab.TypeGroupV1}}},
+			Props: map[string]any{"order": "manual"},
+		})
+	}
+	p.Actions = append(p.Actions, lb.queryForm(cols))
+	if !l.grouped() {
+		p.Actions = append(p.Actions, lb.paging()...)
+	}
+	if d := lb.here(); d != "" {
+		p.Actions = append(p.Actions, halyard.Action{ID: "undo", Label: T(lb.in, "Undo delete"), Weight: "main",
+			Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit})
+		p.Warnings = append(p.Warnings, halyard.Problem{Code: "deleted", Subject: d, Detail: Tf(lb.in, "Deleted %s.", d)})
+	}
+}
+
+// actionLabel is the label of configured action id.
+func actionLabel(cfg *v1.Config, id string) string {
+	if a, ok := cfg.Actions[id]; ok && a.Label != "" {
+		return a.Label
+	}
+	return id
+}
+
+// queryForm is the filter bar: search text, sort and the filter controls.
+func (lb *listBuild) queryForm(cols []listColumn) halyard.Action {
+	l, q := lb.l, lb.in.Target.Query
+	form := []formInput{{Name: "q", Label: Tf(lb.in, "Search %s", strings.ToLower(orStr(l.def.LabelPlural, l.plural))),
+		Type: "text", Value: q.Get("q")}}
+	sortIn := formInput{Name: "sort", Label: T(lb.in, "Sort"), Type: "choice", Value: q.Get("sort"),
+		Choices: []choice{{Value: "", Label: T(lb.in, "Default")}}}
+	for _, c := range cols {
+		if c.Sortable && c.Property != "" {
+			sortIn.Choices = append(sortIn.Choices,
+				choice{Value: c.Property, Label: Tf(lb.in, "%s ascending", l.label(c))},
+				choice{Value: "-" + c.Property, Label: Tf(lb.in, "%s descending", l.label(c))})
+		}
+	}
+	if len(sortIn.Choices) > 1 {
+		if !slices.ContainsFunc(sortIn.Choices, func(c choice) bool { return c.Value == q.Get("sort") }) {
+			sortIn.Value = ""
+		}
+		form = append(form, sortIn)
+	}
+	form = append(form, filterInputs(lb.in.Lang, l, l.filterControls(), q)...)
+	return queryFormAction("filter", T(lb.in, "Filter"), lb.selfPath(worldOnly(lb.in.Target.Read.World)), form)
+}
+
+// filterInputs are the inputs of the property filter controls fcs.
+// Relation filters are not offered yet (a gap in the notes).
+func filterInputs(lang Lang, l *listDef, fcs []filterControl, q url.Values) []formInput {
+	var out []formInput
+	for _, fc := range fcs {
+		if fc.Relation != "" || fc.Property == "" {
+			continue
+		}
+		label := fc.Label
+		if label == "" {
+			label = l.label(listColumn{Property: fc.Property})
+		}
+		in := formInput{Name: "filter_" + fc.Property, Label: label}
+		vals := l.choicesOf(fc.Property)
+		p := l.def.Properties[fc.Property]
+		switch {
+		case p.Type == "boolean":
+			in.Type, in.Choices = "choice", []choice{{Value: "", Label: T(l, "All")},
+				{Value: "true", Label: T(l, "Yes")}, {Value: "false", Label: T(l, "No")}}
+			in.Value = firstOf(q["filter_"+fc.Property])
+		case len(vals) > 0:
+			in.Type = "multichoice"
+			for _, v := range vals {
+				in.Choices = append(in.Choices, choice{Value: v, Label: orStr(NewValues(l.schema, nil, lang).Text(l.typ, fc.Property, v), v)})
+			}
+			sel := []any{}
+			for _, v := range nonEmpty(q["filter_"+fc.Property]) {
+				if slices.Contains(vals, v) {
+					sel = append(sel, v)
+				}
+			}
+			in.Value = sel
+		default:
+			in.Type, in.Value = "text", firstOf(q["filter_"+fc.Property])
+		}
+		out = append(out, in)
+	}
+	return out
+}
+
+// filterControl is one filter control of a list or board.
+type filterControl struct {
+	Property, Relation, Label string
+}
+
+func firstOf(vs []string) string {
+	if len(vs) == 0 {
+		return ""
+	}
+	return vs[0]
+}
+
+// worldOnly is the query that keeps the world, the one key a query form's
+// `to` carries.
+func worldOnly(world string) url.Values {
+	if world == "" {
+		return nil
+	}
+	return url.Values{"world": {world}}
+}
+
+// queryFormAction is a page-level query form (core 6.5.1) to `to`.
+func queryFormAction(id, label, to string, form []formInput) halyard.Action {
+	return withForm(halyard.Action{Kind: halyard.KindOpen, ID: id, Label: label, Key: "f", Scope: halyard.Scope{Level: halyard.LevelPage},
+		To: to}, form...)
+}
+
+// paging are the previous and next page actions.
+func (lb *listBuild) paging() []halyard.Action {
+	m := lb.res.Meta
+	page := max(m.Page, 1)
+	pages := 1
+	if m.PerPage > 0 && m.Total > 0 {
+		pages = (m.Total + m.PerPage - 1) / m.PerPage
+	}
+	at := func(n int) string {
+		q := cloneQuery(lb.in.Target.Query)
+		q.Del("deleted")
+		if n > 1 {
+			q.Set("page", strconv.Itoa(n))
+		} else {
+			q.Del("page")
+		}
+		return lb.selfPath(q)
+	}
+	var out []halyard.Action
+	if page > 1 {
+		out = append(out, pageNav("prev", Tf(lb.in, "Previous page (%d of %d)", page-1, pages), at(page-1)))
+	}
+	if m.HasMore || page < pages {
+		out = append(out, pageNav("next", Tf(lb.in, "Next page (%d of %d)", page+1, pages), at(page+1)))
+	}
+	return out
+}
+
+func cloneQuery(q url.Values) url.Values {
+	out := url.Values{}
+	for k, v := range q {
+		out[k] = slices.Clone(v)
+	}
+	return out
+}

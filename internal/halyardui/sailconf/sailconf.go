@@ -1,4 +1,4 @@
-// Package sailconf reads rela-sail's own block of data-entry.yaml,
+// Package sailconf reads rela-sail's own block of app.yaml,
 // `ui.sail:`: the operator's composition of screens over rela's named
 // queries (`queries:`), and how records of each type look. rela keeps the
 // selection (queries, their conditions, params, facets and anchors); this

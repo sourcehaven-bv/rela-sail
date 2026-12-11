@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@milkdown/core": "^7.22.3",
-    "@milkdown/ctx": "^7.22.3",
+    "@milkdown/ctx": "^7.23.1",
     "@milkdown/plugin-history": "^7.22.3",
     "@milkdown/plugin-listener": "^7.22.3",
     "@milkdown/preset-commonmark": "^7.22.3",

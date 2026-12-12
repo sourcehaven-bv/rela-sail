@@ -43,8 +43,16 @@ ui:
       board: {show: {query: open, as: board, group: status, params: {status: [a, b]}}}
       project:
         for: project
-        tabs: [{id: tasks, label: Tasks, show: {query: open, via: part_of, as: table}}]
+        open: overview
+        tabs:
+          - {id: tasks, label: Tasks, show: {query: open, via: part_of, as: table}}
+          - {id: overview, dashboard: home}
+          - {id: plan, gantt: roadmap}
     menu: [{screen: board, weight: main}]
+dashboards:
+  home: {title: Home}
+gantts:
+  roadmap: {hierarchy: [part_of]}
 `)
 	if errs := validate(sec, cfg); len(errs) > 0 {
 		t.Fatalf("errors: %v", errs)
@@ -65,6 +73,7 @@ ui:
       d: {show: {query: open, as: table, via: part_of}}
       e: {for: project, tabs: [{id: details, show: {query: open, as: table}}, {id: x, show: {query: open, as: table, via: nope}}]}
       f: {for: project}
+      g: {for: person, open: nope, tabs: [{id: y, dashboard: missing}, {id: z, gantt: missing, show: {query: open}}, {id: w, gantt: missing2, show: {as: table}}]}
     menu: [{screen: missing}, {screen: e}]
 `)
 	got := strings.Join(validate(sec, cfg), "\n")
@@ -73,6 +82,8 @@ ui:
 		"as: must be table or board", `"owner" is not a facet`, "params.secret", `unknown screen "missing"`,
 		"only a tab of an item screen", `"project" already has item screen "e"`, `not "details"`,
 		"name one of the query's anchors", `"nope" is not an anchor`, `item screen "e" needs an item`,
+		`unknown dashboard "missing"`, "set exactly one of show, dashboard and gantt", "a gantt tab has no show",
+		`open: "nope" is not a tab`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)

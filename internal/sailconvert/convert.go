@@ -9,9 +9,10 @@
 // replaces the view (`replaces: list:<id>`), so the view keeps its address,
 // columns, forms and filter controls and only reads its rows by name.
 //
-// For each entity page whose tabs are all lists or boards scoped by a
-// relation, it writes an item screen. Pages with other tabs stay as they
-// are; the report says why.
+// For each entity page whose tabs are lists or boards scoped by a
+// relation, named dashboards and gantts rooted at the item, or the item's
+// details, it writes an item screen that opens on the page's first tab.
+// Pages with other tabs stay as they are; the report says why.
 //
 // The output is a YAML block to append: the existing file is left as it
 // is, comments included.
@@ -53,16 +54,34 @@ type Result struct {
 
 // screen is sailconf.Screen as written: only the keys the conversion sets.
 type screen struct {
-	Title    string         `yaml:"title,omitempty"`
-	Icon     string         `yaml:"icon,omitempty"`
-	For      string         `yaml:"for,omitempty"`
-	Replaces string         `yaml:"replaces,omitempty"`
-	Show     *show          `yaml:"show,omitempty"`
-	Tabs     []sailconf.Tab `yaml:"tabs,omitempty"`
+	Title    string `yaml:"title,omitempty"`
+	Icon     string `yaml:"icon,omitempty"`
+	For      string `yaml:"for,omitempty"`
+	Replaces string `yaml:"replaces,omitempty"`
+	Show     *show  `yaml:"show,omitempty"`
+	Open     string `yaml:"open,omitempty"`
+	Tabs     []tab  `yaml:"tabs,omitempty"`
+}
+
+// tab is sailconf.Tab as written.
+type tab struct {
+	ID        string   `yaml:"id"`
+	Label     string   `yaml:"label,omitempty"`
+	Show      *tabShow `yaml:"show,omitempty"`
+	Dashboard string   `yaml:"dashboard,omitempty"`
+	Gantt     string   `yaml:"gantt,omitempty"`
 }
 
 type show struct {
 	Query string `yaml:"query"`
+}
+
+// tabShow is sailconf.Show as a tab writes it.
+type tabShow struct {
+	Query string `yaml:"query"`
+	As    string `yaml:"as"`
+	Group string `yaml:"group,omitempty"`
+	Via   string `yaml:"via"`
 }
 
 var (
@@ -156,9 +175,26 @@ func (r *Result) page(id string, src Source) {
 	if p.EntityType == "" {
 		return
 	}
-	var tabs []sailconf.Tab
+	var tabs []tab
+	open := ""
 	anchors := map[string]uiconf.QueryAnchor{}
-	for _, t := range p.Tabs {
+	for i, t := range p.Tabs {
+		root := t.Scope != nil && t.Scope.Root
+		switch {
+		case t.Detail:
+			continue // the screen's own details tab, which opens by default
+		case t.Dashboard != "" || t.Gantt != "":
+			// The default dashboard has no name a tab can give.
+			if !root || t.Dashboard != "" && t.Dashboard.Name() == "" {
+				r.note("page %s: tab %s is not a named dashboard or a gantt rooted at the item; the page stays as it is", id, t.ID)
+				return
+			}
+			tabs = append(tabs, tab{ID: t.ID, Label: t.Label, Dashboard: t.Dashboard.Name(), Gantt: t.Gantt})
+			if i == 0 {
+				open = t.ID
+			}
+			continue
+		}
 		query, as := "", ""
 		switch {
 		case t.List != "":
@@ -174,11 +210,14 @@ func (r *Result) page(id string, src Source) {
 		// A page scope runs from the page's item to the rows; a query
 		// anchor runs from the row, so the direction flips.
 		anchors[query] = anchor(t.Scope.Relation, !t.Scope.Direction.IsIncoming())
-		s := sailconf.Show{Query: query, As: as, Via: t.Scope.Relation}
+		s := tabShow{Query: query, As: as, Via: t.Scope.Relation}
 		if as == sailconf.AsBoard {
 			s.Group = src.Kanbans[t.Kanban].ColumnProperty
 		}
-		tabs = append(tabs, sailconf.Tab{ID: t.ID, Label: t.Label, Show: s})
+		tabs = append(tabs, tab{ID: t.ID, Label: t.Label, Show: &s})
+		if i == 0 {
+			open = t.ID
+		}
 	}
 	for query, a := range anchors {
 		if q := r.Queries[query]; !slices.Contains(q.Anchors, a) {
@@ -186,7 +225,7 @@ func (r *Result) page(id string, src Source) {
 			r.Queries[query] = q
 		}
 	}
-	r.Screens["item_"+id] = screen{Title: p.Label, Icon: p.Icon, For: p.EntityType, Tabs: tabs}
+	r.Screens["item_"+id] = screen{Title: p.Label, Icon: p.Icon, For: p.EntityType, Open: open, Tabs: tabs}
 }
 
 // control is a filter control: on a property or, with a direction from the

@@ -87,13 +87,16 @@ func (c *Config) Tone(typ, prop, value string) string {
 // An item screen (For set) is about one item of that type, its context. It
 // has no show of its own: its first tab is the item's details, and each
 // of Tabs shows a query narrowed to the item through one of the query's
-// anchors.
+// anchors, or a configured dashboard or gantt rooted at the item. Open is
+// the tab that opens when the screen's address names none; empty is the
+// details tab.
 type Screen struct {
 	Title string `yaml:"title"`
 	Icon  string `yaml:"icon"`
 	Show  Show   `yaml:"show"`
 	For   string `yaml:"for"`
 	Tabs  []Tab  `yaml:"tabs"`
+	Open  string `yaml:"open"`
 	// Replaces is "list:<id>" or "kanban:<id>": that configured view keeps
 	// its address, columns, forms and filter controls, and reads its rows
 	// through Show's query instead. A step from today's views to screens.
@@ -115,11 +118,27 @@ func (c *Config) Replacing(kind, id string) string {
 	return ""
 }
 
-// Tab is one tab of an item screen.
+// Tab is one tab of an item screen. It sets exactly one of Show,
+// Dashboard and Gantt. Dashboard and Gantt name a configured view of
+// app.yaml and show it with the item as its root.
 type Tab struct {
-	ID    string `yaml:"id"`
-	Label string `yaml:"label"`
-	Show  Show   `yaml:"show"`
+	ID        string `yaml:"id"`
+	Label     string `yaml:"label"`
+	Show      Show   `yaml:"show"`
+	Dashboard string `yaml:"dashboard"`
+	Gantt     string `yaml:"gantt"`
+}
+
+// Embedded is the kind ("dashboard" or "gantt") and id of the configured
+// view the tab shows, or "", "" for a tab that shows a query.
+func (t Tab) Embedded() (kind, id string) {
+	switch {
+	case t.Dashboard != "":
+		return "dashboard", t.Dashboard
+	case t.Gantt != "":
+		return "gantt", t.Gantt
+	}
+	return "", ""
 }
 
 // DetailsTab is the id of the implicit first tab of an item screen.
@@ -192,8 +211,8 @@ const (
 var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
 	typeKeys   = []string{"icon", "tones"}
-	screenKeys = []string{"title", "icon", "show", "for", "tabs", "replaces"}
-	tabKeys    = []string{"id", "label", "show"}
+	screenKeys = []string{"title", "icon", "show", "for", "tabs", "open", "replaces"}
+	tabKeys    = []string{"id", "label", "show", "dashboard", "gantt"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
 	tones      = []string{"neutral", "info", "active", "waiting", "success", "warning", "danger"}
@@ -282,7 +301,10 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		if sc.Show.Query != "" {
 			errs = append(errs, "screens."+id+".show: an item screen shows its tabs, not a show")
 		}
-		errs = append(errs, checkTabs("screens."+id+".tabs", sc.Tabs, queries)...)
+		errs = append(errs, checkTabs("screens."+id+".tabs", sc.Tabs, cfg)...)
+		if sc.Open != "" && sc.Open != DetailsTab && !slices.ContainsFunc(sc.Tabs, func(t Tab) bool { return t.ID == sc.Open }) {
+			errs = append(errs, fmt.Sprintf("screens.%s.open: %q is not a tab of the screen", id, sc.Open))
+		}
 	}
 	for i, m := range c.Menu {
 		if sc, ok := c.Screens[m.Screen]; !ok {
@@ -334,7 +356,8 @@ func checkReplaces(at string, sc Screen, cfg *uiconf.Config, replaced map[string
 	return errs
 }
 
-func checkTabs(at string, tabs []Tab, queries map[string]uiconf.Query) []string {
+func checkTabs(at string, tabs []Tab, cfg *uiconf.Config) []string {
+	queries := cfg.Queries()
 	var errs []string
 	seen := map[string]bool{DetailsTab: true}
 	for i, t := range tabs {
@@ -343,6 +366,25 @@ func checkTabs(at string, tabs []Tab, queries map[string]uiconf.Query) []string 
 			errs = append(errs, fmt.Sprintf("%s.id: must be set, unique and not %q", tat, DetailsTab))
 		}
 		seen[t.ID] = true
+		set := 0
+		for _, ok := range []bool{t.Show.Query != "", t.Dashboard != "", t.Gantt != ""} {
+			if ok {
+				set++
+			}
+		}
+		if set != 1 {
+			errs = append(errs, tat+": set exactly one of show, dashboard and gantt")
+			continue
+		}
+		if kind, vid := t.Embedded(); kind != "" {
+			if t.Show.As != "" || t.Show.Via != "" || len(t.Show.Fields) > 0 || len(t.Show.Params) > 0 || t.Show.Group != "" {
+				errs = append(errs, fmt.Sprintf("%s.show: a %s tab has no show", tat, kind))
+			}
+			if _, ok := cfg.ViewEntityType(kind, vid); !ok {
+				errs = append(errs, fmt.Sprintf("%s.%s: unknown %s %q", tat, kind, kind, vid))
+			}
+			continue
+		}
 		errs = append(errs, checkShow(tat+".show", t.Show, queries)...)
 		q, ok := queries[t.Show.Query]
 		switch {

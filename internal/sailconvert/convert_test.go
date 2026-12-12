@@ -29,7 +29,10 @@ pages:
   project:
     entity_type: project
     tabs:
+      - {id: summary, dashboard: project, scope: root}
       - {id: board, kanban: open, scope: {relation: contains, direction: outgoing}}
+      - {id: plan, gantt: roadmap, scope: root}
+      - {id: about, detail: true, scope: root}
   team:
     entity_type: team
     tabs:
@@ -59,7 +62,8 @@ func TestConvert(t *testing.T) {
 	if r.Screens["open"].Replaces != "list:open" || r.Screens["board_open"].Replaces != "kanban:open" {
 		t.Errorf("screens = %+v", r.Screens)
 	}
-	if it := r.Screens["item_project"]; it.For != "project" || len(it.Tabs) != 1 || it.Tabs[0].Show.Via != "contains" {
+	if it := r.Screens["item_project"]; it.For != "project" || it.Open != "summary" || len(it.Tabs) != 3 ||
+		it.Tabs[0].Dashboard != "project" || it.Tabs[1].Show.Via != "contains" || it.Tabs[2].Gantt != "roadmap" {
 		t.Errorf("item screen = %+v", it)
 	}
 	if _, ok := r.Screens["item_team"]; ok || len(r.Notes) != 2 {

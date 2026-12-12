@@ -633,7 +633,12 @@ func (b *sideBuild) addGenerated(g v1.SidebarGroup) {
 	if !ok {
 		return
 	}
+	// An item screen for the entry's type is where its items open, as
+	// entity links do (entityRel).
 	hrefOf := func(e v1.NavItem, page string) string {
+		if sc := b.in.Sail.ItemScreen(e.Type); sc != "" {
+			return "/screen/" + url.PathEscape(sc) + "/" + url.PathEscape(e.ID)
+		}
 		if page != "" {
 			return "/p/" + url.PathEscape(page) + "/" + url.PathEscape(e.ID)
 		}

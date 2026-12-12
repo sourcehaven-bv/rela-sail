@@ -172,6 +172,9 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 		tabs = append(tabs, v1.SidebarPageTab{ID: t.ID, Label: orStr(t.Label, t.ID)})
 	}
 	open := 0
+	if tabSeg == "" {
+		tabSeg = sc.Open
+	}
 	if tabSeg != "" {
 		open = slices.IndexFunc(tabs, func(t v1.SidebarPageTab) bool { return t.ID == tabSeg })
 		if open < 0 {
@@ -185,19 +188,32 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 	tabRel := func(t v1.SidebarPageTab) string { return viewPath(Target{}, nil, "screen", id, anchor, t.ID) }
 	tabPath := func(t v1.SidebarPageTab) string { return inSpace(in.Target.Space, tabRel(t)) }
 
+	// The details tab and a dashboard or gantt tab embed an existing view;
+	// a query tab builds its own.
 	var inner Built
 	innerBase := ""
-	if open == 0 {
-		q := url.Values{}
+	embed := func(q url.Values, segs ...string) {
 		for k, v := range in.Target.Query {
-			if k != "world" && k != "as_of" {
+			if k != "world" && k != "as_of" && q.Get(k) == "" {
 				q[k] = v
 			}
 		}
-		innerPath := viewPath(in.Target, q, "entity", sc.For, anchor)
+		innerPath := viewPath(in.Target, q, segs...)
 		innerBase, _, _ = strings.Cut(innerPath, "?")
 		inner, err = buildInner(ctx, in, innerPath)
-	} else {
+	}
+	var kind, vid string
+	if open > 0 {
+		kind, vid = sc.Tabs[open-1].Embedded()
+	}
+	switch {
+	case open == 0:
+		embed(url.Values{}, "entity", sc.For, anchor)
+	case kind == "dashboard":
+		embed(url.Values{"anchor": {anchor}}, "dashboard", vid)
+	case kind == "gantt":
+		embed(url.Values{"root": {anchor}}, "gantt", vid)
+	default:
 		show := sc.Tabs[open-1].Show
 		inner, err = buildShow(ctx, in, show, title, &namedRead{query: show.Query, params: show.ParamValues(),
 			via: in.Sail.Via(show.Query, show.Via), context: anchor, self: tabRel(tabs[open])})
@@ -212,7 +228,7 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 	}
 	tabMarkup(p, tabs, open, nil)
 	if innerBase != "" {
-		outer := tabPath(tabs[0])
+		outer := tabPath(tabs[open])
 		for i := range p.Actions {
 			p.Actions[i].To = rebase(p.Actions[i].To, innerBase, outer)
 		}

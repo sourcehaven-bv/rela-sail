@@ -220,6 +220,9 @@ func (ec *entityCtx) page(ctx context.Context) *pageBuild {
 		pb.page.Blocks = append(pb.page.Blocks, av)
 	}
 	pb.page.Blocks = append(pb.page.Blocks, ec.header(pb))
+	if n, ok := typeNotice(ec.def); ok {
+		pb.page.Blocks = append(pb.page.Blocks, n)
+	}
 	if n, ok := ec.faceNotice(); ok {
 		pb.page.Blocks = append(pb.page.Blocks, n)
 	}

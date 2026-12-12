@@ -160,7 +160,7 @@ func loadList(ctx context.Context, in Input) (*listDef, error) {
 		static = append(static, staticFilter(f))
 	}
 	return &listDef{id: id, cfg: l, typ: l.EntityType, plural: def.Plural, def: def, schema: schema,
-		static: static, scope: l.QueryScope}, nil
+		static: static, scope: l.QueryScope, named: replacingRead(in, "list", id)}, nil
 }
 
 // colKey is the field key of column c: its property or relation.

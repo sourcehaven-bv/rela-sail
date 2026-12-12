@@ -31,11 +31,32 @@ type namedRead struct {
 	context string
 	// self is the space-relative path of the page.
 	self string
+	// props maps a property to the query param that filters it, so a
+	// replaced view's filter controls become params.
+	props map[string]string
+}
+
+// replacingRead is the named read of the screen that replaces configured
+// view id of kind, or nil when none does.
+func replacingRead(in Input, kind, id string) *namedRead {
+	sid := in.Sail.Replacing(kind, id)
+	if sid == "" {
+		return nil
+	}
+	show := in.Sail.Screens[sid].Show
+	props := map[string]string{}
+	for name, p := range in.Sail.Queries[show.Query].Params {
+		if p.Property != "" {
+			props[p.Property] = name
+		}
+	}
+	return &namedRead{query: show.Query, params: show.ParamValues(), via: -1, self: EntryPath(kind, id), props: props}
 }
 
 // namedPassThrough are the list and board read params a query read keeps.
 var namedPassThrough = []string{
 	"page", "per_page", "per_group", "include", "field_verdicts", "comment_counts", "world", "group_by", "sort", "q",
+	"manual_order", "summary", "scope_page", "scope_tab", "anchor",
 }
 
 // apply rewrites a list or board read rq into a query read. Nil n returns
@@ -48,6 +69,22 @@ func (n *namedRead) apply(rq url.Values) url.Values {
 	for _, k := range namedPassThrough {
 		if v, ok := rq[k]; ok {
 			out[k] = v
+		}
+	}
+	for k, vs := range rq {
+		prop, ok := strings.CutPrefix(k, "filter[")
+		if !ok {
+			continue
+		}
+		prop, in := strings.CutSuffix(prop, "][in]")
+		if !in {
+			prop = strings.TrimSuffix(prop, "]")
+		}
+		if name, ok := n.props[prop]; ok && !strings.Contains(prop, "]") {
+			if in {
+				vs = strings.Split(vs[0], ",")
+			}
+			out["p."+name] = vs
 		}
 	}
 	for k, vs := range n.params {

@@ -30,6 +30,9 @@
 //	          - id: <id>
 //	            label: <text>
 //	            show: {query: ..., via: <anchor relation>, as: ...}
+//	      <id>:                             # a screen in place of a list or board
+//	        replaces: list:<id> | kanban:<id>
+//	        show: {query: ..., params: ...}  # its rows; the rest stays the list's
 //	    menu:
 //	      - {label: <text>, screen: <id>, icon: <icon name>, weight: main}
 package sailconf
@@ -91,6 +94,25 @@ type Screen struct {
 	Show  Show   `yaml:"show"`
 	For   string `yaml:"for"`
 	Tabs  []Tab  `yaml:"tabs"`
+	// Replaces is "list:<id>" or "kanban:<id>": that configured view keeps
+	// its address, columns, forms and filter controls, and reads its rows
+	// through Show's query instead. A step from today's views to screens.
+	Replaces string `yaml:"replaces"`
+}
+
+// Replacing is the id of the screen that replaces configured view id of
+// kind ("list" or "kanban"), or "".
+func (c *Config) Replacing(kind, id string) string {
+	if c == nil {
+		return ""
+	}
+	want := kind + ":" + id
+	for _, sid := range slices.Sorted(maps.Keys(c.Screens)) {
+		if c.Screens[sid].Replaces == want {
+			return sid
+		}
+	}
+	return ""
 }
 
 // Tab is one tab of an item screen.
@@ -170,7 +192,7 @@ const (
 var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
 	typeKeys   = []string{"icon", "tones"}
-	screenKeys = []string{"title", "icon", "show", "for", "tabs"}
+	screenKeys = []string{"title", "icon", "show", "for", "tabs", "replaces"}
 	tabKeys    = []string{"id", "label", "show"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
@@ -236,9 +258,13 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		}
 	}
 	queries := cfg.Queries()
-	fors := map[string]string{}
+	fors, replaced := map[string]string{}, map[string]string{}
 	for _, id := range slices.Sorted(maps.Keys(c.Screens)) {
 		sc := c.Screens[id]
+		if sc.Replaces != "" {
+			errs = append(errs, checkReplaces("screens."+id, sc, cfg, replaced)...)
+			continue
+		}
 		if sc.For == "" {
 			if len(sc.Tabs) > 0 {
 				errs = append(errs, "screens."+id+".tabs: only an item screen (for:) has tabs")
@@ -269,6 +295,42 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		}
 	}
 	slices.Sort(errs)
+	return errs
+}
+
+// checkReplaces checks a screen that replaces a configured list or board:
+// the view exists, only this screen replaces it, and the query reads the
+// view's entity type. Its show names only the query and params; the rest
+// is the view's.
+func checkReplaces(at string, sc Screen, cfg *uiconf.Config, replaced map[string]string) []string {
+	var errs []string
+	kind, id, _ := strings.Cut(sc.Replaces, ":")
+	if kind != "list" && kind != "kanban" {
+		return []string{at + ".replaces: must be list:<id> or kanban:<id>"}
+	}
+	typ, ok := cfg.ViewEntityType(kind, id)
+	if !ok {
+		return []string{fmt.Sprintf("%s.replaces: unknown %s %q", at, kind, id)}
+	}
+	if other, dup := replaced[sc.Replaces]; dup {
+		errs = append(errs, fmt.Sprintf("%s.replaces: %s is already replaced by screen %q", at, sc.Replaces, other))
+	}
+	replaced[sc.Replaces] = strings.TrimPrefix(at, "screens.")
+	if sc.For != "" || len(sc.Tabs) > 0 || sc.Show.As != "" || sc.Show.Group != "" || len(sc.Show.Fields) > 0 || sc.Show.Via != "" {
+		errs = append(errs, at+": a screen that replaces a view takes only show.query and show.params")
+	}
+	q, ok := cfg.Queries()[sc.Show.Query]
+	if !ok {
+		return append(errs, fmt.Sprintf("%s.show.query: unknown query %q", at, sc.Show.Query))
+	}
+	if q.EntityType != typ {
+		errs = append(errs, fmt.Sprintf("%s.show.query: query %q reads %s, %s reads %s", at, sc.Show.Query, q.EntityType, sc.Replaces, typ))
+	}
+	for _, p := range slices.Sorted(maps.Keys(sc.Show.Params)) {
+		if _, ok := q.Params[p]; !ok {
+			errs = append(errs, fmt.Sprintf("%s.show.params.%s: not a param of query %q", at, p, sc.Show.Query))
+		}
+	}
 	return errs
 }
 

@@ -129,8 +129,9 @@ func loadBoard(ctx context.Context, in Input) (*boardDef, error) {
 		static = append(static, staticFilter(f))
 	}
 	b := &boardDef{
-		listDef: listDef{typ: k.EntityType, plural: def.Plural, def: def, schema: schema, static: static, scope: k.QueryScope},
-		id:      id, col: k.ColumnProperty, swim: k.SwimlaneProperty, board: cfg,
+		listDef: listDef{typ: k.EntityType, plural: def.Plural, def: def, schema: schema, static: static, scope: k.QueryScope,
+			named: replacingRead(in, "kanban", id)},
+		id: id, col: k.ColumnProperty, swim: k.SwimlaneProperty, board: cfg,
 	}
 	if k.ColumnProperty == "" && k.ColumnsFrom != nil {
 		rt, ok := schema.Relations[k.ColumnsFrom.Relation]

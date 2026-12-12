@@ -291,6 +291,21 @@ func buildConvert(ctx context.Context, in Input) (Built, error) {
 // noticeBlock is the id of the face notice on an entity page.
 const noticeBlock = "notice"
 
+// typeNoticeBlock is the id of the type notice on an entity page and on
+// the type's create and edit forms.
+const typeNoticeBlock = "type-notice"
+
+// typeNotice is the operator's sentence about every entity of type def
+// (the schema's `notice:`), shown in the style of the face notice. It is
+// plain text: an entry@1 label, never Markdown.
+func typeNotice(def v1.EntityType) (halyard.Block, bool) {
+	if strings.TrimSpace(def.Notice) == "" {
+		return halyard.Block{}, false
+	}
+	return halyard.Block{ID: typeNoticeBlock, Type: baseline.TypeEntryV1, Label: def.Notice,
+		Props: baseline.EntryV1{Fields: []baseline.Field{}}.Encode()}, true
+}
+
 // faceNotice is the operator's note for the face on screen
 // (faces.<name>.messages.notice), such as "this is a draft", shown whatever
 // the reader may do with the face, as the SPA does.

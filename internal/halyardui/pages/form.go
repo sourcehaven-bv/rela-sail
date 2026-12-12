@@ -533,6 +533,9 @@ func (fc *formCtx) page(ctx context.Context) *halyard.Page {
 		label = T(ctx, "Save")
 	}
 	panel, panelMarkup := fc.panelBlocks(ctx)
+	if n, ok := typeNotice(fc.def); ok {
+		panel = append([]halyard.Block{n}, panel...)
+	}
 	if fc.e != nil && !fc.e.Actions["update"] {
 		p.Blocks, p.Markup = append(p.Blocks, panel...), panelMarkup
 		return p

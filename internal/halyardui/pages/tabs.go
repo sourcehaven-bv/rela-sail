@@ -98,6 +98,7 @@ func buildTabs(ctx context.Context, in Input) (Built, error) {
 		leadText(p, "prompt", T(ctx, "Prompt"), tab.Prompt)
 		p.Blocks = slices.Insert(p.Blocks, 0, stepBar(ctx, tabs, open, done, tabPath))
 	}
+	pageHeader(ctx, p, cfg.Header)
 	tabMarkup(p, tabs, open, done)
 
 	// Inner navigation to the inner view itself stays on this tab.
@@ -112,6 +113,35 @@ func buildTabs(ctx context.Context, in Input) (Built, error) {
 	p.Actions = append(p.Actions, tabActions(langOf(ctx), tabs, open, sp.Mode == "steps", tabPath)...)
 	live = append(live, inner.Live...)
 	return Built{Page: p, Live: live, Submit: inner.Submit}, nil
+}
+
+// pageHeaderBlock is the id of a configured page's `header:` text.
+const pageHeaderBlock = "page:header"
+
+// pageHeader puts the page's `header:` Markdown below its title as text@1;
+// clients render it without raw HTML (vocabulary 15). On another lens it
+// leads the page, before the tabs. On an item it follows the subject and
+// its notices, so the type notice stays first. Empty md adds nothing.
+func pageHeader(l any, p *halyard.Page, md string) {
+	if strings.TrimSpace(md) == "" {
+		return
+	}
+	if p.Lens != vocab.TypeItemV1 {
+		leadText(p, pageHeaderBlock, T(l, "About"), md)
+		return
+	}
+	at := slices.IndexFunc(p.Blocks, func(b halyard.Block) bool { return b.ID == p.Subject })
+	if at < 0 {
+		leadText(p, pageHeaderBlock, T(l, "About"), md)
+		return
+	}
+	at++
+	for at < len(p.Blocks) && (p.Blocks[at].ID == typeNoticeBlock || p.Blocks[at].ID == noticeBlock) {
+		at++
+	}
+	b := halyard.Block{ID: pageHeaderBlock, Type: vocab.TypeTextV1, Label: T(l, "About"),
+		Props: vocab.TextV1{Text: md, Markdown: md}.Encode()}
+	p.Blocks = slices.Insert(p.Blocks, at, b)
 }
 
 // tabView is the route path and query of the view a tab shows.

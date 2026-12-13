@@ -28,6 +28,7 @@ kanbans:
 pages:
   project:
     entity_type: project
+    badge: health
     tabs:
       - {id: summary, dashboard: project, scope: root}
       - {id: board, kanban: open, scope: {relation: contains, direction: outgoing}}
@@ -62,12 +63,12 @@ func TestConvert(t *testing.T) {
 	if r.Screens["open"].Replaces != "list:open" || r.Screens["board_open"].Replaces != "kanban:open" {
 		t.Errorf("screens = %+v", r.Screens)
 	}
-	if it := r.Screens["item_project"]; it.For != "project" || it.Open != "summary" || len(it.Tabs) != 3 ||
+	if it := r.Screens["item_project"]; it.For != "project" || it.Open != "summary" || it.Badge != "health" || len(it.Tabs) != 3 ||
 		it.Tabs[0].Dashboard != "project" || it.Tabs[1].Show.Via != "contains" || it.Tabs[2].Gantt != "roadmap" {
 		t.Errorf("item screen = %+v", it)
 	}
-	if _, ok := r.Screens["item_team"]; ok || len(r.Notes) != 2 {
-		t.Errorf("notes = %v; the team page and the relation-column board stay as they are", r.Notes)
+	if _, ok := r.Screens["item_team"]; ok || len(r.Notes) != 3 {
+		t.Errorf("notes = %v; the team page and the relation-column board stay as they are, and the badge changes", r.Notes)
 	}
 
 	out, err := r.Apply([]byte(app))

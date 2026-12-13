@@ -74,6 +74,7 @@ type screen struct {
 	Replaces string `yaml:"replaces,omitempty"`
 	Show     *show  `yaml:"show,omitempty"`
 	Open     string `yaml:"open,omitempty"`
+	Badge    string `yaml:"badge,omitempty"`
 	Tabs     []tab  `yaml:"tabs,omitempty"`
 }
 
@@ -334,7 +335,10 @@ func (r *Result) page(id string, src Source) {
 		q.Anchors = append(q.Anchors, as...)
 		r.Queries[query] = q
 	}
-	r.Screens["item_"+id] = screen{Title: p.Label, Icon: p.Icon, For: p.EntityType, Open: open, Tabs: tabs}
+	r.Screens["item_"+id] = screen{Title: p.Label, Icon: p.Icon, For: p.EntityType, Open: open, Badge: p.Badge, Tabs: tabs}
+	if p.Badge != "" {
+		r.note("page %s: its badge now shows the label of %s instead of the stored value", id, p.Badge)
+	}
 }
 
 // control is a filter control: on a property or, with a direction from the

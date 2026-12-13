@@ -75,6 +75,30 @@ func TestQueryReadSorts(t *testing.T) {
 	}
 }
 
+func TestNamedReadAdmits(t *testing.T) {
+	for _, tc := range []struct {
+		rq          url.Values
+		prop, value string
+		want        bool
+	}{
+		{nil, "status", "open", true},
+		{nil, "status", "done", false}, // the query's own filter
+		{nil, "kind", "b", true},
+		{nil, "kind", "c", false},
+		{url.Values{"p.state": {"open"}}, "status", "doing", false},
+		{url.Values{"p.state": {"open", "doing"}}, "status", "doing", true},
+		{url.Values{"p.state": {"done"}}, "status", "done", false}, // both apply
+		{url.Values{"p.mine": {"true"}}, "status", "open", true},
+	} {
+		if got := queryRead().admits(tc.rq, tc.prop, tc.value); got != tc.want {
+			t.Errorf("admits(%v, %s, %s) = %t", tc.rq, tc.prop, tc.value, got)
+		}
+	}
+	if (*namedRead)(nil).admits(url.Values{"filter[status]": {"open"}}, "status", "doing") {
+		t.Error("a configured list ignored its filter")
+	}
+}
+
 func TestItemScreenTarget(t *testing.T) {
 	sail := &sailconf.Config{Screens: map[string]sailconf.Screen{"proj": {For: "project"}}}
 	r := &Router{}
@@ -120,5 +144,9 @@ func TestReplacedListReadsByQuery(t *testing.T) {
 	}
 	if len(contentBlocks(b.Page)) != 1 {
 		t.Errorf("rows = %d, want 1", len(contentBlocks(b.Page)))
+	}
+	// done is empty and ruled out by the param, so it has no section.
+	if ms := contentMarkup(b.Page); len(ms) != 2 || ms[0].ID != "value:open" || ms[1].ID != "value:doing" {
+		t.Errorf("sections = %+v", ms)
 	}
 }

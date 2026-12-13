@@ -59,6 +59,30 @@ func (n *namedRead) sorts(prop string) bool {
 		slices.ContainsFunc(n.def.Sort, func(s uiconf.SortSpec) bool { return s.Property == prop })
 }
 
+// admits reports whether the read rq can have rows with value for prop:
+// rq's own filters and, on a query read, the query's filters and the params
+// given. A condition of the query is not read, as on a configured view.
+func (n *namedRead) admits(rq url.Values, prop, value string) bool {
+	if n == nil {
+		return filtersAdmit(rq, prop, value)
+	}
+	static, given := url.Values{}, url.Values{}
+	fs := make([]staticFilter, 0, len(n.def.Filters))
+	for _, f := range n.def.Filters {
+		fs = append(fs, staticFilter(f))
+	}
+	setStatic(static, fs, "")
+	for name, p := range n.def.Params {
+		if vs := nonEmpty(rq["p."+name]); p.Property == prop && len(vs) > 0 {
+			given["filter["+prop+"]"] = vs
+			if !filtersAdmit(given, prop, value) {
+				return false
+			}
+		}
+	}
+	return filtersAdmit(static, prop, value)
+}
+
 // replacingRead is the named read of the screen that replaces configured
 // view id of kind, or nil when none does.
 func replacingRead(in Input, kind, id string) *namedRead {

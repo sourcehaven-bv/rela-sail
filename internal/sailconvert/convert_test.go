@@ -91,3 +91,54 @@ func TestConvert(t *testing.T) {
 		t.Error("a second conversion was not refused")
 	}
 }
+
+// Views a query or an item screen cannot express stay as they are, and what
+// is converted names only params and anchors the queries declare.
+func TestConvertLimits(t *testing.T) {
+	var src Source
+	if err := yaml.Unmarshal([]byte(`
+lists:
+  my-tasks: {entity_type: task}
+  my_tasks: {entity_type: task}
+  mixed: {entity_types: [task, bug]}
+  related: {entity_type: task, filter_controls: [{relation: blocks}]}
+dashboards:
+  home: {cards: [{display: matrix, list: my-tasks, rows: status, columns: priority}, {display: table, list: my-tasks, columns: [owner]}]}
+pages:
+  project:
+    entity_type: project
+    tabs:
+      - {id: own, list: my-tasks, scope: {relation: part_of}}
+      - {id: led, list: my-tasks, scope: {relation: leads, direction: outgoing}}
+  task:
+    entity_type: task
+    tabs:
+      - {id: blockers, list: related, scope: {relation: blocks, direction: outgoing}}
+  team_a: {entity_type: team, tabs: [{id: own, list: my-tasks, scope: {relation: team}}]}
+  team_b: {entity_type: team, tabs: [{id: own, list: my-tasks, scope: {relation: team}}]}
+`), &src); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Convert(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Queries) != 2 || r.Screens["my_tasks"].Replaces != "list:my-tasks" {
+		t.Errorf("queries = %v, screens = %v", r.Queries, r.Screens)
+	}
+	q := r.Queries["my_tasks"]
+	if len(q.Params) != 2 || q.Params["status"].Property != "status" || q.Params["priority"].Property != "priority" {
+		t.Errorf("params = %v, want the matrix card's properties", q.Params)
+	}
+	if len(q.Anchors) != 2 || q.Anchors[0].Direction != "" || !q.Anchors[1].Direction.IsIncoming() {
+		t.Errorf("anchors = %v, want part_of inferred and leads incoming", q.Anchors)
+	}
+	for _, id := range []string{"item_task", "item_team_a", "item_team_b"} {
+		if _, ok := r.Screens[id]; ok {
+			t.Errorf("%s was converted", id)
+		}
+	}
+	if len(r.Notes) != 5 {
+		t.Errorf("notes = %q, want 5", r.Notes)
+	}
+}

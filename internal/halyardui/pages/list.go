@@ -260,7 +260,9 @@ func (l *listDef) isToggle(c listColumn) bool {
 // restQuery is the GET query of the rows for the Halyard query q.
 func (l *listDef) restQuery(q url.Values, world string) url.Values {
 	rq := url.Values{"list_id": {l.id}}
-	setStatic(rq, l.static, l.scope)
+	if l.named == nil { // a named query has its own filters and scope
+		setStatic(rq, l.static, l.scope)
+	}
 	setPageScope(rq, q)
 	size := l.cfg.PageSize
 	if size <= 0 {

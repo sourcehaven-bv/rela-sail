@@ -393,9 +393,23 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config) []string {
 			errs = append(errs, tat+".show.via: a tab narrows to the item; name one of the query's anchors")
 		case !slices.ContainsFunc(q.Anchors, func(a uiconf.QueryAnchor) bool { return a.Relation == t.Show.Via }):
 			errs = append(errs, fmt.Sprintf("%s.show.via: %q is not an anchor of query %q", tat, t.Show.Via, t.Show.Query))
+		case anchorsOver(q, t.Show.Via) > 1:
+			errs = append(errs, fmt.Sprintf("%s.show.via: query %q has several anchors over %q, so the direction is unclear",
+				tat, t.Show.Query, t.Show.Via))
 		}
 	}
 	return errs
+}
+
+// anchorsOver counts the anchors of q over relation rel.
+func anchorsOver(q uiconf.Query, rel string) int {
+	n := 0
+	for _, a := range q.Anchors {
+		if a.Relation == rel {
+			n++
+		}
+	}
+	return n
 }
 
 func checkShow(at string, s Show, queries map[string]uiconf.Query) []string {

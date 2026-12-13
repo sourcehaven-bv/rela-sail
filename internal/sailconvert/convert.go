@@ -39,6 +39,20 @@ type Source struct {
 	Pages   map[string]uiconf.Page   `yaml:"pages"`
 	Queries map[string]any           `yaml:"queries"`
 	UI      map[string]any           `yaml:"ui"`
+
+	Dashboard  dashboard            `yaml:"dashboard"`
+	Dashboards map[string]dashboard `yaml:"dashboards"`
+}
+
+// dashboard is the part of a dashboard the conversion reads. A matrix card
+// links each cell to its list, filtered on its two properties.
+type dashboard struct {
+	Cards []struct {
+		List    string `yaml:"list"`
+		Display string `yaml:"display"`
+		Rows    any    `yaml:"rows"`
+		Columns any    `yaml:"columns"`
+	} `yaml:"cards"`
 }
 
 // Result is what the conversion made.
@@ -47,9 +61,9 @@ type Result struct {
 	Screens map[string]screen
 	// Notes say what was left out, and why.
 	Notes []string
-	// boards maps a kanban id to its query, which is "board_<id>" when a
-	// list has the id.
-	boards map[string]string
+	// lists and boards map a view id to its query. The name is the id made
+	// a valid query name; a board's is "board_<id>" when a list has it.
+	lists, boards map[string]string
 }
 
 // screen is sailconf.Screen as written: only the keys the conversion sets.
@@ -85,8 +99,9 @@ type tabShow struct {
 }
 
 var (
-	nameRE   = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
-	reserved = []string{"page", "per_page", "sort", "via", "context", "world", "include", "q", "group_by"}
+	nameRE    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+	notNameRE = regexp.MustCompile(`[^a-z0-9_]`)
+	reserved  = []string{"page", "per_page", "sort", "via", "context", "world", "include", "q", "group_by"}
 )
 
 // Convert makes the queries and screens for src.
@@ -97,16 +112,28 @@ func Convert(src Source) (Result, error) {
 	if _, ok := src.UI[sailconf.UIName]; ok {
 		return Result{}, fmt.Errorf("the file already has ui.%s:; convert only once", sailconf.UIName)
 	}
-	r := Result{Queries: map[string]uiconf.Query{}, Screens: map[string]screen{}, boards: map[string]string{}}
+	r := Result{Queries: map[string]uiconf.Query{}, Screens: map[string]screen{},
+		lists: map[string]string{}, boards: map[string]string{}}
+	cells := src.matrixProps()
 	for _, id := range slices.Sorted(maps.Keys(src.Lists)) {
 		l := src.Lists[id]
+		if len(l.EntityTypes) > 0 {
+			r.note("list %s: it has several entity types, and a query reads one; left as it is", id)
+			continue
+		}
+		name, ok := r.name(id, "")
+		if !ok {
+			r.note("list %s: its id gives no free query name; left as it is", id)
+			continue
+		}
 		q := uiconf.Query{EntityType: l.EntityType, Filters: l.Filters, Where: l.Condition,
 			QueryScope: l.QueryScope, Sort: l.Sort}
 		if g := l.GroupBy; g != nil && g.Property != "" {
 			q.Facets = append(q.Facets, g.Property)
 		}
-		r.addControls(&q, "list "+id, controlsOf(l.FilterControls))
-		r.add(id, "list", id, q, l.Title)
+		r.addControls(&q, "list "+id, append(controlsOf(l.FilterControls), cells[id]...))
+		r.lists[id] = name
+		r.add(name, "list", id, q, l.Title)
 	}
 	for _, id := range slices.Sorted(maps.Keys(src.Kanbans)) {
 		k := src.Kanbans[id]
@@ -120,17 +147,60 @@ func Convert(src Source) (Result, error) {
 			q.Facets = append(q.Facets, k.SwimlaneProperty)
 		}
 		r.addControls(&q, "kanban "+id, controlsOf(k.FilterControls))
-		name := id
-		if _, taken := r.Queries[name]; taken {
-			name = "board_" + id
+		name, ok := r.name(id, "board_")
+		if !ok {
+			r.note("kanban %s: its id gives no free query name; left as it is", id)
+			continue
 		}
 		r.boards[id] = name
 		r.add(name, "kanban", id, q, k.Title)
 	}
+	pages := map[string]int{}
+	for _, p := range src.Pages {
+		pages[p.EntityType]++
+	}
 	for _, id := range slices.Sorted(maps.Keys(src.Pages)) {
+		if typ := src.Pages[id].EntityType; typ != "" && pages[typ] > 1 {
+			r.note("page %s: %s has several pages, and a type has one item screen; the page stays as it is", id, typ)
+			continue
+		}
 		r.page(id, src)
 	}
 	return r, nil
+}
+
+// matrixProps are the properties each list is filtered on by a matrix card.
+func (s Source) matrixProps() map[string][]control {
+	out := map[string][]control{}
+	add := func(d dashboard) {
+		for _, c := range d.Cards {
+			if c.Display != "matrix" {
+				continue
+			}
+			for _, v := range []any{c.Rows, c.Columns} {
+				if p, ok := v.(string); ok && p != "" {
+					out[c.List] = append(out[c.List], control{Property: p})
+				}
+			}
+		}
+	}
+	add(s.Dashboard)
+	for _, id := range slices.Sorted(maps.Keys(s.Dashboards)) {
+		add(s.Dashboards[id])
+	}
+	return out
+}
+
+// name makes view id a query name: lower case, with "_" for every other
+// character. A taken name gets prefix. It reports false when the result is
+// not a valid name or is taken too.
+func (r *Result) name(id, prefix string) (string, bool) {
+	name := notNameRE.ReplaceAllString(strings.ToLower(id), "_")
+	if _, taken := r.Queries[name]; taken {
+		name = prefix + name
+	}
+	_, taken := r.Queries[name]
+	return name, !taken && nameRE.MatchString(name)
 }
 
 func (r *Result) note(format string, args ...any) {
@@ -177,7 +247,7 @@ func (r *Result) page(id string, src Source) {
 	}
 	var tabs []tab
 	open := ""
-	anchors := map[string]uiconf.QueryAnchor{}
+	anchors := map[string][]uiconf.QueryAnchor{}
 	for i, t := range p.Tabs {
 		root := t.Scope != nil && t.Scope.Root
 		switch {
@@ -198,18 +268,29 @@ func (r *Result) page(id string, src Source) {
 		query, as := "", ""
 		switch {
 		case t.List != "":
-			query, as = t.List, sailconf.AsTable
+			query, as = r.lists[t.List], sailconf.AsTable
 		case t.Kanban != "":
 			query, as = r.boards[t.Kanban], sailconf.AsBoard
 		}
-		_, ok := r.Queries[query]
+		q, ok := r.Queries[query]
 		if query == "" || !ok || t.Scope == nil || t.Scope.Relation == "" {
 			r.note("page %s: tab %s is not a list or board scoped by a relation; the page stays as it is", id, t.ID)
 			return
 		}
 		// A page scope runs from the page's item to the rows; a query
-		// anchor runs from the row, so the direction flips.
-		anchors[query] = anchor(t.Scope.Relation, !t.Scope.Direction.IsIncoming())
+		// anchor runs from the row, so the direction flips. A scope without
+		// a direction has only one possible one, which rela infers for the
+		// anchor too.
+		a := anchor(t.Scope.Relation, t.Scope.Direction != "" && !t.Scope.Direction.IsIncoming())
+		all := append(slices.Clone(q.Anchors), anchors[query]...)
+		if slices.ContainsFunc(all, func(o uiconf.QueryAnchor) bool { return o.Relation == a.Relation && o != a }) {
+			r.note("page %s: tab %s needs relation %s in one direction, and query %s has it in another; the page stays as it is",
+				id, t.ID, a.Relation, query)
+			return
+		}
+		if !slices.Contains(all, a) {
+			anchors[query] = append(anchors[query], a)
+		}
 		s := tabShow{Query: query, As: as, Via: t.Scope.Relation}
 		if as == sailconf.AsBoard {
 			s.Group = src.Kanbans[t.Kanban].ColumnProperty
@@ -219,11 +300,10 @@ func (r *Result) page(id string, src Source) {
 			open = t.ID
 		}
 	}
-	for query, a := range anchors {
-		if q := r.Queries[query]; !slices.Contains(q.Anchors, a) {
-			q.Anchors = append(q.Anchors, a)
-			r.Queries[query] = q
-		}
+	for query, as := range anchors {
+		q := r.Queries[query]
+		q.Anchors = append(q.Anchors, as...)
+		r.Queries[query] = q
 	}
 	r.Screens["item_"+id] = screen{Title: p.Label, Icon: p.Icon, For: p.EntityType, Open: open, Tabs: tabs}
 }

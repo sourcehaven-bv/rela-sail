@@ -59,8 +59,9 @@ var namedPassThrough = []string{
 	"manual_order", "summary", "scope_page", "scope_tab", "anchor",
 }
 
-// apply rewrites a list or board read rq into a query read. Nil n returns
-// rq unchanged.
+// apply rewrites a list or board read rq into a query read. A filter on a
+// property without a param stays a filter, which rela refuses: dropping it
+// would show rows the user filtered out. Nil n returns rq unchanged.
 func (n *namedRead) apply(rq url.Values) url.Values {
 	if n == nil {
 		return rq
@@ -80,12 +81,15 @@ func (n *namedRead) apply(rq url.Values) url.Values {
 		if !in {
 			prop = strings.TrimSuffix(prop, "]")
 		}
-		if name, ok := n.props[prop]; ok && !strings.Contains(prop, "]") {
-			if in {
-				vs = strings.Split(vs[0], ",")
-			}
-			out["p."+name] = vs
+		name, ok := n.props[prop]
+		if !ok {
+			out[k] = vs
+			continue
 		}
+		if in {
+			vs = strings.Split(vs[0], ",")
+		}
+		out["p."+name] = vs
 	}
 	for k, vs := range n.params {
 		out["p."+k] = vs

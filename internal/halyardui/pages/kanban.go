@@ -162,7 +162,9 @@ func (b *boardDef) restQuery(q url.Values, world string) url.Values {
 	// rela applies the board's `condition:` through kanban_id; the SPA
 	// filters cards by the static `filters:` itself, so the mapper sends
 	// them as filter params for rela to apply.
-	setStatic(rq, b.static, b.scope)
+	if b.named == nil { // a named query has its own filters and scope
+		setStatic(rq, b.static, b.scope)
+	}
 	setPageScope(rq, q)
 	by := b.col
 	if b.swim != "" {

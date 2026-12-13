@@ -12,10 +12,12 @@ import (
 )
 
 func TestNamedReadApply(t *testing.T) {
-	in := url.Values{"list_id": {"x"}, "filter[secret]": {"1"}, "page": {"2"}, "q": {"audit"}, "query_scope": {"s"}}
-	n := &namedRead{query: "open", params: map[string][]string{"mine": {"true"}}, via: 1, context: "PRJ-1"}
+	in := url.Values{"list_id": {"x"}, "filter[secret]": {"1"}, "filter[status][in]": {"a,b"}, "page": {"2"}, "q": {"audit"}, "query_scope": {"s"}}
+	n := &namedRead{query: "open", params: map[string][]string{"mine": {"true"}}, via: 1, context: "PRJ-1",
+		props: map[string]string{"status": "state"}}
 	got := n.apply(in)
 	want := url.Values{"query_id": {"open"}, "page": {"2"}, "q": {"audit"}, "p.mine": {"true"},
+		"p.state": {"a", "b"}, "filter[secret]": {"1"}, // rela refuses the undeclared filter
 		"via": {"1"}, "context": {"PRJ-1"}}
 	if got.Encode() != want.Encode() {
 		t.Errorf("apply = %s, want %s", got.Encode(), want.Encode())

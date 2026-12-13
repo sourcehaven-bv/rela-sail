@@ -61,6 +61,9 @@ gantts:
 
 func TestValidateRefuses(t *testing.T) {
 	cfg, sec := parse(t, queries+`
+  both:
+    entity_type: task
+    anchors: [{relation: blocks}, {relation: blocks, direction: incoming}]
 ui:
   sail:
     version: 2
@@ -73,6 +76,7 @@ ui:
       d: {show: {query: open, as: table, via: part_of}}
       e: {for: project, tabs: [{id: details, show: {query: open, as: table}}, {id: x, show: {query: open, as: table, via: nope}}]}
       f: {for: project}
+      h: {for: task, tabs: [{id: x, show: {query: both, as: table, via: blocks}}]}
       g: {for: person, open: nope, tabs: [{id: y, dashboard: missing}, {id: z, gantt: missing, show: {query: open}}, {id: w, gantt: missing2, show: {as: table}}]}
     menu: [{screen: missing}, {screen: e}]
 `)
@@ -83,7 +87,7 @@ ui:
 		"only a tab of an item screen", `"project" already has item screen "e"`, `not "details"`,
 		"name one of the query's anchors", `"nope" is not an anchor`, `item screen "e" needs an item`,
 		`unknown dashboard "missing"`, "set exactly one of show, dashboard and gantt", "a gantt tab has no show",
-		`open: "nope" is not a tab`,
+		`open: "nope" is not a tab`, `several anchors over "blocks"`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)

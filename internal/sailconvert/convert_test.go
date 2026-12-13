@@ -101,7 +101,8 @@ lists:
   my-tasks: {entity_type: task}
   my_tasks: {entity_type: task}
   mixed: {entity_types: [task, bug]}
-  related: {entity_type: task, filter_controls: [{relation: blocks}]}
+  related: {entity_type: task, filter_controls: [{relation: blocks}], filters: [{property: status, operator: "=", value: ""}]}
+  twice: {entity_type: task, filters: [{property: a, operator: "=", value: x}, {property: a, operator: "==", value: y}]}
 dashboards:
   home: {cards: [{display: matrix, list: my-tasks, rows: status, columns: priority}, {display: table, list: my-tasks, columns: [owner]}]}
 pages:
@@ -138,7 +139,10 @@ pages:
 			t.Errorf("%s was converted", id)
 		}
 	}
-	if len(r.Notes) != 5 {
-		t.Errorf("notes = %q, want 5", r.Notes)
+	if len(r.Queries["related"].Filters) != 0 {
+		t.Errorf("an empty filter was kept: %v", r.Queries["related"].Filters)
+	}
+	if len(r.Notes) != 6 {
+		t.Errorf("notes = %q, want 6", r.Notes)
 	}
 }

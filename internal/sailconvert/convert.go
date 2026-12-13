@@ -128,6 +128,10 @@ func Convert(src Source) (Result, error) {
 		}
 		q := uiconf.Query{EntityType: l.EntityType, Filters: l.Filters, Where: l.Condition,
 			QueryScope: l.QueryScope, Sort: l.Sort}
+		if !checkFilters(&q) {
+			r.note("list %s: it has two filters with one property and operator, which a query refuses; left as it is", id)
+			continue
+		}
 		if g := l.GroupBy; g != nil && g.Property != "" {
 			q.Facets = append(q.Facets, g.Property)
 		}
@@ -142,6 +146,10 @@ func Convert(src Source) (Result, error) {
 			continue
 		}
 		q := uiconf.Query{EntityType: k.EntityType, Filters: k.Filters, Where: k.Condition, QueryScope: k.QueryScope}
+		if !checkFilters(&q) {
+			r.note("kanban %s: it has two filters with one property and operator, which a query refuses; left as it is", id)
+			continue
+		}
 		q.Facets = append(q.Facets, k.ColumnProperty)
 		if k.SwimlaneProperty != "" {
 			q.Facets = append(q.Facets, k.SwimlaneProperty)
@@ -167,6 +175,27 @@ func Convert(src Source) (Result, error) {
 		r.page(id, src)
 	}
 	return r, nil
+}
+
+// checkFilters leaves out the filters of q without a value, which have no
+// effect on a list or board either. It reports false when two filters have
+// the same property and operator.
+func checkFilters(q *uiconf.Query) bool {
+	kept := q.Filters[:0:0]
+	seen := map[[2]string]bool{}
+	for _, f := range q.Filters {
+		if strings.TrimSpace(f.Value) == "" {
+			continue
+		}
+		key := [2]string{f.Property, strings.Replace(f.Operator, "==", "=", 1)}
+		if seen[key] {
+			return false
+		}
+		seen[key] = true
+		kept = append(kept, f)
+	}
+	q.Filters = kept
+	return true
 }
 
 // matrixProps are the properties each list is filtered on by a matrix card.

@@ -50,9 +50,15 @@ ui:
         open: overview
         tabs:
           - {id: tasks, label: Tasks, show: {query: open, via: part_of, as: table}}
+          - {id: all, list: all, show: {query: open, via: part_of, params: {status: a}}}
+          - {id: lanes, kanban: lanes, show: {query: open, via: part_of}}
           - {id: overview, dashboard: home}
           - {id: plan, gantt: roadmap}
     menu: [{screen: board, weight: main}]
+lists:
+  all: {entity_type: task}
+kanbans:
+  lanes: {entity_type: task, column_property: status}
 dashboards:
   home: {title: Home}
 gantts:
@@ -68,6 +74,11 @@ func TestValidateRefuses(t *testing.T) {
   both:
     entity_type: task
     anchors: [{relation: blocks}, {relation: blocks, direction: incoming}]
+  other: {entity_type: project, anchors: [{relation: part_of}]}
+lists:
+  all: {entity_type: task}
+kanbans:
+  lanes: {entity_type: task, column_property: status}
 ui:
   sail:
     version: 2
@@ -85,6 +96,16 @@ ui:
       f: {for: project}
       h: {for: task, tabs: [{id: x, show: {query: both, as: table, via: blocks}}]}
       g: {for: person, open: nope, tabs: [{id: y, dashboard: missing}, {id: z, gantt: missing, show: {query: open}}, {id: w, gantt: missing2, show: {as: table}}]}
+      k:
+        for: team
+        tabs:
+          - {id: a, list: nope, show: {query: open, via: part_of}}
+          - {id: b, list: all, kanban: lanes, show: {query: open, via: part_of, as: table, params: {x: 1}}}
+          - {id: c, kanban: lanes, show: {query: other, via: part_of}}
+          - {id: d, list: all}
+          - {id: e, list: all, gantt: missing}
+          - {id: f, list: all, show: {query: nope, via: part_of}}
+          - {id: g, list: all, show: {query: open}}
       i: {show: {query: open, as: table}, facts: [status], badge: status}
       j: {replaces: "list:all", show: {query: open}, facts: [status], badge: status}
     menu: [{screen: missing}, {screen: e}]
@@ -98,7 +119,11 @@ ui:
 		`unknown dashboard "missing"`, "set exactly one of show, dashboard and gantt", "a gantt tab has no show",
 		`open: "nope" is not a tab`, `several anchors over "blocks"`,
 		`types.task.facts[2]: "status" is listed twice`, "types.project.facts: at most 4 facts, not 5",
-		"types.person.facts[0]: must name a property", "screens.i.facts: only an item screen", "screens.i.badge: only an item screen",
+		"types.person.facts[0]: must name a property", `screens.k.tabs[0].list: unknown list "nope"`, "screens.k.tabs[1]: set list or kanban, not both",
+		"screens.k.tabs[1].show: as, group and fields come from the list", `screens.k.tabs[1].show.params.x: not a param`,
+		`screens.k.tabs[2].show.query: query "other" reads`, "screens.k.tabs[3]: set exactly one",
+		"screens.k.tabs[4]: a gantt tab has no list or kanban", `screens.k.tabs[5].show.query: unknown query "nope"`,
+		"screens.k.tabs[6].show.via: a tab narrows to the item", "screens.i.facts: only an item screen", "screens.i.badge: only an item screen",
 		"screens.j.facts: only an item screen", "screens.j.badge: only an item screen",
 	} {
 		if !strings.Contains(got, want) {

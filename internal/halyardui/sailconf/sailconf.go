@@ -33,11 +33,25 @@
 //	          - id: <id>
 //	            label: <text>
 //	            show: {query: ..., via: <anchor relation>, as: ...}
+//	          - id: <id>                    # the rows as a configured view shows them
+//	            list: <id>                  # or kanban: <id>
+//	            show: {query: ..., via: ..., params: ...}
 //	      <id>:                             # a screen in place of a list or board
 //	        replaces: list:<id> | kanban:<id>
 //	        show: {query: ..., params: ...}  # its rows; the rest stays the list's
 //	    menu:
 //	      - {label: <text>, screen: <id>, icon: <icon name>, weight: main}
+//
+// A tab that names a list or board takes its presentation from there:
+// columns or card fields, lanes, groups, colors, filter controls, page size
+// and create form. Nothing is copied into this block, so a change to the view
+// also changes the tab. Its rows do not come from the view: they are read
+// through the tab's query and anchor, as the signed-in user, so the tab gives
+// no access the query does not. Checked at load: the view exists, the query
+// reads its entity type, via is an anchor of the query, and show has no as,
+// group or fields. Not checked, since rela does not export them: that the
+// board's column and swimlane properties are facets of the query. rela refuses
+// to group by another property, and then the tab does not open.
 //
 // Facts show on the pages of an item: its entity page (also the inspector),
 // a configured page about it and its item screen. The entity page and the
@@ -115,7 +129,8 @@ func (c *Config) Tone(typ, prop, value string) string {
 // An item screen (For set) is about one item of that type, its context. It
 // has no show of its own: its first tab is the item's details, and each
 // of Tabs shows a query narrowed to the item through one of the query's
-// anchors, or a configured dashboard or gantt rooted at the item. Open is
+// anchors, as a table, a board or a configured list or board, or a configured
+// dashboard or gantt rooted at the item. Open is
 // the tab that opens when the screen's address names none; empty is the
 // details tab.
 type Screen struct {
@@ -152,13 +167,28 @@ func (c *Config) Replacing(kind, id string) string {
 
 // Tab is one tab of an item screen. It sets exactly one of Show,
 // Dashboard and Gantt. Dashboard and Gantt name a configured view of
-// app.yaml and show it with the item as its root.
+// app.yaml and show it with the item as its root. List or Kanban names the
+// configured view whose presentation Show's rows take.
 type Tab struct {
 	ID        string `yaml:"id"`
 	Label     string `yaml:"label"`
 	Show      Show   `yaml:"show"`
 	Dashboard string `yaml:"dashboard"`
 	Gantt     string `yaml:"gantt"`
+	List      string `yaml:"list"`
+	Kanban    string `yaml:"kanban"`
+}
+
+// Presents is the kind ("list" or "kanban") and id of the configured view
+// whose presentation the tab's rows take, or "", "" for none.
+func (t Tab) Presents() (kind, id string) {
+	switch {
+	case t.List != "":
+		return "list", t.List
+	case t.Kanban != "":
+		return "kanban", t.Kanban
+	}
+	return "", ""
 }
 
 // Embedded is the kind ("dashboard" or "gantt") and id of the configured
@@ -244,7 +274,7 @@ var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
 	typeKeys   = []string{"icon", "tones", "facts"}
 	screenKeys = []string{"title", "icon", "show", "for", "tabs", "open", "replaces", "facts", "badge"}
-	tabKeys    = []string{"id", "label", "show", "dashboard", "gantt"}
+	tabKeys    = []string{"id", "label", "show", "dashboard", "gantt", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
 	tones      = []string{"neutral", "info", "active", "waiting", "success", "warning", "danger"}
@@ -458,12 +488,7 @@ func checkReplaces(at string, sc Screen, cfg *uiconf.Config, replaced map[string
 	if q.EntityType != typ {
 		errs = append(errs, fmt.Sprintf("%s.show.query: query %q reads %s, %s reads %s", at, sc.Show.Query, q.EntityType, sc.Replaces, typ))
 	}
-	for _, p := range slices.Sorted(maps.Keys(sc.Show.Params)) {
-		if _, ok := q.Params[p]; !ok {
-			errs = append(errs, fmt.Sprintf("%s.show.params.%s: not a param of query %q", at, p, sc.Show.Query))
-		}
-	}
-	return errs
+	return append(errs, checkParams(at+".show", sc.Show, q)...)
 }
 
 func checkTabs(at string, tabs []Tab, cfg *uiconf.Config) []string {
@@ -487,6 +512,9 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config) []string {
 			continue
 		}
 		if kind, vid := t.Embedded(); kind != "" {
+			if t.List != "" || t.Kanban != "" {
+				errs = append(errs, fmt.Sprintf("%s: a %s tab has no list or kanban", tat, kind))
+			}
 			if t.Show.As != "" || t.Show.Via != "" || len(t.Show.Fields) > 0 || len(t.Show.Params) > 0 || t.Show.Group != "" {
 				errs = append(errs, fmt.Sprintf("%s.show: a %s tab has no show", tat, kind))
 			}
@@ -495,7 +523,11 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config) []string {
 			}
 			continue
 		}
-		errs = append(errs, checkShow(tat+".show", t.Show, queries)...)
+		if kind, vid := t.Presents(); kind != "" {
+			errs = append(errs, checkPresents(tat, t, kind, vid, cfg)...)
+		} else {
+			errs = append(errs, checkShow(tat+".show", t.Show, queries)...)
+		}
 		q, ok := queries[t.Show.Query]
 		switch {
 		case !ok:
@@ -506,6 +538,41 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config) []string {
 		case anchorsOver(q, t.Show.Via) > 1:
 			errs = append(errs, fmt.Sprintf("%s.show.via: query %q has several anchors over %q, so the direction is unclear",
 				tat, t.Show.Query, t.Show.Via))
+		}
+	}
+	return errs
+}
+
+// checkPresents checks a tab that shows its query as configured view id of
+// kind.
+func checkPresents(at string, t Tab, kind, id string, cfg *uiconf.Config) []string {
+	var errs []string
+	if t.List != "" && t.Kanban != "" {
+		errs = append(errs, at+": set list or kanban, not both")
+	}
+	if t.Show.As != "" || t.Show.Group != "" || len(t.Show.Fields) > 0 {
+		errs = append(errs, fmt.Sprintf("%s.show: as, group and fields come from the %s", at, kind))
+	}
+	typ, ok := cfg.ViewEntityType(kind, id)
+	if !ok {
+		errs = append(errs, fmt.Sprintf("%s.%s: unknown %s %q", at, kind, kind, id))
+	}
+	q, known := cfg.Queries()[t.Show.Query]
+	if !known {
+		return append(errs, fmt.Sprintf("%s.show.query: unknown query %q", at, t.Show.Query))
+	}
+	if ok && q.EntityType != typ {
+		errs = append(errs, fmt.Sprintf("%s.show.query: query %q reads %s, %s %q reads %s", at, t.Show.Query, q.EntityType, kind, id, typ))
+	}
+	return append(errs, checkParams(at+".show", t.Show, q)...)
+}
+
+// checkParams checks that query q declares the params s presets.
+func checkParams(at string, s Show, q uiconf.Query) []string {
+	var errs []string
+	for _, p := range slices.Sorted(maps.Keys(s.Params)) {
+		if _, ok := q.Params[p]; !ok {
+			errs = append(errs, fmt.Sprintf("%s.params.%s: not a param of query %q", at, p, s.Query))
 		}
 	}
 	return errs
@@ -539,12 +606,7 @@ func checkShow(at string, s Show, queries map[string]uiconf.Query) []string {
 	if s.As == AsBoard && s.Group == "" {
 		errs = append(errs, at+".group: a board needs a group")
 	}
-	for _, p := range slices.Sorted(maps.Keys(s.Params)) {
-		if _, ok := q.Params[p]; !ok {
-			errs = append(errs, fmt.Sprintf("%s.params.%s: not a param of query %q", at, p, s.Query))
-		}
-	}
-	return errs
+	return append(errs, checkParams(at, s, q)...)
 }
 
 func asMap(v any) map[string]any {

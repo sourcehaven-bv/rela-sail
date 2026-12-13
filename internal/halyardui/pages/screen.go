@@ -167,6 +167,34 @@ func buildScreen(ctx context.Context, in Input) (Built, error) {
 		newNamedRead(in, sc.Show, EntryPath("screen", id)))
 }
 
+// buildTabShow builds the table or board of query tab t over the named read
+// n: as the configured list or board t names, else as its show says.
+func buildTabShow(ctx context.Context, in Input, t sailconf.Tab, title string, n *namedRead) (Built, error) {
+	kind, id := t.Presents()
+	in.Args = map[string]string{"id": id}
+	switch kind {
+	case "kanban":
+		b, err := loadBoard(ctx, in)
+		if err != nil {
+			return Built{}, err
+		}
+		b.named = n
+		return buildBoardOf(ctx, in, b)
+	case "list":
+		l, err := loadList(ctx, in)
+		if err != nil {
+			return Built{}, err
+		}
+		l.named = n
+		lb, path, err := makeListOf(ctx, in, l)
+		if err != nil {
+			return Built{}, err
+		}
+		return listBuilt(lb, path, in), nil
+	}
+	return buildShow(ctx, in, t.Show, title, n)
+}
+
 // buildShow builds the table or board of show, titled title, over the
 // named read n.
 func buildShow(ctx context.Context, in Input, show sailconf.Show, title string, n *namedRead) (Built, error) {
@@ -265,7 +293,7 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 		t := sc.Tabs[open-1]
 		n := newNamedRead(in, t.Show, tabRel(tabs[open]))
 		n.via, n.context = in.Sail.Via(t.Show.Query, t.Show.Via), anchor
-		inner, err = buildShow(ctx, in, t.Show, title, n)
+		inner, err = buildTabShow(ctx, in, t, title, n)
 	}
 	if err != nil {
 		return Built{}, err

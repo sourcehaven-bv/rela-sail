@@ -15,6 +15,9 @@ lists:
     condition: "entity.due ~= nil"
     filters: [{property: status, operator: "!=", value: done}]
     group_by: {property: status}
+    sort: [{property: due}]
+    columns: [{property: title, sortable: true}, {property: due, sortable: true}, {property: size, sortable: true}, {property: status, sortable: true},
+      {property: modified, sortable: true}, {property: note}, {relation: part_of, sortable: true}]
     filter_controls:
       - {property: owner_name}
       - {relation: assigned_to, direction: incoming}
@@ -22,6 +25,7 @@ kanbans:
   open:
     entity_type: task
     column_property: status
+    card: {title: name, fields: [{property: due}, {property: status}, {relation: part_of, property: code}]}
   by_project:
     entity_type: task
     columns_from: {relation: part_of}
@@ -32,6 +36,7 @@ pages:
     tabs:
       - {id: summary, dashboard: project, scope: root}
       - {id: board, kanban: open, scope: {relation: contains, direction: outgoing}}
+      - {id: rows, list: open, scope: {relation: contains, direction: outgoing}}
       - {id: plan, gantt: roadmap, scope: root}
       - {id: about, detail: true, scope: root}
   team:
@@ -53,22 +58,23 @@ func TestConvert(t *testing.T) {
 	}
 	l := r.Queries["open"]
 	if l.Where != "entity.due ~= nil" || len(l.Filters) != 1 || l.Params["owner_name"].Property != "owner_name" ||
-		strings.Join(l.Facets, ",") != "owner_name,status" || len(l.Anchors) != 1 || !l.Anchors[0].Direction.IsIncoming() {
+		strings.Join(l.Facets, ",") != "owner_name,size,status" || len(l.Anchors) != 2 || !l.Anchors[0].Direction.IsIncoming() {
 		t.Errorf("list query = %+v", l)
 	}
 	b := r.Queries["board_open"]
-	if b.EntityType != "task" || len(b.Anchors) != 1 || b.Anchors[0].Relation != "contains" || !b.Anchors[0].Direction.IsIncoming() {
+	if b.EntityType != "task" || strings.Join(b.Facets, ",") != "due,name,status" || len(b.Anchors) != 1 || b.Anchors[0].Relation != "contains" || !b.Anchors[0].Direction.IsIncoming() {
 		t.Errorf("board query = %+v (the page's outgoing scope is the row's incoming anchor)", b)
 	}
 	if r.Screens["open"].Replaces != "list:open" || r.Screens["board_open"].Replaces != "kanban:open" {
 		t.Errorf("screens = %+v", r.Screens)
 	}
-	if it := r.Screens["item_project"]; it.For != "project" || it.Open != "summary" || it.Badge != "health" || len(it.Tabs) != 3 ||
-		it.Tabs[0].Dashboard != "project" || it.Tabs[1].Show.Via != "contains" || it.Tabs[2].Gantt != "roadmap" {
+	if it := r.Screens["item_project"]; it.For != "project" || it.Open != "summary" || it.Badge != "health" || len(it.Tabs) != 4 ||
+		it.Tabs[0].Dashboard != "project" || it.Tabs[1].Show.Via != "contains" || it.Tabs[3].Gantt != "roadmap" ||
+		it.Tabs[1].Kanban != "open" || it.Tabs[1].Show.Query != "board_open" || it.Tabs[2].List != "open" || it.Tabs[2].Show.Query != "open" {
 		t.Errorf("item screen = %+v", it)
 	}
-	if _, ok := r.Screens["item_team"]; ok || len(r.Notes) != 3 {
-		t.Errorf("notes = %v; the team page and the relation-column board stay as they are, and the badge changes", r.Notes)
+	if _, ok := r.Screens["item_team"]; ok || len(r.Notes) != 4 {
+		t.Errorf("notes = %v; the team page and the relation-column board stay as they are, the badge changes, and modified is no facet", r.Notes)
 	}
 
 	out, err := r.Apply([]byte(app))

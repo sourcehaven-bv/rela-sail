@@ -4,8 +4,8 @@
 //
 // For each configured list and board it writes a rela query with the same
 // selection (entity type, filters, condition, query scope, sort), its
-// group property and filter controls as facets and params, and its
-// relation filter controls as anchors. It then writes a screen that
+// group property, sortable columns and filter controls as facets and params,
+// and its relation filter controls as anchors. It then writes a screen that
 // replaces the view (`replaces: list:<id>`), so the view keeps its address,
 // columns, forms and filter controls and only reads its rows by name.
 //
@@ -85,6 +85,8 @@ type tab struct {
 	Show      *tabShow `yaml:"show,omitempty"`
 	Dashboard string   `yaml:"dashboard,omitempty"`
 	Gantt     string   `yaml:"gantt,omitempty"`
+	List      string   `yaml:"list,omitempty"`
+	Kanban    string   `yaml:"kanban,omitempty"`
 }
 
 type show struct {
@@ -94,8 +96,6 @@ type show struct {
 // tabShow is sailconf.Show as a tab writes it.
 type tabShow struct {
 	Query string `yaml:"query"`
-	As    string `yaml:"as"`
-	Group string `yaml:"group,omitempty"`
 	Via   string `yaml:"via"`
 }
 
@@ -136,6 +136,13 @@ func Convert(src Source) (Result, error) {
 		if g := l.GroupBy; g != nil && g.Property != "" {
 			q.Facets = append(q.Facets, g.Property)
 		}
+		var sorts []string
+		for _, c := range l.Columns {
+			if c.Sortable {
+				sorts = append(sorts, c.Property)
+			}
+		}
+		r.addSorts(&q, "list "+id, sorts)
 		r.addControls(&q, "list "+id, append(controlsOf(l.FilterControls), cells[id]...))
 		r.lists[id] = name
 		r.add(name, "list", id, q, l.Title)
@@ -155,6 +162,14 @@ func Convert(src Source) (Result, error) {
 		if k.SwimlaneProperty != "" {
 			q.Facets = append(q.Facets, k.SwimlaneProperty)
 		}
+		// rela-sail sorts cards by the title and the card's own properties.
+		sorts := []string{k.Card.Title}
+		for _, f := range k.Card.Fields {
+			if f.Relation == "" {
+				sorts = append(sorts, f.Property)
+			}
+		}
+		r.addSorts(&q, "kanban "+id, sorts)
 		r.addControls(&q, "kanban "+id, controlsOf(k.FilterControls))
 		name, ok := r.name(id, "board_")
 		if !ok {
@@ -245,6 +260,21 @@ func (r *Result) add(name, kind, id string, q uiconf.Query, title string) {
 	r.Screens[name] = screen{Title: title, Replaces: kind + ":" + id, Show: &show{Query: name}}
 }
 
+// addSorts makes the properties a reader can sort the view by facets of q,
+// since rela lets a query read sort only by those, the query's own sort and
+// title. id and modified are no properties, so rela refuses them as a facet.
+func (r *Result) addSorts(q *uiconf.Query, what string, props []string) {
+	for _, p := range props {
+		switch {
+		case p == "" || p == "title" || slices.ContainsFunc(q.Sort, func(s uiconf.SortSpec) bool { return s.Property == p }):
+		case p == "id" || p == "modified":
+			r.note("%s: it can no longer be sorted by %s, which a query allows only in its own sort", what, p)
+		default:
+			q.Facets = append(q.Facets, p)
+		}
+	}
+}
+
 // addControls turns filter controls into params (properties) and anchors
 // (relations).
 func (r *Result) addControls(q *uiconf.Query, what string, fcs []control) {
@@ -295,12 +325,9 @@ func (r *Result) page(id string, src Source) {
 			}
 			continue
 		}
-		query, as := "", ""
-		switch {
-		case t.List != "":
-			query, as = r.lists[t.List], sailconf.AsTable
-		case t.Kanban != "":
-			query, as = r.boards[t.Kanban], sailconf.AsBoard
+		query := r.lists[t.List]
+		if t.Kanban != "" {
+			query = r.boards[t.Kanban]
 		}
 		q, ok := r.Queries[query]
 		if query == "" || !ok || t.Scope == nil || t.Scope.Relation == "" {
@@ -321,11 +348,8 @@ func (r *Result) page(id string, src Source) {
 		if !slices.Contains(all, a) {
 			anchors[query] = append(anchors[query], a)
 		}
-		s := tabShow{Query: query, As: as, Via: t.Scope.Relation}
-		if as == sailconf.AsBoard {
-			s.Group = src.Kanbans[t.Kanban].ColumnProperty
-		}
-		tabs = append(tabs, tab{ID: t.ID, Label: t.Label, Show: &s})
+		tabs = append(tabs, tab{ID: t.ID, Label: t.Label, List: t.List, Kanban: t.Kanban,
+			Show: &tabShow{Query: query, Via: t.Scope.Relation}})
 		if i == 0 {
 			open = t.ID
 		}

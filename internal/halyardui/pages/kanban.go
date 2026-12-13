@@ -688,7 +688,8 @@ func relationLabel(schema *v1.Schema, f uiconf.KanbanCardField) string {
 }
 
 // sortFields are the properties a board sorts its cards by: the title and
-// the card's property fields, as the SPA's sort menu offers them.
+// the card's property fields, as the SPA's sort menu offers them. A query
+// read offers only those its query sorts by.
 func (b *boardDef) sortFields() []string {
 	out := []string{}
 	if t := orStr(b.board.CardTitle, b.def.Primary); t != "" {
@@ -699,7 +700,7 @@ func (b *boardDef) sortFields() []string {
 			out = append(out, f.Property)
 		}
 	}
-	return out
+	return slices.DeleteFunc(out, func(p string) bool { return !b.named.sorts(p) })
 }
 
 // fieldWritable reports whether rela leaves field of e writable.

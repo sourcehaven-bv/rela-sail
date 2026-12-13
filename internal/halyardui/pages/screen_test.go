@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
 
@@ -24,6 +26,52 @@ func TestNamedReadApply(t *testing.T) {
 	}
 	if (*namedRead)(nil).apply(in).Get("list_id") != "x" {
 		t.Error("nil named read changed the read")
+	}
+}
+
+func queryRead() *namedRead {
+	n := &namedRead{}
+	if err := yaml.Unmarshal([]byte(`
+facets: [status]
+sort: [{property: due, direction: desc}]
+filters: [{property: status, operator: "!=", value: done}, {property: kind, operator: in, value: "a,b"}]
+params: {state: {property: status}, mine: {query_scope: mine}}
+`), &n.def); err != nil {
+		panic(err)
+	}
+	return n
+}
+
+// A query read offers only the sorts its query allows, and its default is
+// what the query allows of the list's own.
+func TestQueryReadSorts(t *testing.T) {
+	col := func(p string) uiconf.ListColumn { return uiconf.ListColumn{Property: p, Sortable: true} }
+	l := &listDef{cfg: v1.List{List: uiconf.List{Columns: []uiconf.ListColumn{col("title"), col("status"), col("due"), col("size")},
+		Sort: []uiconf.SortSpec{{Property: "size"}}}}}
+	if !l.sortable("size") || l.sortParam(url.Values{}) != "size" {
+		t.Error("a configured list lost a sort")
+	}
+	l.named = queryRead()
+	for prop, want := range map[string]bool{"title": true, "status": true, "due": true, "size": false} {
+		if l.sortable(prop) != want {
+			t.Errorf("sortable(%s) = %t", prop, !want)
+		}
+	}
+	if got := l.sortParam(url.Values{"sort": {"-size"}}); got != "" {
+		t.Errorf("sort = %q, want the query's own", got)
+	}
+	l.cfg.GroupBy = &uiconf.ListGroupBy{Property: "status"}
+	if got := l.sortParam(url.Values{}); got != "status,-due" {
+		t.Errorf("grouped sort = %q", got)
+	}
+	l.cfg.GroupBy.Property = "size"
+	if got := l.sortParam(url.Values{}); got != "-due" {
+		t.Errorf("sort grouped by no facet = %q", got)
+	}
+	b := &boardDef{listDef: listDef{named: queryRead()}, board: kanbanCfg{CardTitle: "name",
+		CardFields: []uiconf.KanbanCardField{{Property: "due"}, {Property: "size"}}}}
+	if got := b.sortFields(); len(got) != 1 || got[0] != "due" {
+		t.Errorf("board sorts = %v", got)
 	}
 }
 
@@ -58,7 +106,7 @@ func TestReplacedListReadsByQuery(t *testing.T) {
 	r.SetSail(func() *sailconf.Config {
 		return &sailconf.Config{
 			Screens: map[string]sailconf.Screen{"open": {Replaces: "list:t", Show: sailconf.Show{Query: "open"}}},
-			Queries: map[string]uiconf.Query{"open": {EntityType: "ticket",
+			Queries: map[string]uiconf.Query{"open": {EntityType: "ticket", Facets: []string{"status"},
 				Params: map[string]uiconf.QueryParam{"status": {Property: "status"}}}},
 		}
 	})

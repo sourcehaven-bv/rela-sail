@@ -336,7 +336,7 @@ func (l *listDef) sortParam(q url.Values) string {
 	if s := q.Get("sort"); s != "" && l.sortable(strings.TrimPrefix(s, "-")) {
 		parts = append(parts, s)
 	} else {
-		for _, s := range l.cfg.Sort {
+		for _, s := range l.defaultSort() {
 			p := s.Property
 			if s.Direction == "desc" {
 				p = "-" + p
@@ -344,7 +344,9 @@ func (l *listDef) sortParam(q url.Values) string {
 			parts = append(parts, p)
 		}
 	}
-	if g := l.groupProp(); g != "" && !slices.ContainsFunc(parts, func(p string) bool {
+	// The sections order the rows themselves, so a query that cannot sort by
+	// the group property loses only which rows come before max_rows.
+	if g := l.groupProp(); g != "" && l.named.sorts(g) && !slices.ContainsFunc(parts, func(p string) bool {
 		return strings.TrimPrefix(p, "-") == g
 	}) {
 
@@ -353,8 +355,22 @@ func (l *listDef) sortParam(q url.Values) string {
 	return strings.Join(parts, ",")
 }
 
+// defaultSort is the list's configured sort. A query read keeps what its
+// query allows of it; when that is nothing and the list is grouped, it uses
+// the query's own sort, which the group property would otherwise replace.
+func (l *listDef) defaultSort() []uiconf.SortSpec {
+	out := slices.DeleteFunc(slices.Clone(l.cfg.Sort), func(s uiconf.SortSpec) bool { return !l.named.sorts(s.Property) })
+	if len(out) == 0 && l.named != nil && l.groupProp() != "" {
+		return l.named.def.Sort
+	}
+	return out
+}
+
+// sortable reports whether the reader may sort by prop: a sortable column
+// that the read can sort by.
 func (l *listDef) sortable(prop string) bool {
-	return slices.ContainsFunc(l.columns(), func(c listColumn) bool { return c.Sortable && c.Property == prop })
+	return slices.ContainsFunc(l.columns(), func(c listColumn) bool { return c.Sortable && c.Property == prop }) &&
+		l.named.sorts(prop)
 }
 
 // grouped reports whether the list has a group_by.
@@ -822,7 +838,7 @@ func (lb *listBuild) queryForm(cols []listColumn) halyard.Action {
 	sortIn := formInput{Name: "sort", Label: T(lb.in, "Sort"), Type: "choice", Value: q.Get("sort"),
 		Choices: []choice{{Value: "", Label: T(lb.in, "Default")}}}
 	for _, c := range cols {
-		if c.Sortable && c.Property != "" {
+		if c.Property != "" && l.sortable(c.Property) {
 			sortIn.Choices = append(sortIn.Choices,
 				choice{Value: c.Property, Label: Tf(lb.in, "%s ascending", l.label(c))},
 				choice{Value: "-" + c.Property, Label: Tf(lb.in, "%s descending", l.label(c))})

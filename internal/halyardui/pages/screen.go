@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -34,6 +35,28 @@ type namedRead struct {
 	// props maps a property to the query param that filters it, so a
 	// replaced view's filter controls become params.
 	props map[string]string
+	// def is the query's definition.
+	def uiconf.Query
+}
+
+// newNamedRead is the read of show's query for the page at path self.
+func newNamedRead(in Input, show sailconf.Show, self string) *namedRead {
+	q := in.Sail.Queries[show.Query]
+	props := map[string]string{}
+	for _, name := range slices.Sorted(maps.Keys(q.Params)) {
+		if p := q.Params[name].Property; p != "" {
+			props[p] = name
+		}
+	}
+	return &namedRead{query: show.Query, params: show.ParamValues(), via: -1, self: self, props: props, def: q}
+}
+
+// sorts reports whether a read may sort by prop: rela takes the query's
+// facets, the properties of its own sort, and title. A nil n, the read of a
+// configured view, may sort by any property.
+func (n *namedRead) sorts(prop string) bool {
+	return n == nil || prop == "title" || slices.Contains(n.def.Facets, prop) ||
+		slices.ContainsFunc(n.def.Sort, func(s uiconf.SortSpec) bool { return s.Property == prop })
 }
 
 // replacingRead is the named read of the screen that replaces configured
@@ -43,14 +66,7 @@ func replacingRead(in Input, kind, id string) *namedRead {
 	if sid == "" {
 		return nil
 	}
-	show := in.Sail.Screens[sid].Show
-	props := map[string]string{}
-	for name, p := range in.Sail.Queries[show.Query].Params {
-		if p.Property != "" {
-			props[p.Property] = name
-		}
-	}
-	return &namedRead{query: show.Query, params: show.ParamValues(), via: -1, self: EntryPath(kind, id), props: props}
+	return newNamedRead(in, in.Sail.Screens[sid].Show, EntryPath(kind, id))
 }
 
 // namedPassThrough are the list and board read params a query read keeps.
@@ -124,7 +140,7 @@ func buildScreen(ctx context.Context, in Input) (Built, error) {
 		return Built{}, server.ErrNotFound
 	}
 	return buildShow(ctx, in, sc.Show, orStr(sc.Title, id),
-		&namedRead{query: sc.Show.Query, params: sc.Show.ParamValues(), via: -1, self: EntryPath("screen", id)})
+		newNamedRead(in, sc.Show, EntryPath("screen", id)))
 }
 
 // buildShow builds the table or board of show, titled title, over the
@@ -222,9 +238,10 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 	case kind == "gantt":
 		embed(url.Values{"root": {anchor}}, "gantt", vid)
 	default:
-		show := sc.Tabs[open-1].Show
-		inner, err = buildShow(ctx, in, show, title, &namedRead{query: show.Query, params: show.ParamValues(),
-			via: in.Sail.Via(show.Query, show.Via), context: anchor, self: tabRel(tabs[open])})
+		t := sc.Tabs[open-1]
+		n := newNamedRead(in, t.Show, tabRel(tabs[open]))
+		n.via, n.context = in.Sail.Via(t.Show.Query, t.Show.Via), anchor
+		inner, err = buildShow(ctx, in, t.Show, title, n)
 	}
 	if err != nil {
 		return Built{}, err

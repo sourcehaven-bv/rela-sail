@@ -14,6 +14,7 @@
 //	      <entity type>:
 //	        icon: <icon name>
 //	        tones: {<property>: {<value>: <tone>}}
+//	        facts: [<property>]             # shown with the title, at most 4
 //	    screens:
 //	      <id>:
 //	        title: <text>
@@ -26,6 +27,8 @@
 //	          fields: [<property>]          # columns or card fields
 //	      <id>:                             # an item screen
 //	        for: <entity type>              # its items open here
+//	        facts: [<property>]             # instead of the type's; [] for none
+//	        badge: <property>               # its value follows the title
 //	        tabs:                           # after the implicit details tab
 //	          - id: <id>
 //	            label: <text>
@@ -35,6 +38,13 @@
 //	        show: {query: ..., params: ...}  # its rows; the rest stays the list's
 //	    menu:
 //	      - {label: <text>, screen: <id>, icon: <icon name>, weight: main}
+//
+// Facts show on the pages of an item: its entity page (also the inspector),
+// a configured page about it and its item screen. The entity page and the
+// configured page always use the type's facts. A property the reader may not
+// read, or without a value, gives no fact and no badge. Files and tables
+// give none either. A badge is part of the title, so it has no tone; list the
+// property in facts to show its tone.
 package sailconf
 
 import (
@@ -43,6 +53,9 @@ import (
 	"slices"
 	"strings"
 
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+
+	"github.com/Sourcehaven-BV/rela/pkg/uihost"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
 )
 
@@ -72,6 +85,21 @@ type TypeStyle struct {
 	Icon string `yaml:"icon"`
 	// Tones maps a property and one of its values to a tone.
 	Tones map[string]map[string]string `yaml:"tones"`
+	// Facts are the properties shown with the title of an item's pages.
+	Facts []string `yaml:"facts"`
+}
+
+// Facts are the properties shown with the title of an item of type typ on
+// item screen screen, or on its other pages when screen is "". A screen
+// that sets facts, even to an empty list, replaces the type's.
+func (c *Config) Facts(typ, screen string) []string {
+	if c == nil {
+		return nil
+	}
+	if sc, ok := c.Screens[screen]; ok && sc.Facts != nil {
+		return sc.Facts
+	}
+	return c.Types[typ].Facts
 }
 
 // Tone is the tone of value of property prop on type typ, or "".
@@ -97,6 +125,10 @@ type Screen struct {
 	For   string `yaml:"for"`
 	Tabs  []Tab  `yaml:"tabs"`
 	Open  string `yaml:"open"`
+	// Facts replace the facts of the type on an item screen; nil keeps
+	// them. Badge is the property whose value follows its title.
+	Facts []string `yaml:"facts"`
+	Badge string   `yaml:"badge"`
 	// Replaces is "list:<id>" or "kanban:<id>": that configured view keeps
 	// its address, columns, forms and filter controls, and reads its rows
 	// through Show's query instead. A step from today's views to screens.
@@ -210,8 +242,8 @@ const (
 
 var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
-	typeKeys   = []string{"icon", "tones"}
-	screenKeys = []string{"title", "icon", "show", "for", "tabs", "open", "replaces"}
+	typeKeys   = []string{"icon", "tones", "facts"}
+	screenKeys = []string{"title", "icon", "show", "for", "tabs", "open", "replaces", "facts", "badge"}
 	tabKeys    = []string{"id", "label", "show", "dashboard", "gantt"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
@@ -276,10 +308,22 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 			}
 		}
 	}
+	for _, typ := range slices.Sorted(maps.Keys(c.Types)) {
+		errs = append(errs, checkFacts("types."+typ, asMap(asMap(raw["types"])[typ])["facts"])...)
+	}
 	queries := cfg.Queries()
 	fors, replaced := map[string]string{}, map[string]string{}
 	for _, id := range slices.Sorted(maps.Keys(c.Screens)) {
 		sc := c.Screens[id]
+		errs = append(errs, checkFacts("screens."+id, asMap(asMap(raw["screens"])[id])["facts"])...)
+		if sc.For == "" {
+			if len(sc.Facts) > 0 {
+				errs = append(errs, "screens."+id+".facts: only an item screen (for:) has facts")
+			}
+			if sc.Badge != "" {
+				errs = append(errs, "screens."+id+".badge: only an item screen (for:) has a badge")
+			}
+		}
 		if sc.Replaces != "" {
 			errs = append(errs, checkReplaces("screens."+id, sc, cfg, replaced)...)
 			continue
@@ -317,6 +361,72 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		}
 	}
 	slices.Sort(errs)
+	return errs
+}
+
+// checkFacts checks the raw facts list v of the entry at: names of
+// properties, each once, and no more than a Halyard page may have. It reads
+// the raw list, since decoding drops a null entry.
+func checkFacts(at string, v any) []string {
+	list, _ := v.([]any)
+	var errs []string
+	if len(list) > halyard.FactsBudget {
+		errs = append(errs, fmt.Sprintf("%s.facts: at most %d facts, not %d", at, halyard.FactsBudget, len(list)))
+	}
+	seen := map[string]bool{}
+	for i, x := range list {
+		name, _ := x.(string)
+		switch {
+		case name == "":
+			errs = append(errs, fmt.Sprintf("%s.facts[%d]: must name a property", at, i))
+		case seen[name]:
+			errs = append(errs, fmt.Sprintf("%s.facts[%d]: %q is listed twice", at, i, name))
+		}
+		seen[name] = true
+	}
+	return errs
+}
+
+// UnknownNames reports the entity types and properties that facts and
+// badges of c name and the schema lacks. rela does not hand [validate] the
+// schema, so the caller logs these instead. The summary merges the properties
+// of all types, so a property of another type passes here.
+func (c *Config) UnknownNames(sum uihost.SchemaSummary) []string {
+	if c == nil {
+		return nil
+	}
+	var errs []string
+	typ := func(at, name string) {
+		if !slices.Contains(sum.EntityTypes, name) {
+			errs = append(errs, uiconf.UIMessagePath(UIName, fmt.Sprintf("%s: unknown entity type %q", at, name)))
+		}
+	}
+	prop := func(at, name string) {
+		if !slices.ContainsFunc(sum.Properties, func(p uihost.PropertySummary) bool { return p.Name == name }) {
+			errs = append(errs, uiconf.UIMessagePath(UIName, fmt.Sprintf("%s: unknown property %q", at, name)))
+		}
+	}
+	for _, t := range slices.Sorted(maps.Keys(c.Types)) {
+		facts := c.Types[t].Facts
+		if len(facts) > 0 {
+			typ("types."+t, t)
+		}
+		for i, f := range facts {
+			prop(fmt.Sprintf("types.%s.facts[%d]", t, i), f)
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(c.Screens)) {
+		sc := c.Screens[id]
+		if len(sc.Facts) > 0 || sc.Badge != "" {
+			typ("screens."+id+".for", sc.For)
+		}
+		for i, f := range sc.Facts {
+			prop(fmt.Sprintf("screens.%s.facts[%d]", id, i), f)
+		}
+		if sc.Badge != "" {
+			prop("screens."+id+".badge", sc.Badge)
+		}
+	}
 	return errs
 }
 

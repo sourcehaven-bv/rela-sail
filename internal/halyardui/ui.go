@@ -72,13 +72,19 @@ func New(h uihost.Host) (*UI, error) {
 		return nil, err
 	}
 	hub := &server.Hub{}
-	router.SetSail(func() *sailconf.Config {
+	sail := func() *sailconf.Config {
 		c, err := sailconf.Of(h.State().Config)
 		if err != nil {
 			return nil
 		}
 		return c
-	})
+	}
+	router.SetSail(sail)
+	if schema := h.State().Schema; schema != nil {
+		for _, msg := range sail().UnknownNames(schema()) {
+			slog.Error("app.yaml names something the schema lacks; pages leave it out", "problem", msg)
+		}
+	}
 	p, err := newProvider(h.State, router, newLiveBridge(h.Watch, hub))
 	if err != nil {
 		return nil, err

@@ -185,9 +185,13 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 			return Built{}, server.ErrNotFound
 		}
 	}
-	title, live, err := tabAnchor(ctx, in, uiconf.Page{PageHeader: uiconf.PageHeader{EntityType: sc.For, Label: sc.Title}}, anchor)
+	item, err := tabAnchor(ctx, in, uiconf.Page{PageHeader: uiconf.PageHeader{EntityType: sc.For, Label: sc.Title}}, anchor)
 	if err != nil {
 		return Built{}, err
+	}
+	title, live := item.title, item.live
+	if b := itemBadge(in, item.schema, sc.For, item.e, sc.Badge); b != "" {
+		title += " (" + b + ")"
 	}
 	tabRel := func(t v1.SidebarPageTab) string { return viewPath(Target{}, nil, "screen", id, anchor, t.ID) }
 	tabPath := func(t v1.SidebarPageTab) string { return inSpace(in.Target.Space, tabRel(t)) }
@@ -227,6 +231,7 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 	}
 	p := inner.Page
 	p.Title = title
+	p.Facts = itemFacts(in, item.schema, sc.For, item.e, in.Sail.Facts(sc.For, id))
 	if len(p.Blocks) == 0 {
 		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "Nothing here"), T(ctx, "This view is empty.")))
 	}

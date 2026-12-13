@@ -55,10 +55,11 @@ func buildTabs(ctx context.Context, in Input) (Built, error) {
 	}
 	tab := tabs[open]
 
-	title, live, err := tabAnchor(ctx, in, cfg, anchor)
+	item, err := tabAnchor(ctx, in, cfg, anchor)
 	if err != nil {
 		return Built{}, err
 	}
+	title, live := item.title, item.live
 
 	tabPath := func(t v1.SidebarPageTab) string {
 		segs := []string{"p", id}
@@ -77,6 +78,9 @@ func buildTabs(ctx context.Context, in Input) (Built, error) {
 	}
 	p := inner.Page
 	p.Title = title
+	if item.e != nil {
+		p.Facts = itemFacts(in, item.schema, cfg.EntityType, item.e, in.Sail.Facts(cfg.EntityType, ""))
+	}
 	if len(p.Blocks) == 0 {
 		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "Nothing here"), T(ctx, "This view is empty.")))
 	}
@@ -243,26 +247,35 @@ func tabRoute(rest string, entity bool) (anchor string, tab []string, ok bool) {
 	return anchor, segs, len(segs) <= 1
 }
 
-// tabAnchor is the title of a page and, on an entity page, the anchor's
-// live subscription. The anchor is read like any entity: hidden and
-// missing alike are not found.
+// anchorItem is the title of a page and, on an entity page, the entity it is
+// about, the schema and the entity's live subscription.
+type anchorItem struct {
+	title  string
+	e      *v1.Entity
+	schema *v1.Schema
+	live   []uihost.LiveSub
+}
+
+// tabAnchor reads the title of a page and, on an entity page, its anchor.
+// The anchor is read like any entity: hidden and missing alike are not
+// found.
 func tabAnchor(ctx context.Context, in Input, cfg uiconf.Page,
-	anchor string) (string, []uihost.LiveSub, error) {
+	anchor string) (anchorItem, error) {
 	title := cfg.Label
 	if anchor == "" {
-		return title, nil, nil
+		return anchorItem{title: title}, nil
 	}
 	schema, err := in.Reads.Schema(ctx)
 	if err != nil {
-		return "", nil, ReadError(err)
+		return anchorItem{}, ReadError(err)
 	}
 	def, known := schema.Entities[cfg.EntityType]
 	if !known || def.Plural == "" {
-		return "", nil, server.ErrNotFound
+		return anchorItem{}, server.ErrNotFound
 	}
 	e, err := in.Reads.Entity(ctx, def.Plural, anchor, in.Target.Read)
 	if err != nil {
-		return "", nil, ReadError(err)
+		return anchorItem{}, ReadError(err)
 	}
 	if e.Title != "" {
 		title = e.Title
@@ -270,7 +283,8 @@ func tabAnchor(ctx context.Context, in Input, cfg uiconf.Page,
 	if b := viewValue(e.Properties[cfg.Badge]); cfg.Badge != "" && b != "" {
 		title += " (" + b + ")"
 	}
-	return title, []uihost.LiveSub{{Key: "anchor", Path: source.EntityPath(def.Plural, anchor, in.Target.Read)}}, nil
+	return anchorItem{title: title, e: e, schema: schema,
+		live: []uihost.LiveSub{{Key: "anchor", Path: source.EntityPath(def.Plural, anchor, in.Target.Read)}}}, nil
 }
 
 // tabMarkup puts a tab@1 per tab before p's markup. The open tab holds the

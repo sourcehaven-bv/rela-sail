@@ -124,6 +124,7 @@ func buildEntity(ctx context.Context, in Input) (Built, error) {
 		return Built{}, err
 	}
 	pg := ec.page(ctx)
+	pg.page.Facts = itemFacts(in, ec.schema, ec.typ, ec.e, in.Sail.Facts(ec.typ, ""))
 	b := Built{Page: pg.page, Submit: (&entitySubmit{ec: ec, fields: pg.fields, edges: pg.edges, links: pg.links, files: pg.files,
 		autos: pg.autos}).submit}
 	if !ec.past {

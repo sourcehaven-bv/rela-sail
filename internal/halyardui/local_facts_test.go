@@ -42,7 +42,11 @@ func TestMain(m *testing.M) {
 // and its log.
 func aclServer(t *testing.T, files map[string]string) (base string, log func() string) {
 	t.Helper()
-	dir := t.TempDir()
+	return aclServerIn(t, t.TempDir(), files)
+}
+
+func aclServerIn(t *testing.T, dir string, files map[string]string) (base string, log func() string) {
+	t.Helper()
 	for name, content := range files {
 		p := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

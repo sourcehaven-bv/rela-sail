@@ -176,8 +176,9 @@ func TestUnknownNames(t *testing.T) {
 // A preset param without a value would show more rows than the screen says.
 func TestPresetParamValues(t *testing.T) {
 	for val, want := range map[string]string{
-		"a": "a", "[a, b]": "a,b", "3": "3", "true": "true", "2026-01-31": "2026-01-31", "2026-01-31T10:00:00Z": "2026-01-31T10:00:00Z",
-		"": "!", "null": "!", "''": "!", "[]": "!", "[a, null]": "!", "{x: y}": "!", "[[a]]": "!",
+		"a": "a", "[a, b]": "a,b", "3": "3", "true": "true", "2026-01-31": "2026-01-31", "2026-01-31T00:00:00Z": "2026-01-31T00:00:00Z",
+		"007": "007", "1e6": "1e6", "12345678.0": "12345678.0",
+		"": "!", "null": "!", "''": "!", "[]": "!", "[a, null]": "!", "{1: 2}": "!", "[{1: 2}]": "!", "{x: y}": "!", "[[a]]": "!",
 	} {
 		cfg, sec := parse(t, queries+"\nui:\n  sail:\n    version: 1\n    screens:\n      s: {show: {query: open, as: table, params: {status: "+val+"}}}\n")
 		errs := validate(sec, cfg)
@@ -211,5 +212,49 @@ func TestDocsExample(t *testing.T) {
 	cfg, sec := parse(t, doc+"\nlists: {tasks: {entity_type: task}}\n")
 	if errs := validate(sec, cfg); sec.IsZero() || len(errs) != 0 {
 		t.Errorf("the example is refused: %v", errs)
+	}
+}
+
+// A key that YAML does not read as text hides nothing from the checks.
+func TestValidateSeesThroughOddKeys(t *testing.T) {
+	cfg, sec := parse(t, queries+`
+ui:
+  sail:
+    version: 1
+    types: {1: {}, task: {facts: [a, b, c, d, e], colour: x}}
+    screens:
+      2026: {show: {query: open, as: table, true: x}}
+      p: {for: project, bagde: x, tabs: [{id: a, 1: x, show: {query: open, via: part_of, as: table, shwo: 1}}]}
+`)
+	errs := strings.Join(validate(sec, cfg), "\n")
+	for _, want := range []string{"types.task.facts: at most 4", "colour", "screens.2026.show", "bagde", "tabs[0]", "shwo"} {
+		if !strings.Contains(errs, want) {
+			t.Errorf("no error about %s in:\n%s", want, errs)
+		}
+	}
+}
+
+func TestSwitchParams(t *testing.T) {
+	doc := `
+queries: {open: {entity_type: task, marks: {late: "true"}, params: {late: {mark: late}}}}
+ui: {sail: {version: 1, screens: {s: {show: {query: open, as: table, params: {late: %s}}}}}}
+`
+	for val, ok := range map[string]bool{"true": true, "false": true, "yes please": false, "[true, true]": false, "5": false} {
+		cfg, sec := parse(t, strings.Replace(doc, "%s", val, 1))
+		if errs := validate(sec, cfg); (len(errs) == 0) != ok {
+			t.Errorf("late: %s: errors = %v", val, errs)
+		}
+	}
+}
+
+func TestIgnoredSettingsAreRefused(t *testing.T) {
+	for screen, want := range map[string]string{
+		"{open: x, show: {query: open, as: table}}": "screens.s.open",
+		"{for: project, show: {as: table}}":         "screens.s.show",
+	} {
+		cfg, sec := parse(t, queries+"\nui: {sail: {version: 1, screens: {s: "+screen+"}}}\n")
+		if errs := validate(sec, cfg); len(errs) != 1 || !strings.Contains(errs[0], want) {
+			t.Errorf("%s: errors = %v", screen, errs)
+		}
 	}
 }

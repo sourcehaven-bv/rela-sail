@@ -3,6 +3,8 @@ package pages
 import (
 	"context"
 	"net/url"
+	"slices"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -241,5 +243,49 @@ func TestItemScreenTabLinksKeepTheRead(t *testing.T) {
 	}
 	if got["tab:details"] != "/screen/one/T-1/details?world=draft" || got["tab:b"] != "/screen/one/T-1/b?world=draft" {
 		t.Errorf("tab links = %v", got)
+	}
+}
+
+// A filter of a link that the query has no free param for reaches rela,
+// which refuses it. Dropping it would show more rows than the link asks for.
+func TestQueryReadKeepsLinkFilters(t *testing.T) {
+	def := v1.EntityType{Properties: map[string]v1.PropertyDef{"kind": {}, "status": {}}}
+	n := queryRead()
+	n.props = map[string]string{"status": "state"}
+	fcs := []filterControl{{Property: "kind"}, {Property: "status"}}
+	for q, want := range map[string]string{
+		"filter_kind=a":                 "filter[kind]=a",
+		"filter_kind=a&filter_kind=b":   "filter[kind][in]=a,b",
+		"filter_status=a&filter_kind=b": "filter[kind]=b",
+	} {
+		vals, err := url.ParseQuery(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		l := &listDef{def: def}
+		l.readBy(n)
+		b := &boardDef{listDef: listDef{def: def}, col: "status", board: kanbanCfg{Filters: slices.Clone(fcs)}}
+		b.readBy(n)
+		key, val, _ := strings.Cut(want, "=")
+		for what, got := range map[string]url.Values{"list": l.restQuery(vals, ""), "board": b.restQuery(vals, "")} {
+			if got.Get(key) != val {
+				t.Errorf("%s ?%s reads %v, want %s", what, q, got, want)
+			}
+		}
+	}
+}
+
+// What the reader puts in the address stays a value of the read.
+func TestNamedReadEscapes(t *testing.T) {
+	n := queryRead()
+	n.query, n.via, n.context = "open", 0, "x&query_id=other#/../y"
+	n.props = map[string]string{"status": "state"}
+	got, err := url.Parse(apiPath(n.apply(url.Values{"filter[status]": {"a&p.mine=true"}, "q": {"z&via=1"}}), "tickets"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := url.Values{"query_id": {"open"}, "via": {"0"}, "context": {n.context}, "p.state": {"a&p.mine=true"}, "q": {"z&via=1"}}
+	if got.Path != "/api/v1/tickets" || got.Query().Encode() != want.Encode() {
+		t.Errorf("read = %s", got)
 	}
 }

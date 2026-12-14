@@ -85,7 +85,7 @@ its rows through the query.
 | `as` | `table` or `board` |
 | `group` | a facet of the query; required for a board |
 | `fields` | the columns or card fields |
-| `params` | fixed values for params of the query; each needs a value |
+| `params` | fixed values for params of the query; each needs a value, or `true` or `false` for a mark or query scope |
 | `via` | the anchor relation; only on a tab |
 
 ## `menu`
@@ -102,8 +102,10 @@ cannot be in the menu, because it needs an item.
 - Only sorts that the query allows are offered.
 - A board with `columns_from`, or with a column property that is not a facet of
   the query, does not open on a query. rela-sail cannot check this at load.
-- A property in `facts` or `badge` that the schema does not have is logged when
-  the server starts, and left out.
+- A property in `facts` or `badge` that no type has is logged when the server
+  starts. One that only another type has is logged when a page first needs it.
+  Both are left out.
+- Unknown names in `tones`, `fields` and `for` are not reported.
 
 ## Convert an existing project
 
@@ -124,7 +126,7 @@ and run `rela validate` afterwards.
 - A list, board or page that a query or screen cannot express stays as it is. The
   command prints a note with the reason. Examples are a list with
   `order: manual`, a board with `columns_from`, and a page with `mode: steps`.
-- The command also prints a note when a converted view changes, such as a sort
-  that is no longer possible.
-- It changes nothing when it cannot edit the file, for example when `ui:` is
-  written on one line as `ui: {...}`.
+- The command also prints a note when a converted view changes: a sort that is no
+  longer possible, a details tab that is added or moved, icons that are left out,
+  or a badge that shows the label instead of the stored value.
+- It changes nothing when it cannot edit the file, and says why.

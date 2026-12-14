@@ -1,6 +1,7 @@
 package sailconvert
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -89,5 +90,30 @@ func TestApplyNothing(t *testing.T) {
 	out, err := convert(t, in, `list "mine": it has order: manual, which a query read ignores; left as it is`).Apply([]byte(in))
 	if err != nil || string(out) != in {
 		t.Errorf("out = %q, %v; want the file unchanged", out, err)
+	}
+}
+
+// YAML counts these as line breaks, so line numbers would point elsewhere.
+func TestApplyRefusesOddLineBreaks(t *testing.T) {
+	r := convert(t, "lists: {open: {entity_type: task}}")
+	for _, br := range []string{"\u2028", "\u2029", "\u0085", "\r"} {
+		for _, file := range []string{"title: \"a" + br + "b\"\nui: {}\n", "# a" + br + "b\nui: {}\n"} {
+			if _, err := r.Apply([]byte(file)); err == nil {
+				t.Errorf("%q was edited", file)
+			}
+		}
+	}
+}
+
+func TestApplyLargeFile(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("lists:\n")
+	for i := range 3000 {
+		fmt.Fprintf(&b, "  l%d: {entity_type: task, title: \"List %d\"}\n", i, i)
+	}
+	r := convert(t, b.String())
+	out, err := r.Apply([]byte(b.String()))
+	if err != nil || len(r.Queries) != 3000 || !strings.HasPrefix(string(out), b.String()) {
+		t.Fatalf("%d queries, %d bytes, %v", len(r.Queries), len(out), err)
 	}
 }

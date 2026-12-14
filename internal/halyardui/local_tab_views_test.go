@@ -1,8 +1,13 @@
 package halyardui_test
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -113,8 +118,66 @@ func TestACL_TabTakesTheConfiguredView(t *testing.T) {
 		if p, raw := pageAs(t, base, "carol", "/screen/project/PRJ-1/"+tab); rows(p) != "" || strings.Contains(raw, "TSK-") {
 			t.Errorf("%s shows tasks to a reader without them: %s", tab, raw)
 		}
-		if res := as(t, "nobody", http.MethodGet, base+"/api/halyard/page?path=/screen/project/PRJ-1/"+tab, ""); res.StatusCode != http.StatusNotFound {
-			t.Errorf("%s as a reader without the project = %d", tab, res.StatusCode)
+		// A hidden project answers as one that does not exist.
+		hidden := as(t, "nobody", http.MethodGet, base+"/api/halyard/page?path=/screen/project/PRJ-1/"+tab, "")
+		missing := as(t, "nobody", http.MethodGet, base+"/api/halyard/page?path=/screen/project/PRJ-9/"+tab, "")
+		h, _ := io.ReadAll(hidden.Body)
+		m, _ := io.ReadAll(missing.Body)
+		if hidden.StatusCode != http.StatusNotFound || missing.StatusCode != http.StatusNotFound ||
+			strings.ReplaceAll(string(h), "PRJ-1", "PRJ-9") != string(m) {
+			t.Errorf("%s: a hidden project gives %d %s, a missing one %d %s", tab, hidden.StatusCode, h, missing.StatusCode, m)
 		}
+	}
+}
+
+// A tab refuses a save by a user without the right, as the board itself does:
+// the page has no such action for that user.
+func TestACL_TabRefusesAWrite(t *testing.T) {
+	files := factsFiles("")
+	files["app.yaml"] = tabViewsApp
+	files["acl.yaml"] = strings.Replace(factsACL, "assignments:", "  reader: {read: [\"*\"]}\nassignments:\n  dave: reader", 1)
+	dir := t.TempDir()
+	base, _ := aclServerIn(t, dir, files)
+	move := func(user, path string) halyard.Outcome {
+		t.Helper()
+		p, raw := pageAs(t, base, user, path)
+		tok := ""
+		for _, b := range p.Blocks {
+			if b.ID == "TSK-1" {
+				tok = b.V["status"]
+			}
+		}
+		if tok == "" {
+			t.Fatalf("%s as %s lacks the card or its version: %s", path, user, raw)
+		}
+		body, err := json.Marshal(halyard.Submit{Path: p.Path, Position: p.Position, Action: "move", Subject: "TSK-1",
+			Target: "lane:open", Preconditions: map[string]string{"status": tok}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		res := as(t, user, http.MethodPost, base+"/api/halyard/submit", string(body))
+		var out halyard.Outcome
+		b, _ := io.ReadAll(res.Body)
+		if err := json.Unmarshal(b, &out); err != nil || res.StatusCode != http.StatusOK {
+			t.Fatalf("move on %s as %s = %d %s", path, user, res.StatusCode, b)
+		}
+		return out
+	}
+	status := func() string {
+		b, err := os.ReadFile(filepath.Join(dir, "entities/tasks/TSK-1.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, after, _ := strings.Cut(string(b), "status: ")
+		line, _, _ := strings.Cut(after, "\n")
+		return line
+	}
+	const tab, board = "/screen/project/PRJ-1/board", "/kanban/tasks"
+	onBoard, onTab := move("dave", board), move("dave", tab)
+	if onTab.Outcome != halyard.Refused || !reflect.DeepEqual(onTab, onBoard) || status() != "blocked" {
+		t.Errorf("a reader's move on the tab = %+v, on the board %+v, status %s; want the same refusal", onTab, onBoard, status())
+	}
+	if out := move("alice", tab); out.Outcome != halyard.Stored || status() != "open" {
+		t.Errorf("move on the tab as an editor = %+v, status %s", out, status())
 	}
 }

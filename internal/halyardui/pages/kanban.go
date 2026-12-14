@@ -225,6 +225,9 @@ func (b *boardDef) restQuery(q url.Values, world string) url.Values {
 			rq.Set("filter["+fc.Property+"][in]", strings.Join(vals, ","))
 		}
 	}
+	if b.named != nil {
+		b.linkFilters(rq, q)
+	}
 	if world != "" {
 		rq.Set("world", world)
 	}

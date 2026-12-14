@@ -319,15 +319,7 @@ func (l *listDef) restQuery(q url.Values, world string) url.Values {
 			rq.Set("filter["+fc.Property+"][in]", strings.Join(vals, ","))
 		}
 	}
-	for k, vals := range q {
-		p, ok := strings.CutPrefix(k, "filter_")
-		if _, known := l.def.Properties[p]; !ok || !known || rq.Has("filter["+p+"]") || rq.Has("filter["+p+"][in]") {
-			continue
-		}
-		if vals = nonEmpty(vals); len(vals) == 1 {
-			rq.Set("filter["+p+"]", vals[0])
-		}
-	}
+	l.linkFilters(rq, q)
 	var toggles []string
 	for _, c := range l.columns() {
 		if l.isToggle(c) {
@@ -341,6 +333,24 @@ func (l *listDef) restQuery(q url.Values, world string) url.Values {
 		rq.Set("world", world)
 	}
 	return l.named.apply(rq)
+}
+
+// linkFilters adds to rq the filters of q that have no control, such as those
+// of a link. Every one counts: leaving one out shows more rows than asked.
+func (l *listDef) linkFilters(rq, q url.Values) {
+	for k, vals := range q {
+		p, ok := strings.CutPrefix(k, "filter_")
+		if _, known := l.def.Properties[p]; !ok || !known || rq.Has("filter["+p+"]") || rq.Has("filter["+p+"][in]") {
+			continue
+		}
+		switch vals = nonEmpty(vals); len(vals) {
+		case 0:
+		case 1:
+			rq.Set("filter["+p+"]", vals[0])
+		default:
+			rq.Set("filter["+p+"][in]", strings.Join(vals, ","))
+		}
+	}
 }
 
 // sortParam is rela's sort for the query: the reader's sort when it names

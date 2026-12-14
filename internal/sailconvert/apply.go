@@ -1,6 +1,7 @@
 package sailconvert
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"reflect"
@@ -38,6 +39,10 @@ func (r Result) Apply(file []byte) ([]byte, error) {
 	if len(r.Queries) == 0 {
 		queries = ""
 	}
+	if oddBreak.Match(bytes.ReplaceAll(file, []byte("\r\n"), []byte("\n"))) {
+		return nil, errors.New("the file has a line break other than LF or CRLF (a lone CR, U+0085, U+2028 or U+2029), " +
+			"so it cannot be edited; remove it first")
+	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(file, &doc); err != nil {
 		return nil, err
@@ -69,6 +74,10 @@ func (r Result) Apply(file []byte) ([]byte, error) {
 	}
 	return out, nil
 }
+
+// oddBreak matches the line breaks that YAML counts and [newText] does not,
+// after which the line numbers of the two differ.
+var oddBreak = regexp.MustCompile("[\r\u0085\u2028\u2029]")
 
 // text is a file as lines, each with its line end.
 type text struct {

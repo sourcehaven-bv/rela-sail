@@ -169,6 +169,7 @@ pages:
 		`list "mixed": it has entity_types, and a query reads one entity_type; left as it is`,
 		`list "my_tasks": its id gives no free query name; left as it is`,
 		`list "twice": it has two "==" filters on "a", which a query refuses; left as it is`,
+		`page "project": it gets a tab with the details of the item`,
 		`page "task": tab "blockers" needs relation "blocks" in one direction, and query "related" has it in the other; left as it is`,
 		`page "team_a": "team" has several pages, and a type has one item screen; left as it is`,
 		`page "team_b": "team" has several pages, and a type has one item screen; left as it is`)
@@ -248,7 +249,8 @@ pages:
       - {id: blocked, list: blocked, scope: {relation: blocks, direction: outgoing}}
       - {id: blockers, list: blockers, scope: {relation: blocks, direction: incoming}}
   project: {entity_type: project, tabs: [{id: own, list: shared, scope: {relation: concerns}}]}
-`, `list "wrong": its filter on relation "part_of" has no anchor, since the schema does not give "task" that side of it`)
+`, `list "wrong": its filter on relation "part_of" has no anchor, since the schema does not give "task" that side of it`,
+		`page "project": it gets a tab with the details of the item`, `page "task": it gets a tab with the details of the item`)
 	for query, want := range map[string][]uiconf.QueryAnchor{
 		// The item blocks the rows of "blocked", so from a row it is incoming.
 		"blocked":  {{Relation: "blocks", Direction: incoming}},
@@ -295,7 +297,7 @@ func TestItemScreenIDIsFree(t *testing.T) {
 	r := convert(t, `
 lists: {item_project: {entity_type: task}}
 pages: {project: {entity_type: project, tabs: [{id: own, dashboard: project, scope: root}]}}
-`)
+`, `page "project": it gets a tab with the details of the item`)
 	if r.Screens["item_project"].Replaces != "list:item_project" || r.Screens["item_project_2"].For != "project" {
 		t.Errorf("screens = %+v", r.Screens)
 	}
@@ -331,7 +333,8 @@ func TestIconsGetANote(t *testing.T) {
 		"{entity_type: project, icon: star, tabs: [{id: a, gantt: g, scope: root}]}",
 		"{entity_type: project, tabs: [{id: a, icon: star, gantt: g, scope: root}]}",
 	} {
-		r := convert(t, "pages: {p: "+page+"}", `page "p": its icons are left out; rela-sail shows none on a page or tab`)
+		r := convert(t, "pages: {p: "+page+"}", `page "p": it gets a tab with the details of the item`,
+			`page "p": its icons are left out; rela-sail shows none on a page or tab`)
 		if len(r.Screens) != 1 {
 			t.Errorf("%s was not converted", page)
 		}
@@ -343,7 +346,11 @@ func checkLost(t *testing.T, page, want string) {
 	t.Run(page, func(t *testing.T) {
 		app := "pages: {p: " + page + "}"
 		if want == "" {
-			if r := convert(t, app); len(r.Screens) != 1 {
+			var notes []string
+			if !strings.Contains(page, "detail: true") {
+				notes = append(notes, `page "p": it gets a tab with the details of the item`)
+			}
+			if r := convert(t, app, notes...); len(r.Screens) != 1 {
 				t.Error("the page was not converted")
 			}
 			return
@@ -415,7 +422,7 @@ relations: {treats: {from: [task], to: [risk, note]}}
 
 func TestLoadSchemaStaysInTheProject(t *testing.T) {
 	dir := t.TempDir()
-	for _, inc := range []string{"../other.yaml", "a/../../other.yaml", "/etc/hosts"} {
+	for _, inc := range []string{"../other.yaml", "a/../../other.yaml", "/../other.yaml"} {
 		if err := os.WriteFile(filepath.Join(dir, "schema.yaml"), []byte("includes: ["+inc+"]\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}

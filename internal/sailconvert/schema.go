@@ -63,7 +63,7 @@ func LoadSchema(dir fs.FS) (Schema, error) {
 // to the project, as in rela.
 func (s Schema) add(dir fs.FS, name string, seen map[string]bool) error {
 	root := len(seen) == 0
-	name = path.Clean(name)
+	name = path.Clean(strings.TrimLeft(name, "/")) // rela joins it to the project directory
 	if seen[name] {
 		return nil
 	}

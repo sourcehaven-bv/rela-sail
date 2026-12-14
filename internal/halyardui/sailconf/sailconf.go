@@ -69,10 +69,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
-	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"gopkg.in/yaml.v3"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
@@ -233,11 +234,11 @@ func (c *Config) Via(query, via string) int {
 
 // Show names what a screen shows and how.
 type Show struct {
-	Query  string         `yaml:"query"`
-	As     string         `yaml:"as"`
-	Group  string         `yaml:"group"`
-	Params map[string]any `yaml:"params"`
-	Fields []string       `yaml:"fields"`
+	Query  string            `yaml:"query"`
+	As     string            `yaml:"as"`
+	Group  string            `yaml:"group"`
+	Params map[string]Values `yaml:"params"`
+	Fields []string          `yaml:"fields"`
 	// Via narrows to the context item over this anchor of the query; only
 	// on a tab of an item screen.
 	Via string `yaml:"via"`
@@ -247,32 +248,35 @@ type Show struct {
 func (s Show) ParamValues() map[string][]string {
 	out := make(map[string][]string, len(s.Params))
 	for k, v := range s.Params {
-		switch t := v.(type) {
-		case []any:
-			for _, x := range t {
-				out[k] = append(out[k], paramText(x))
-			}
-		default:
-			out[k] = []string{paramText(t)}
-		}
+		out[k] = v
 	}
 	return out
 }
 
-// paramText is one preset value as the request value rela reads. YAML turns an
-// unquoted date into a time. It is "" for null, text without content and a
-// nested value, which [checkParams] refuses.
-func paramText(v any) string {
-	switch t := v.(type) {
-	case nil, []any, map[string]any:
-		return ""
-	case time.Time:
-		if t.Equal(t.Truncate(24 * time.Hour)) {
-			return t.Format(time.DateOnly)
-		}
-		return t.Format(time.RFC3339)
+// Values are the values of a preset param, as the file spells them: a value
+// or a list of values. A null or nested one is "", which [checkParams]
+// refuses.
+type Values []string
+
+// UnmarshalYAML keeps the text of each value. Decoding it would change some:
+// 007 to 7, and a date to a time.
+func (v *Values) UnmarshalYAML(n *yaml.Node) error {
+	nodes := []*yaml.Node{n}
+	if n.Kind == yaml.SequenceNode {
+		nodes = n.Content
 	}
-	return strings.TrimSpace(fmt.Sprint(v))
+	*v = make(Values, 0, len(nodes))
+	for _, c := range nodes {
+		if c.Kind == yaml.AliasNode {
+			c = c.Alias
+		}
+		text := ""
+		if c.Kind == yaml.ScalarNode && c.ShortTag() != "!!null" {
+			text = strings.TrimSpace(c.Value)
+		}
+		*v = append(*v, text)
+	}
+	return nil
 }
 
 // MenuEntry is one entry of the operator's menu.
@@ -319,10 +323,11 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	if sec.IsZero() {
 		return nil
 	}
-	var raw map[string]any
-	if err := sec.Decode(&raw); err != nil {
+	var decoded any
+	if err := sec.Decode(&decoded); err != nil {
 		return []string{": " + err.Error()}
 	}
+	raw := asMap(textKeys(decoded))
 	errs := uiconf.UnknownKeysIn("", raw, topKeys)
 	errs = append(errs, unknownIn(raw, "types", typeKeys)...)
 	errs = append(errs, unknownIn(raw, "screens", screenKeys)...)
@@ -366,6 +371,9 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		sc := c.Screens[id]
 		errs = append(errs, checkFacts("screens."+id, asMap(asMap(raw["screens"])[id])["facts"])...)
 		if sc.For == "" {
+			if sc.Open != "" {
+				errs = append(errs, "screens."+id+".open: only an item screen (for:) has tabs to open")
+			}
 			if len(sc.Facts) > 0 {
 				errs = append(errs, "screens."+id+".facts: only an item screen (for:) has facts")
 			}
@@ -391,7 +399,7 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 			errs = append(errs, fmt.Sprintf("screens.%s.for: %q already has item screen %q", id, sc.For, other))
 		}
 		fors[sc.For] = id
-		if sc.Show.Query != "" {
+		if len(asMap(asMap(asMap(raw["screens"])[id])["show"])) > 0 {
 			errs = append(errs, "screens."+id+".show: an item screen shows its tabs, not a show")
 		}
 		errs = append(errs, checkTabs("screens."+id+".tabs", sc.Tabs, cfg)...)
@@ -591,12 +599,17 @@ func checkPresents(at string, t Tab, kind, id string, cfg *uiconf.Config) []stri
 func checkParams(at string, s Show, q uiconf.Query) []string {
 	var errs []string
 	for _, p := range slices.Sorted(maps.Keys(s.Params)) {
-		if _, ok := q.Params[p]; !ok {
+		def, ok := q.Params[p]
+		if !ok {
 			errs = append(errs, fmt.Sprintf("%s.params.%s: not a param of query %q", at, p, s.Query))
 		}
-		vals := s.ParamValues()[p]
+		vals := s.Params[p]
 		if len(vals) == 0 || slices.Contains(vals, "") {
 			errs = append(errs, fmt.Sprintf("%s.params.%s: must be a value or a list of values", at, p))
+		} else if ok && def.Property == "" { // a mark or query scope, on or off
+			if _, err := strconv.ParseBool(vals[0]); err != nil || len(vals) > 1 {
+				errs = append(errs, fmt.Sprintf("%s.params.%s: must be true or false", at, p))
+			}
 		}
 	}
 	return errs
@@ -631,6 +644,29 @@ func checkShow(at string, s Show, queries map[string]uiconf.Query) []string {
 		errs = append(errs, at+".group: a board needs a group")
 	}
 	return append(errs, checkParams(at, s, q)...)
+}
+
+// textKeys is v with every map key as text. A map with a key such as 2026 or
+// true decodes to another Go type, which the checks of the raw block would
+// not see.
+func textKeys(v any) any {
+	switch t := v.(type) {
+	case map[string]any:
+		for k, x := range t {
+			t[k] = textKeys(x)
+		}
+	case map[any]any:
+		out := make(map[string]any, len(t))
+		for k, x := range t {
+			out[fmt.Sprint(k)] = textKeys(x)
+		}
+		return out
+	case []any:
+		for i, x := range t {
+			t[i] = textKeys(x)
+		}
+	}
+	return v
 }
 
 func asMap(v any) map[string]any {

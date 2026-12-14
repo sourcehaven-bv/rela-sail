@@ -401,10 +401,11 @@ func (r *Result) page(id string, p uiconf.Page, s Schema) string {
 		return "an item screen cannot express " + strings.Join(lost, ", ")
 	}
 	var tabs []tab
-	open, moved := "", ""
+	open, moved, detail := "", "", false
 	anchors := map[string][]uiconf.QueryAnchor{}
 	for i, t := range p.Tabs {
 		if t.Detail {
+			detail = true
 			if i > 0 {
 				moved = t.ID
 			}
@@ -472,6 +473,9 @@ func (r *Result) page(id string, p uiconf.Page, s Schema) string {
 		sid = fmt.Sprintf("item_%s_%d", id, i)
 	}
 	r.Screens[sid] = screen{Title: p.Label, For: p.EntityType, Open: open, Badge: p.Badge, Tabs: tabs}
+	if !detail {
+		r.note("page %q: it gets a tab with the details of the item", id)
+	}
 	if moved != "" {
 		r.note("page %q: its detail tab %q is now the first tab; the page still opens on %q", id, moved, open)
 	}

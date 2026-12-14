@@ -408,8 +408,12 @@ func (b *sideBuild) addSailMenu() {
 	first := len(b.page.Blocks)
 	for _, m := range b.in.Sail.Menu {
 		sc := b.in.Sail.Screens[m.Screen]
+		to := EntryPath("screen", m.Screen)
+		if kind, id, ok := strings.Cut(sc.Replaces, ":"); ok {
+			to = EntryPath(kind, id)
+		}
 		id := b.item("sail:"+m.Screen, orStr(m.Label, orStr(sc.Title, m.Screen)), orStr(iconOf(m.Icon), "list"),
-			b.href(EntryPath("screen", m.Screen)), -1, "")
+			b.href(to), -1, "")
 		b.setMain(id, m.Weight)
 	}
 	b.section("", first)

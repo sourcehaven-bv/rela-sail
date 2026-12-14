@@ -19,8 +19,8 @@ import (
 // Screens of `ui.sail:` (/screen/<id>): an operator-defined view over a rela
 // named query. The page reuses the list and board builders; only the read
 // differs: it names the query and its params, and rela applies the rest
-// (condition, filters, scope, ACL), so rela-sail sends no filter of its
-// own.
+// (condition, filters, scope, ACL). rela-sail adds only what the reader asks
+// for.
 
 // namedRead is the named query a list or board reads its rows from.
 type namedRead struct {
@@ -203,7 +203,7 @@ func buildScreen(ctx context.Context, in Input) (Built, error) {
 	if sc.For != "" {
 		return buildItemScreen(ctx, in, id, sc, rest)
 	}
-	if rest != "" {
+	if rest != "" || sc.Replaces != "" { // a replaced view has its own address
 		return Built{}, server.ErrNotFound
 	}
 	return buildShow(ctx, in, sc.Show, orStr(sc.Title, id),

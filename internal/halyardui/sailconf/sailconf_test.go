@@ -260,7 +260,7 @@ func TestIgnoredSettingsAreRefused(t *testing.T) {
 }
 
 func TestValidateFindsEveryKey(t *testing.T) {
-	for _, key := range []string{"2026", "007", "0x10", "2026-01-01", "True", "1.50", "&a x"} {
+	for _, key := range []string{"2026", "007", "0x10", "2026-01-01", "True", "1.50", "!!binary cA==", "&a x"} {
 		cfg, sec := parse(t, queries+"\nui: {sail: {version: 1, types: {"+key+": {facts: [a, b, c, d, e]}}, "+
 			"screens: {"+strings.TrimPrefix(key, "&a ")+": {for: project, show: {as: table}, facts: [a, b, c, d, e]}}}}\n")
 		errs := strings.Join(validate(sec, cfg), "\n")

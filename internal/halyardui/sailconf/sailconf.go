@@ -684,7 +684,9 @@ func rawValue(n *yaml.Node) any {
 				k = k.Alias
 			}
 			if k.ShortTag() != "!!merge" {
-				out[k.Value] = rawValue(v)
+				name := k.Value
+				_ = k.Decode(&name) // as the typed settings read it
+				out[name] = rawValue(v)
 				continue
 			}
 			from := []any{rawValue(v)}

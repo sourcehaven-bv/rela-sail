@@ -1,0 +1,106 @@
+# Screens in `app.yaml`
+
+rela's named queries (`queries:` in `app.yaml`) decide which rows a view shows.
+The `ui.sail:` block decides how rela-sail shows them. The block grants no
+access: rela checks every read and write for the signed-in user. Without the
+block, rela-sail shows the configured lists, boards and pages.
+
+For the queries, see "Queries" in rela's `docs/data-entry.md`.
+
+## Example
+
+```yaml
+queries:
+  open_tasks:
+    entity_type: task
+    where: "entity.status ~= 'done'"
+    params: {status: {property: status}}
+    facets: [status]
+    anchors: [{relation: part_of}]
+
+ui:
+  sail:
+    version: 1
+    types:
+      task:
+        tones: {status: {blocked: danger}}
+        facts: [status, due]
+    screens:
+      task_board:
+        title: Task board
+        show: {query: open_tasks, as: board, group: status, fields: [due]}
+      project:
+        for: project
+        badge: status
+        open: tasks
+        tabs:
+          - id: tasks
+            label: Tasks
+            show: {query: open_tasks, via: part_of, as: table, fields: [status, due]}
+      all_tasks:
+        replaces: list:tasks
+        show: {query: open_tasks}
+    menu:
+      - {label: Board, screen: task_board, weight: main}
+```
+
+## `types`
+
+Settings per entity type:
+
+- `tones` gives a value of a property a tone: `neutral`, `info`, `active`,
+  `waiting`, `success`, `warning` or `danger`.
+- `facts` lists up to four properties to show with an item's title.
+
+A property without a value, or one the reader may not read, gives no fact.
+
+## `screens`
+
+There are three kinds of screen.
+
+**A view** has only `title` and `show`. Its address is `/screen/<id>`.
+
+**An item screen** has `for: <entity type>`. Items of that type open there. The
+first tab shows the item's details. Each entry of `tabs` has an `id`, an optional
+`label` and one of:
+
+- `show` with `via`: the rows of a query that hang on the item over that anchor
+  of the query. Add `list: <id>` or `kanban: <id>` to show them as that
+  configured view does; `show` then has no `as`, `group` or `fields`.
+- `dashboard: <id>` or `gantt: <id>`: that configured view, with the item as its
+  root.
+
+`open` names the tab that opens first. `facts` replaces the facts of the type.
+`badge` names a property whose value follows the title.
+
+**A replacement** has `replaces: list:<id>` or `replaces: kanban:<id>`. The
+configured view keeps its address, columns, forms and filter controls, and reads
+its rows through the query.
+
+`show` takes:
+
+| Key | Meaning |
+| --- | --- |
+| `query` | the named query |
+| `as` | `table` or `board` |
+| `group` | a facet of the query; required for a board |
+| `fields` | the columns or card fields |
+| `params` | fixed values for params of the query; each needs a value |
+| `via` | the anchor relation; only on a tab |
+
+## `menu`
+
+Each entry has `screen`, and optionally `label`, `icon` (a rela icon name) and
+`weight: main`. The entries form the first section of the menu. An item screen
+cannot be in the menu, because it needs an item.
+
+## Limits
+
+- A list that reads a query has no manual order and no computed groups.
+- A filter control shows only when the query has a param for its property and the
+  screen does not fix that param.
+- Only sorts that the query allows are offered.
+- A board with `columns_from`, or with a column property that is not a facet of
+  the query, does not open on a query. rela-sail cannot check this at load.
+- A property in `facts` or `badge` that the schema does not have is logged when
+  the server starts, and left out.

@@ -1,6 +1,7 @@
 package sailconf
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -193,5 +194,22 @@ func TestPresetParamValues(t *testing.T) {
 		if got := strings.Join(c.Screens["s"].Show.ParamValues()["status"], ","); len(errs) != 0 || got != want {
 			t.Errorf("%q = %q, errors %v", val, got, errs)
 		}
+	}
+}
+
+// The example in docs/ui-sail.md is a block this build accepts.
+func TestDocsExample(t *testing.T) {
+	md, err := os.ReadFile("../../../docs/ui-sail.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(md), "```yaml\n")
+	doc, _, ok := strings.Cut(rest, "```")
+	if !ok {
+		t.Fatal("no example in docs/ui-sail.md")
+	}
+	cfg, sec := parse(t, doc+"\nlists: {tasks: {entity_type: task}}\n")
+	if errs := validate(sec, cfg); sec.IsZero() || len(errs) != 0 {
+		t.Errorf("the example is refused: %v", errs)
 	}
 }

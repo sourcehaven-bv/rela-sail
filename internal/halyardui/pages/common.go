@@ -300,7 +300,7 @@ func (v Values) Swatch(typ, name string, val any) *vocab.Swatch {
 // Tone is the tone of val when its style means a state (valueTone), else
 // "".
 func (v Values) Tone(typ, name string, val any) string {
-	if s, ok := firstString(val); ok {
+	if s := scalarText(val); s != "" {
 		if t := v.sail.Tone(typ, name, s); t != "" {
 			return t
 		}
@@ -447,6 +447,23 @@ func sourceSwatches(colors []string) []*vocab.Swatch {
 		}
 	}
 	return out
+}
+
+// scalarText is val, or the first item of a list, as app.yaml writes it:
+// a string, a boolean or a number. Anything else is "".
+func scalarText(val any) string {
+	if list, ok := val.([]any); ok && len(list) > 0 {
+		val = list[0]
+	}
+	switch t := val.(type) {
+	case string:
+		return t
+	case bool:
+		return strconv.FormatBool(t)
+	case float64:
+		return strconv.FormatFloat(t, 'f', -1, 64)
+	}
+	return ""
 }
 
 // firstString is val as a string, or the first item of a list.

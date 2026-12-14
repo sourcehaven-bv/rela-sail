@@ -51,6 +51,49 @@ func newNamedRead(in Input, show sailconf.Show, self string) *namedRead {
 	return &namedRead{query: show.Query, params: show.ParamValues(), via: -1, self: self, props: props, def: q}
 }
 
+// controls are the filter controls of fcs the reader can use on the read:
+// those on a property with a param that the screen does not preset. rela
+// would refuse a filter on another property, and a preset param would
+// override the reader's choice.
+func (n *namedRead) controls(fcs []filterControl) []filterControl {
+	return slices.DeleteFunc(fcs, func(fc filterControl) bool {
+		return fc.Property != "" && !n.filters(fc.Property)
+	})
+}
+
+// filters reports whether a reader may filter by prop.
+func (n *namedRead) filters(prop string) bool {
+	name, ok := n.props[prop]
+	_, preset := n.params[name]
+	return ok && !preset
+}
+
+// readBy makes the list read its rows through n. A query read has no order
+// of the reader's own (order: manual) and no computed groups: rela stamps
+// those on a configured list's read only. Nil n keeps the configured read.
+func (l *listDef) readBy(n *namedRead) {
+	if n == nil {
+		return
+	}
+	l.named = n
+	if l.cfg.Order == "manual" {
+		l.cfg.Order = ""
+	}
+	if l.cfg.GroupBy.Computed() {
+		l.cfg.GroupBy = nil
+	}
+}
+
+// readBy makes the board read its cards through n; nil keeps the configured
+// read.
+func (b *boardDef) readBy(n *namedRead) {
+	if n == nil {
+		return
+	}
+	b.named = n
+	b.board.Filters = n.controls(b.board.Filters)
+}
+
 // sorts reports whether a read may sort by prop: rela takes the query's
 // facets, the properties of its own sort, and title. A nil n, the read of a
 // configured view, may sort by any property.
@@ -96,12 +139,13 @@ func replacingRead(in Input, kind, id string) *namedRead {
 // namedPassThrough are the list and board read params a query read keeps.
 var namedPassThrough = []string{
 	"page", "per_page", "per_group", "include", "field_verdicts", "comment_counts", "world", "group_by", "sort", "q",
-	"manual_order", "summary", "scope_page", "scope_tab", "anchor",
+	"summary", "scope_page", "scope_tab", "anchor",
 }
 
 // apply rewrites a list or board read rq into a query read. A filter on a
-// property without a param stays a filter, which rela refuses: dropping it
-// would show rows the user filtered out. Nil n returns rq unchanged.
+// property without a param, or whose param the screen presets, stays a
+// filter, which rela refuses: dropping it would show rows the user filtered
+// out. Nil n returns rq unchanged.
 func (n *namedRead) apply(rq url.Values) url.Values {
 	if n == nil {
 		return rq
@@ -121,15 +165,14 @@ func (n *namedRead) apply(rq url.Values) url.Values {
 		if !in {
 			prop = strings.TrimSuffix(prop, "]")
 		}
-		name, ok := n.props[prop]
-		if !ok {
+		if !n.filters(prop) {
 			out[k] = vs
 			continue
 		}
 		if in {
 			vs = strings.Split(vs[0], ",")
 		}
-		out["p."+name] = vs
+		out["p."+n.props[prop]] = vs
 	}
 	for k, vs := range n.params {
 		out["p."+k] = vs
@@ -174,18 +217,18 @@ func buildTabShow(ctx context.Context, in Input, t sailconf.Tab, title string, n
 	in.Args = map[string]string{"id": id}
 	switch kind {
 	case "kanban":
-		b, err := loadBoard(ctx, in)
+		b, err := configuredBoard(ctx, in)
 		if err != nil {
 			return Built{}, err
 		}
-		b.named = n
+		b.readBy(n)
 		return buildBoardOf(ctx, in, b)
 	case "list":
-		l, err := loadList(ctx, in)
+		l, err := configuredList(ctx, in)
 		if err != nil {
 			return Built{}, err
 		}
-		l.named = n
+		l.readBy(n)
 		lb, path, err := makeListOf(ctx, in, l)
 		if err != nil {
 			return Built{}, err
@@ -262,7 +305,6 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 		title += " (" + b + ")"
 	}
 	tabRel := func(t v1.SidebarPageTab) string { return viewPath(Target{}, nil, "screen", id, anchor, t.ID) }
-	tabPath := func(t v1.SidebarPageTab) string { return inSpace(in.Target.Space, tabRel(t)) }
 
 	// The details tab and a dashboard or gantt tab embed an existing view;
 	// a query tab builds its own.
@@ -306,13 +348,14 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 	}
 	tabMarkup(p, tabs, open, nil)
 	if innerBase != "" {
-		outer := tabPath(tabs[open])
+		outer := inSpace(in.Target.Space, tabRel(tabs[open]))
 		for i := range p.Actions {
 			p.Actions[i].To = rebase(p.Actions[i].To, innerBase, outer)
 		}
 	}
 	p.Actions = anchorCreateActions(ctx, in, sc.For, anchor, p.Actions)
-	p.Actions = append(p.Actions, tabActions(langOf(ctx), tabs, open, false, tabPath)...)
+	p.Actions = append(p.Actions, tabActions(langOf(ctx), tabs, open, false,
+		func(t v1.SidebarPageTab) string { return viewPath(in.Target, nil, "screen", id, anchor, t.ID) })...)
 	return Built{Page: p, Live: append(live, inner.Live...), Submit: inner.Submit}, nil
 }
 

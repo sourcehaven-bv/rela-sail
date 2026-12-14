@@ -11,6 +11,7 @@ import (
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/source"
 )
 
 func TestNamedReadApply(t *testing.T) {
@@ -148,5 +149,97 @@ func TestReplacedListReadsByQuery(t *testing.T) {
 	// done is empty and ruled out by the param, so it has no section.
 	if ms := contentMarkup(b.Page); len(ms) != 2 || ms[0].ID != "value:open" || ms[1].ID != "value:doing" {
 		t.Errorf("sections = %+v", ms)
+	}
+}
+
+// A query read offers only the filter controls its query has a free param
+// for, and neither an order of the reader's own nor computed groups.
+func TestQueryReadDropsWhatRelaIgnores(t *testing.T) {
+	n := queryRead()
+	n.props = map[string]string{"status": "state", "kind": "kind"}
+	n.params = map[string][]string{"kind": {"a"}}
+	l := &listDef{}
+	if err := yaml.Unmarshal([]byte(`
+order: manual
+group_by: {groups: [{id: late, label: Late, condition: "true"}]}
+filter_controls: [{property: status}, {property: kind}, {property: size}]
+`), &l.cfg.List); err != nil {
+		t.Fatal(err)
+	}
+	if !l.cfg.GroupBy.Computed() || len(l.filterControls()) != 3 {
+		t.Fatalf("configured list = %+v", l.cfg.List)
+	}
+	fcs := l.filterControls()
+	l.readBy(n)
+	if l.cfg.Order != "" || l.cfg.GroupBy != nil {
+		t.Errorf("order %q, groups %+v stay on a query read", l.cfg.Order, l.cfg.GroupBy)
+	}
+	b := &boardDef{board: kanbanCfg{Filters: fcs}}
+	b.readBy(n)
+	for _, got := range [][]filterControl{l.filterControls(), b.board.Filters} {
+		if len(got) != 1 || got[0].Property != "status" {
+			t.Errorf("controls = %+v, want status: kind is preset and size has no param", got)
+		}
+	}
+	// A filter on a preset param goes to rela, which refuses it.
+	got := n.apply(url.Values{"filter[kind]": {"b"}})
+	if got.Get("p.kind") != "a" || got.Get("filter[kind]") != "b" {
+		t.Errorf("apply = %s", got.Encode())
+	}
+}
+
+func TestToneOfScalars(t *testing.T) {
+	var sail sailconf.Config
+	if err := yaml.Unmarshal([]byte(`types: {task: {tones: {late: {true: danger}, size: {3: info}}}}`), &sail); err != nil {
+		t.Fatal(err)
+	}
+	v := Values{schema: &v1.Schema{}, sail: &sail}
+	if v.Tone("task", "late", true) != "danger" || v.Tone("task", "size", float64(3)) != "info" || v.Tone("task", "late", false) != "" {
+		t.Error("tones of a boolean and a number")
+	}
+}
+
+// itemAPI is a fakeAPI that also has one item.
+type itemAPI struct {
+	*fakeAPI
+	item *v1.Entity
+}
+
+func (a itemAPI) Entity(context.Context, string, string, source.Read) (*v1.Entity, error) {
+	return a.item, nil
+}
+
+// The links to the other tabs keep the world and moment the reader looks at.
+func TestItemScreenTabLinksKeepTheRead(t *testing.T) {
+	item := ticketRow("T-1", "open", true)
+	api := itemAPI{&fakeAPI{schema: groupSchema(), gets: map[string]any{
+		"/api/v1/tickets?context=T-1&per_page=50&query_id=open&via=0&world=draft": listRead{},
+		"/api/v1/_piles": v1.PileList{},
+	}}, &item}
+	r, err := New(api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	show := sailconf.Show{Query: "open", As: sailconf.AsTable, Via: "parent"}
+	r.SetSail(func() *sailconf.Config {
+		return &sailconf.Config{
+			Screens: map[string]sailconf.Screen{"one": {For: "ticket", Tabs: []sailconf.Tab{{ID: "a", Show: show}, {ID: "b", Show: show}}}},
+			Queries: map[string]uiconf.Query{"open": {EntityType: "ticket", Anchors: []uiconf.QueryAnchor{{Relation: "parent"}}}},
+		}
+	})
+	tg, err := ParseTarget("/screen/one/T-1/a?world=draft")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := r.Build(context.Background(), &v1.Config{}, tg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, a := range b.Page.Actions {
+		got[a.ID] = a.To
+	}
+	if got["tab:details"] != "/screen/one/T-1/details?world=draft" || got["tab:b"] != "/screen/one/T-1/b?world=draft" {
+		t.Errorf("tab links = %v", got)
 	}
 }

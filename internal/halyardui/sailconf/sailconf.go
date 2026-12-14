@@ -12,13 +12,11 @@
 //	    version: 1
 //	    types:
 //	      <entity type>:
-//	        icon: <icon name>
 //	        tones: {<property>: {<value>: <tone>}}
 //	        facts: [<property>]             # shown with the title, at most 4
 //	    screens:
 //	      <id>:
 //	        title: <text>
-//	        icon: <icon name>
 //	        show:
 //	          query: <rela query>
 //	          as: table | board
@@ -45,13 +43,19 @@
 // A tab that names a list or board takes its presentation from there:
 // columns or card fields, lanes, groups, colors, filter controls, page size
 // and create form. Nothing is copied into this block, so a change to the view
-// also changes the tab. Its rows do not come from the view: they are read
+// also changes the tab, except order: manual and computed groups, which a
+// query read does not have. Its rows do not come from the view: they are read
 // through the tab's query and anchor, as the signed-in user, so the tab gives
 // no access the query does not. Checked at load: the view exists, the query
 // reads its entity type, via is an anchor of the query, and show has no as,
 // group or fields. Not checked, since rela does not export them: that the
-// board's column and swimlane properties are facets of the query. rela refuses
-// to group by another property, and then the tab does not open.
+// board's column and swimlane properties are facets of the query, that the
+// board has no columns_from, and that the other end of via can be an item of
+// the screen's type. rela refuses such a read, and then the tab, or the
+// replaced board, does not open.
+//
+// A filter control of a list or board shows only when the query has a param
+// for its property that params does not preset.
 //
 // Facts show on the pages of an item: its entity page (also the inspector),
 // a configured page about it and its item screen. The entity page and the
@@ -66,6 +70,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 
@@ -96,7 +101,6 @@ type Config struct {
 
 // TypeStyle is how records of one entity type look wherever they appear.
 type TypeStyle struct {
-	Icon string `yaml:"icon"`
 	// Tones maps a property and one of its values to a tone.
 	Tones map[string]map[string]string `yaml:"tones"`
 	// Facts are the properties shown with the title of an item's pages.
@@ -135,7 +139,6 @@ func (c *Config) Tone(typ, prop, value string) string {
 // details tab.
 type Screen struct {
 	Title string `yaml:"title"`
-	Icon  string `yaml:"icon"`
 	Show  Show   `yaml:"show"`
 	For   string `yaml:"for"`
 	Tabs  []Tab  `yaml:"tabs"`
@@ -247,13 +250,29 @@ func (s Show) ParamValues() map[string][]string {
 		switch t := v.(type) {
 		case []any:
 			for _, x := range t {
-				out[k] = append(out[k], fmt.Sprint(x))
+				out[k] = append(out[k], paramText(x))
 			}
 		default:
-			out[k] = []string{fmt.Sprint(t)}
+			out[k] = []string{paramText(t)}
 		}
 	}
 	return out
+}
+
+// paramText is one preset value as the request value rela reads. YAML turns an
+// unquoted date into a time. It is "" for null, text without content and a
+// nested value, which [checkParams] refuses.
+func paramText(v any) string {
+	switch t := v.(type) {
+	case nil, []any, map[string]any:
+		return ""
+	case time.Time:
+		if t.Equal(t.Truncate(24 * time.Hour)) {
+			return t.Format(time.DateOnly)
+		}
+		return t.Format(time.RFC3339)
+	}
+	return strings.TrimSpace(fmt.Sprint(v))
 }
 
 // MenuEntry is one entry of the operator's menu.
@@ -272,8 +291,8 @@ const (
 
 var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
-	typeKeys   = []string{"icon", "tones", "facts"}
-	screenKeys = []string{"title", "icon", "show", "for", "tabs", "open", "replaces", "facts", "badge"}
+	typeKeys   = []string{"tones", "facts"}
+	screenKeys = []string{"title", "show", "for", "tabs", "open", "replaces", "facts", "badge"}
 	tabKeys    = []string{"id", "label", "show", "dashboard", "gantt", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
@@ -567,12 +586,17 @@ func checkPresents(at string, t Tab, kind, id string, cfg *uiconf.Config) []stri
 	return append(errs, checkParams(at+".show", t.Show, q)...)
 }
 
-// checkParams checks that query q declares the params s presets.
+// checkParams checks that query q declares the params s presets and that each
+// has a value: rela reads an empty param as absent, which shows more rows.
 func checkParams(at string, s Show, q uiconf.Query) []string {
 	var errs []string
 	for _, p := range slices.Sorted(maps.Keys(s.Params)) {
 		if _, ok := q.Params[p]; !ok {
 			errs = append(errs, fmt.Sprintf("%s.params.%s: not a param of query %q", at, p, s.Query))
+		}
+		vals := s.ParamValues()[p]
+		if len(vals) == 0 || slices.Contains(vals, "") {
+			errs = append(errs, fmt.Sprintf("%s.params.%s: must be a value or a list of values", at, p))
 		}
 	}
 	return errs

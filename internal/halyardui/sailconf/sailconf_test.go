@@ -171,3 +171,27 @@ func TestUnknownNames(t *testing.T) {
 		t.Error("nil config has unknown names")
 	}
 }
+
+// A preset param without a value would show more rows than the screen says.
+func TestPresetParamValues(t *testing.T) {
+	for val, want := range map[string]string{
+		"a": "a", "[a, b]": "a,b", "3": "3", "true": "true", "2026-01-31": "2026-01-31", "2026-01-31T10:00:00Z": "2026-01-31T10:00:00Z",
+		"": "!", "null": "!", "''": "!", "[]": "!", "[a, null]": "!", "{x: y}": "!", "[[a]]": "!",
+	} {
+		cfg, sec := parse(t, queries+"\nui:\n  sail:\n    version: 1\n    screens:\n      s: {show: {query: open, as: table, params: {status: "+val+"}}}\n")
+		errs := validate(sec, cfg)
+		if want == "!" {
+			if len(errs) != 1 || !strings.Contains(errs[0], "screens.s.show.params.status: must be a value") {
+				t.Errorf("%q: errors = %v", val, errs)
+			}
+			continue
+		}
+		var c Config
+		if err := sec.Decode(&c); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(c.Screens["s"].Show.ParamValues()["status"], ","); len(errs) != 0 || got != want {
+			t.Errorf("%q = %q, errors %v", val, got, errs)
+		}
+	}
+}

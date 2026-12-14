@@ -75,6 +75,7 @@ func New(h uihost.Host) (*UI, error) {
 	sail := func() *sailconf.Config {
 		c, err := sailconf.Of(h.State().Config)
 		if err != nil {
+			slog.Error("app.yaml: ui.sail cannot be read; its screens are off", "err", err)
 			return nil
 		}
 		return c

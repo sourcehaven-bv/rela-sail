@@ -82,7 +82,19 @@ type laneCfg struct {
 	Collapsed          bool
 }
 
+// loadBoard loads configured board in.Args["id"], reading its rows through the
+// query of the screen that replaces it, if any.
 func loadBoard(ctx context.Context, in Input) (*boardDef, error) {
+	b, err := configuredBoard(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	b.readBy(replacingRead(in, "kanban", b.id))
+	return b, nil
+}
+
+// configuredBoard is board in.Args["id"] as app.yaml configures it.
+func configuredBoard(ctx context.Context, in Input) (*boardDef, error) {
 	if in.Config == nil {
 		return nil, server.ErrNotFound
 	}
@@ -129,9 +141,8 @@ func loadBoard(ctx context.Context, in Input) (*boardDef, error) {
 		static = append(static, staticFilter(f))
 	}
 	b := &boardDef{
-		listDef: listDef{typ: k.EntityType, plural: def.Plural, def: def, schema: schema, static: static, scope: k.QueryScope,
-			named: replacingRead(in, "kanban", id)},
-		id: id, col: k.ColumnProperty, swim: k.SwimlaneProperty, board: cfg,
+		listDef: listDef{typ: k.EntityType, plural: def.Plural, def: def, schema: schema, static: static, scope: k.QueryScope},
+		id:      id, col: k.ColumnProperty, swim: k.SwimlaneProperty, board: cfg,
 	}
 	if k.ColumnProperty == "" && k.ColumnsFrom != nil {
 		rt, ok := schema.Relations[k.ColumnsFrom.Relation]

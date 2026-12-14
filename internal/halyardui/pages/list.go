@@ -138,7 +138,19 @@ func staticParams(fs []staticFilter) map[string]string {
 	return out
 }
 
+// loadList loads configured list in.Args["id"], reading its rows through the
+// query of the screen that replaces it, if any.
 func loadList(ctx context.Context, in Input) (*listDef, error) {
+	l, err := configuredList(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	l.readBy(replacingRead(in, "list", l.id))
+	return l, nil
+}
+
+// configuredList is list in.Args["id"] as app.yaml configures it.
+func configuredList(ctx context.Context, in Input) (*listDef, error) {
 	if in.Config == nil {
 		return nil, server.ErrNotFound
 	}
@@ -160,7 +172,7 @@ func loadList(ctx context.Context, in Input) (*listDef, error) {
 		static = append(static, staticFilter(f))
 	}
 	return &listDef{id: id, cfg: l, typ: l.EntityType, plural: def.Plural, def: def, schema: schema,
-		static: static, scope: l.QueryScope, named: replacingRead(in, "list", id)}, nil
+		static: static, scope: l.QueryScope}, nil
 }
 
 // colKey is the field key of column c: its property or relation.
@@ -249,6 +261,9 @@ func (l *listDef) filterControls() []filterControl {
 	out := make([]filterControl, 0, len(l.cfg.FilterControls))
 	for _, fc := range l.cfg.FilterControls {
 		out = append(out, filterControl{Property: fc.Property, Relation: fc.Relation, Label: fc.Label})
+	}
+	if l.named != nil {
+		out = l.named.controls(out)
 	}
 	return out
 }

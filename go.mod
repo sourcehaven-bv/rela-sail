@@ -6,7 +6,7 @@ require (
 	github.com/Sourcehaven-BV/rela v0.0.0-20261212121045-d80e642d7b27
 	github.com/vloothuis-lieuwes/halyard-components/go v0.1.3-0.20261210090412-fde9dcca7057
 	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261210075018-9aaa4a60e971
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 )
 
 require (

@@ -31,6 +31,12 @@ The flags and environment are those of `rela-server`, for example
 `-project`, `-port`, `-bind` and `-allowed-origin`. Build with
 `-tags postgres` for a PostgreSQL-backed project.
 
+## Screens
+
+The `ui.sail:` block of a project's `app.yaml` defines screens over rela's named
+queries. See [docs/ui-sail.md](docs/ui-sail.md), also for converting an existing
+project with `sail-convert`.
+
 ## Working across repositories
 
 `go.mod` pins rela at a specific commit as a pseudo-version, so a plain

@@ -624,9 +624,9 @@ var nl = map[string]string{
 	"(%d earlier lines)":                  "(%d eerdere regels)",
 	"Done. Waits for the other branches.": "Klaar. Wacht op de andere takken.",
 	"Branch %s":                           "Tak %s",
-	"This step cannot be completed: its form %s cannot be used. Ask an administrator to fix data-entry.yaml.": "Deze stap kan niet worden voltooid: het formulier %s is niet bruikbaar. Vraag een beheerder data-entry.yaml te herstellen.",
-	"group bar: window of the work it holds":                         "groepsbalk: periode van het werk dat erin zit",
-	"warning: outside the planned window or past the committed date": "waarschuwing: buiten de geplande periode of na de toegezegde datum",
+	"This step cannot be completed: its form %s cannot be used. Ask an administrator to fix app.yaml.": "Deze stap kan niet worden voltooid: het formulier %s is niet bruikbaar. Vraag een beheerder app.yaml te herstellen.",
+	"group bar: window of the work it holds":                                                           "groepsbalk: periode van het werk dat erin zit",
+	"warning: outside the planned window or past the committed date":                                   "waarschuwing: buiten de geplande periode of na de toegezegde datum",
 	"**Legend:** %s": "**Legenda:** %s",
 	// Create forms: "Create and add another" and the template choice, as
 	// the SPA words them.

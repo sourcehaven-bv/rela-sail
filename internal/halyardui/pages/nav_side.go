@@ -73,6 +73,7 @@ func buildSide(ctx context.Context, in Input) (Built, error) {
 	b.addSwitch()
 	b.addReadOnly()
 	b.addPinned()
+	b.addSailMenu()
 	if err := b.addGroups(); err != nil {
 		return Built{}, err
 	}
@@ -398,6 +399,26 @@ func (b *sideBuild) addItem(it v1.SidebarItem) error {
 	return nil
 }
 
+// addSailMenu adds the operator's `ui.sail.menu` as the first section:
+// one entry per screen.
+func (b *sideBuild) addSailMenu() {
+	if len(b.in.Sail.Menu) == 0 {
+		return
+	}
+	first := len(b.page.Blocks)
+	for _, m := range b.in.Sail.Menu {
+		sc := b.in.Sail.Screens[m.Screen]
+		to := EntryPath("screen", m.Screen)
+		if kind, id, ok := strings.Cut(sc.Replaces, ":"); ok {
+			to = EntryPath(kind, id)
+		}
+		id := b.item("sail:"+m.Screen, orStr(m.Label, orStr(sc.Title, m.Screen)), orStr(iconOf(m.Icon), "list"),
+			b.href(to), -1, "")
+		b.setMain(id, m.Weight)
+	}
+	b.section("", first)
+}
+
 // addViews adds the dashboard and every configured view, one section per
 // kind, for a project whose config has no `navigation:`, so the menu
 // still reaches them (core 10.6). The views get no digit keys.
@@ -616,7 +637,12 @@ func (b *sideBuild) addGenerated(g v1.SidebarGroup) {
 	if !ok {
 		return
 	}
+	// An item screen for the entry's type is where its items open, as
+	// entity links do (entityRel).
 	hrefOf := func(e v1.NavItem, page string) string {
+		if sc := b.in.Sail.ItemScreen(e.Type); sc != "" {
+			return "/screen/" + url.PathEscape(sc) + "/" + url.PathEscape(e.ID)
+		}
 		if page != "" {
 			return "/p/" + url.PathEscape(page) + "/" + url.PathEscape(e.ID)
 		}

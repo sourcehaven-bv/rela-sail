@@ -89,7 +89,7 @@ func buildCalendar(ctx context.Context, in Input) (Built, error) {
 
 	p := &halyard.Page{Title: title, Lens: vocab.TypeCalendarV1, Blocks: []halyard.Block{},
 		Props: vocab.CalendarV1{View: view, Anchor: anchor.Format(viewDayLayout), Footer: cfg.Footer}.Encode()}
-	d := calendarDraw{vals: NewValues(schema, in.Config, in.Lang), in: in, cfg: cfg, page: p, from: from, to: to, search: search,
+	d := calendarDraw{vals: newValuesIn(schema, in), in: in, cfg: cfg, page: p, from: from, to: to, search: search,
 		events: map[string]calendarEvent{}, classes: map[string]string{}, seen: map[string]bool{}}
 	for i, src := range cfg.Sources {
 		def, ok := schema.Entities[src.EntityType]

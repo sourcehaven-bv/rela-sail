@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
+
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"
@@ -70,6 +72,20 @@ func New(h uihost.Host) (*UI, error) {
 		return nil, err
 	}
 	hub := &server.Hub{}
+	sail := func() *sailconf.Config {
+		c, err := sailconf.Of(h.State().Config)
+		if err != nil {
+			slog.Error("app.yaml: ui.sail cannot be read; its screens are off", "err", err)
+			return nil
+		}
+		return c
+	}
+	router.SetSail(sail)
+	if schema := h.State().Schema; schema != nil {
+		for _, msg := range sail().UnknownNames(schema()) {
+			slog.Error("app.yaml names something the schema lacks; pages leave it out", "problem", msg)
+		}
+	}
 	p, err := newProvider(h.State, router, newLiveBridge(h.Watch, hub))
 	if err != nil {
 		return nil, err

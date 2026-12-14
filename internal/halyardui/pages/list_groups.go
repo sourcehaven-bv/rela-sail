@@ -150,7 +150,7 @@ func (lb *listBuild) valueSections(gb *v1ListGroupBy, rows []*v1.Entity) []listS
 	}
 	kept := out[:0]
 	for i, s := range out {
-		if len(s.rows) > 0 || (i < declared && filtersAdmit(lb.sub.restQuery, gb.Property, strings.TrimPrefix(s.id, "value:"))) {
+		if len(s.rows) > 0 || (i < declared && lb.l.named.admits(lb.sub.restQuery, gb.Property, strings.TrimPrefix(s.id, "value:"))) {
 			kept = append(kept, s)
 		}
 	}

@@ -69,6 +69,9 @@ type listDef struct {
 	// `query_scope`. Both go on every read of its rows.
 	static []staticFilter
 	scope  string
+	// named is set when the rows come from a rela named query (a ui.sail
+	// screen) rather than a configured list or board.
+	named *namedRead
 }
 
 // staticFilter is one configured `filters:` entry of a list or board.
@@ -135,7 +138,19 @@ func staticParams(fs []staticFilter) map[string]string {
 	return out
 }
 
+// loadList loads configured list in.Args["id"], reading its rows through the
+// query of the screen that replaces it, if any.
 func loadList(ctx context.Context, in Input) (*listDef, error) {
+	l, err := configuredList(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	l.readBy(replacingRead(in, "list", l.id))
+	return l, nil
+}
+
+// configuredList is list in.Args["id"] as app.yaml configures it.
+func configuredList(ctx context.Context, in Input) (*listDef, error) {
 	if in.Config == nil {
 		return nil, server.ErrNotFound
 	}
@@ -247,6 +262,9 @@ func (l *listDef) filterControls() []filterControl {
 	for _, fc := range l.cfg.FilterControls {
 		out = append(out, filterControl{Property: fc.Property, Relation: fc.Relation, Label: fc.Label})
 	}
+	if l.named != nil {
+		out = l.named.controls(out)
+	}
 	return out
 }
 
@@ -257,7 +275,9 @@ func (l *listDef) isToggle(c listColumn) bool {
 // restQuery is the GET query of the rows for the Halyard query q.
 func (l *listDef) restQuery(q url.Values, world string) url.Values {
 	rq := url.Values{"list_id": {l.id}}
-	setStatic(rq, l.static, l.scope)
+	if l.named == nil { // a named query has its own filters and scope
+		setStatic(rq, l.static, l.scope)
+	}
 	setPageScope(rq, q)
 	size := l.cfg.PageSize
 	if size <= 0 {
@@ -299,15 +319,7 @@ func (l *listDef) restQuery(q url.Values, world string) url.Values {
 			rq.Set("filter["+fc.Property+"][in]", strings.Join(vals, ","))
 		}
 	}
-	for k, vals := range q {
-		p, ok := strings.CutPrefix(k, "filter_")
-		if _, known := l.def.Properties[p]; !ok || !known || rq.Has("filter["+p+"]") || rq.Has("filter["+p+"][in]") {
-			continue
-		}
-		if vals = nonEmpty(vals); len(vals) == 1 {
-			rq.Set("filter["+p+"]", vals[0])
-		}
-	}
+	l.linkFilters(rq, q)
 	var toggles []string
 	for _, c := range l.columns() {
 		if l.isToggle(c) {
@@ -320,7 +332,25 @@ func (l *listDef) restQuery(q url.Values, world string) url.Values {
 	if world != "" {
 		rq.Set("world", world)
 	}
-	return rq
+	return l.named.apply(rq)
+}
+
+// linkFilters adds to rq the filters of q that have no control, such as those
+// of a link. Every one counts: leaving one out shows more rows than asked.
+func (l *listDef) linkFilters(rq, q url.Values) {
+	for k, vals := range q {
+		p, ok := strings.CutPrefix(k, "filter_")
+		if _, known := l.def.Properties[p]; !ok || !known || rq.Has("filter["+p+"]") || rq.Has("filter["+p+"][in]") {
+			continue
+		}
+		switch vals = nonEmpty(vals); len(vals) {
+		case 0:
+		case 1:
+			rq.Set("filter["+p+"]", vals[0])
+		default:
+			rq.Set("filter["+p+"][in]", strings.Join(vals, ","))
+		}
+	}
 }
 
 // sortParam is rela's sort for the query: the reader's sort when it names
@@ -331,7 +361,7 @@ func (l *listDef) sortParam(q url.Values) string {
 	if s := q.Get("sort"); s != "" && l.sortable(strings.TrimPrefix(s, "-")) {
 		parts = append(parts, s)
 	} else {
-		for _, s := range l.cfg.Sort {
+		for _, s := range l.defaultSort() {
 			p := s.Property
 			if s.Direction == "desc" {
 				p = "-" + p
@@ -339,7 +369,9 @@ func (l *listDef) sortParam(q url.Values) string {
 			parts = append(parts, p)
 		}
 	}
-	if g := l.groupProp(); g != "" && !slices.ContainsFunc(parts, func(p string) bool {
+	// The sections order the rows themselves, so a query that cannot sort by
+	// the group property loses only which rows come before max_rows.
+	if g := l.groupProp(); g != "" && l.named.sorts(g) && !slices.ContainsFunc(parts, func(p string) bool {
 		return strings.TrimPrefix(p, "-") == g
 	}) {
 
@@ -348,8 +380,22 @@ func (l *listDef) sortParam(q url.Values) string {
 	return strings.Join(parts, ",")
 }
 
+// defaultSort is the list's configured sort. A query read keeps what its
+// query allows of it; when that is nothing and the list is grouped, it uses
+// the query's own sort, which the group property would otherwise replace.
+func (l *listDef) defaultSort() []uiconf.SortSpec {
+	out := slices.DeleteFunc(slices.Clone(l.cfg.Sort), func(s uiconf.SortSpec) bool { return !l.named.sorts(s.Property) })
+	if len(out) == 0 && l.named != nil && l.groupProp() != "" {
+		return l.named.def.Sort
+	}
+	return out
+}
+
+// sortable reports whether the reader may sort by prop: a sortable column
+// that the read can sort by.
 func (l *listDef) sortable(prop string) bool {
-	return slices.ContainsFunc(l.columns(), func(c listColumn) bool { return c.Sortable && c.Property == prop })
+	return slices.ContainsFunc(l.columns(), func(c listColumn) bool { return c.Sortable && c.Property == prop }) &&
+		l.named.sorts(prop)
 }
 
 // grouped reports whether the list has a group_by.
@@ -378,6 +424,11 @@ func buildList(ctx context.Context, in Input) (Built, error) {
 	if err != nil {
 		return Built{}, err
 	}
+	return listBuilt(lb, path, in), nil
+}
+
+// listBuilt is the Built of list page lb whose rows read at path.
+func listBuilt(lb *listBuild, path string, in Input) Built {
 	b := Built{Page: withPanel(lb.page, in.Target), Submit: lb.sub.submit}
 	// rela refuses a live subscription with q (livepath.go), so a search
 	// watches the rows without q; each frame builds the page again, which
@@ -388,7 +439,7 @@ func buildList(ctx context.Context, in Input) (Built, error) {
 		path = apiPath(rq, lb.l.plural)
 	}
 	b.Live = []uihost.LiveSub{{Key: "rows", Path: path}}
-	return b, nil
+	return b
 }
 
 // makeList reads and builds the list page at in, and returns the GET path
@@ -398,6 +449,11 @@ func makeList(ctx context.Context, in Input) (*listBuild, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+	return makeListOf(ctx, in, l)
+}
+
+// makeListOf reads and builds the list page of l.
+func makeListOf(ctx context.Context, in Input, l *listDef) (*listBuild, string, error) {
 	t := in.Target
 	path := apiPath(l.restQuery(t.Query, t.Read.World), l.plural)
 	res, err := getJSON[listRead](ctx, in.API, path)
@@ -409,7 +465,7 @@ func makeList(ctx context.Context, in Input) (*listBuild, string, error) {
 			return nil, "", ReadError(err)
 		}
 	}
-	lb := &listBuild{vals: NewValues(l.schema, in.Config, in.Lang), l: l, in: in, res: res, page: &halyard.Page{Title: orStr(l.cfg.Title, l.id), Lens: vocab.TypeTableV1}}
+	lb := &listBuild{vals: newValuesIn(l.schema, in), l: l, in: in, res: res, page: &halyard.Page{Title: orStr(l.cfg.Title, l.id), Lens: vocab.TypeTableV1}}
 	lb.loadPiles(ctx)
 	lb.build()
 	lb.page.Actions = append(lb.page.Actions, spaceCreateActions(ctx, in)...)
@@ -480,7 +536,7 @@ func (lb *listBuild) here() string { return lb.in.Target.Query.Get("deleted") }
 
 // selfPath is the page's own path with q.
 func (lb *listBuild) selfPath(q url.Values) string {
-	return queryWith(inSpace(lb.in.Target.Space, EntryPath("list", lb.l.id)), q)
+	return queryWith(inSpace(lb.in.Target.Space, lb.l.entry("list", lb.l.id)), q)
 }
 
 func (lb *listBuild) build() {
@@ -807,7 +863,7 @@ func (lb *listBuild) queryForm(cols []listColumn) halyard.Action {
 	sortIn := formInput{Name: "sort", Label: T(lb.in, "Sort"), Type: "choice", Value: q.Get("sort"),
 		Choices: []choice{{Value: "", Label: T(lb.in, "Default")}}}
 	for _, c := range cols {
-		if c.Sortable && c.Property != "" {
+		if c.Property != "" && l.sortable(c.Property) {
 			sortIn.Choices = append(sortIn.Choices,
 				choice{Value: c.Property, Label: Tf(lb.in, "%s ascending", l.label(c))},
 				choice{Value: "-" + c.Property, Label: Tf(lb.in, "%s descending", l.label(c))})

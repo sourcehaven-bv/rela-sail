@@ -408,7 +408,7 @@ func (fc *formCtx) stepInputs(st formStep) {
 		if !ok {
 			continue
 		}
-		in = withChoiceColors(in, NewValues(fc.schema, fc.in.Config, fc.in.Lang), fc.d.typ, f.property)
+		in = withChoiceColors(in, newValuesIn(fc.schema, fc.in), fc.d.typ, f.property)
 		if k == kindExternalRef {
 			// Read only: shown with the system that sets it when it has a
 			// value, never written (core 6.5: a readonly input is not sent).

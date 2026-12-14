@@ -14,5 +14,7 @@ func viewRoutes() []Route {
 		{Pattern: "document/{id}/{entity}", Build: buildDocument},
 		{Pattern: "p/{id}", Build: buildTabs},
 		{Pattern: "p/{id}/...", Build: buildTabs},
+		{Pattern: "screen/{id}", Build: buildScreen},
+		{Pattern: "screen/{id}/...", Build: buildScreen},
 	}
 }

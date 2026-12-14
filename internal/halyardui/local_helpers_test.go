@@ -80,7 +80,7 @@ type project struct {
 	host    uihost.Host // the Host rela gave the UI
 }
 
-// fixture describes a project: its schema, its data-entry.yaml and the
+// fixture describes a project: its schema, its app.yaml and the
 // entity and relation files to write before it opens.
 type fixture struct {
 	schema    string
@@ -124,7 +124,7 @@ func openProject(t *testing.T, f fixture) *project {
 		f.dataEntry = "app:\n  name: Test App\n"
 	}
 	write("schema.yaml", f.schema)
-	write("data-entry.yaml", f.dataEntry)
+	write("app.yaml", f.dataEntry)
 	for _, e := range f.entities {
 		var b strings.Builder
 		b.WriteString("---\nid: " + e.id + "\ntype: " + e.typ + "\n")
@@ -143,7 +143,7 @@ func openProject(t *testing.T, f fixture) *project {
 			"---\nfrom: "+r[0]+"\nrelation: "+r[1]+"\nto: "+r[2]+"\n---\n")
 	}
 
-	t.Setenv("RELA_DATAENTRY_USER", "alice")
+	t.Setenv("RELA_DEV_USER", "alice")
 	if err := relaapp.PrepareProcess(); err != nil {
 		t.Fatal(err)
 	}

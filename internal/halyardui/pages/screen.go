@@ -1,0 +1,379 @@
+package pages
+
+import (
+	"context"
+	"maps"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/vloothuis-lieuwes/halyard/go/server"
+
+	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
+	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
+
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
+)
+
+// Screens of `ui.sail:` (/screen/<id>): an operator-defined view over a rela
+// named query. The page reuses the list and board builders; only the read
+// differs: it names the query and its params, and rela applies the rest
+// (condition, filters, scope, ACL). rela-sail adds only what the reader asks
+// for.
+
+// namedRead is the named query a list or board reads its rows from.
+type namedRead struct {
+	query  string
+	params map[string][]string
+	// via and context narrow to one item over the query's anchor via;
+	// via is -1 for none.
+	via     int
+	context string
+	// self is the space-relative path of the page.
+	self string
+	// props maps a property to the query param that filters it, so a
+	// replaced view's filter controls become params.
+	props map[string]string
+	// def is the query's definition.
+	def uiconf.Query
+}
+
+// newNamedRead is the read of show's query for the page at path self.
+func newNamedRead(in Input, show sailconf.Show, self string) *namedRead {
+	q := in.Sail.Queries[show.Query]
+	props := map[string]string{}
+	for _, name := range slices.Sorted(maps.Keys(q.Params)) {
+		if p := q.Params[name].Property; p != "" {
+			props[p] = name
+		}
+	}
+	return &namedRead{query: show.Query, params: show.ParamValues(), via: -1, self: self, props: props, def: q}
+}
+
+// controls are the filter controls of fcs the reader can use on the read:
+// those on a property with a param that the screen does not preset. rela
+// would refuse a filter on another property, and a preset param would
+// override the reader's choice.
+func (n *namedRead) controls(fcs []filterControl) []filterControl {
+	return slices.DeleteFunc(fcs, func(fc filterControl) bool {
+		return fc.Property != "" && !n.filters(fc.Property)
+	})
+}
+
+// filters reports whether a reader may filter by prop.
+func (n *namedRead) filters(prop string) bool {
+	name, ok := n.props[prop]
+	_, preset := n.params[name]
+	return ok && !preset
+}
+
+// readBy makes the list read its rows through n. A query read has no order
+// of the reader's own (order: manual) and no computed groups: rela stamps
+// those on a configured list's read only. Nil n keeps the configured read.
+func (l *listDef) readBy(n *namedRead) {
+	if n == nil {
+		return
+	}
+	l.named = n
+	if l.cfg.Order == "manual" {
+		l.cfg.Order = ""
+	}
+	if l.cfg.GroupBy.Computed() {
+		l.cfg.GroupBy = nil
+	}
+}
+
+// readBy makes the board read its cards through n; nil keeps the configured
+// read.
+func (b *boardDef) readBy(n *namedRead) {
+	if n == nil {
+		return
+	}
+	b.named = n
+	b.board.Filters = n.controls(b.board.Filters)
+}
+
+// sorts reports whether a read may sort by prop: rela takes the query's
+// facets, the properties of its own sort, and title. A nil n, the read of a
+// configured view, may sort by any property.
+func (n *namedRead) sorts(prop string) bool {
+	return n == nil || prop == "title" || slices.Contains(n.def.Facets, prop) ||
+		slices.ContainsFunc(n.def.Sort, func(s uiconf.SortSpec) bool { return s.Property == prop })
+}
+
+// admits reports whether the read rq can have rows with value for prop:
+// rq's own filters and, on a query read, the query's filters and the params
+// given. A condition of the query is not read, as on a configured view.
+func (n *namedRead) admits(rq url.Values, prop, value string) bool {
+	if n == nil {
+		return filtersAdmit(rq, prop, value)
+	}
+	static, given := url.Values{}, url.Values{}
+	fs := make([]staticFilter, 0, len(n.def.Filters))
+	for _, f := range n.def.Filters {
+		fs = append(fs, staticFilter(f))
+	}
+	setStatic(static, fs, "")
+	for name, p := range n.def.Params {
+		if vs := nonEmpty(rq["p."+name]); p.Property == prop && len(vs) > 0 {
+			given["filter["+prop+"]"] = vs
+			if !filtersAdmit(given, prop, value) {
+				return false
+			}
+		}
+	}
+	return filtersAdmit(static, prop, value)
+}
+
+// replacingRead is the named read of the screen that replaces configured
+// view id of kind, or nil when none does.
+func replacingRead(in Input, kind, id string) *namedRead {
+	sid := in.Sail.Replacing(kind, id)
+	if sid == "" {
+		return nil
+	}
+	return newNamedRead(in, in.Sail.Screens[sid].Show, EntryPath(kind, id))
+}
+
+// namedPassThrough are the list and board read params a query read keeps.
+var namedPassThrough = []string{
+	"page", "per_page", "per_group", "include", "field_verdicts", "comment_counts", "world", "group_by", "sort", "q",
+	"summary", "scope_page", "scope_tab", "anchor",
+}
+
+// apply rewrites a list or board read rq into a query read. A filter on a
+// property without a param, or whose param the screen presets, stays a
+// filter, which rela refuses: dropping it would show rows the user filtered
+// out. Nil n returns rq unchanged.
+func (n *namedRead) apply(rq url.Values) url.Values {
+	if n == nil {
+		return rq
+	}
+	out := url.Values{"query_id": {n.query}}
+	for _, k := range namedPassThrough {
+		if v, ok := rq[k]; ok {
+			out[k] = v
+		}
+	}
+	for k, vs := range rq {
+		prop, ok := strings.CutPrefix(k, "filter[")
+		if !ok {
+			continue
+		}
+		prop, in := strings.CutSuffix(prop, "][in]")
+		if !in {
+			prop = strings.TrimSuffix(prop, "]")
+		}
+		if !n.filters(prop) {
+			out[k] = vs
+			continue
+		}
+		if in {
+			vs = strings.Split(vs[0], ",")
+		}
+		out["p."+n.props[prop]] = vs
+	}
+	for k, vs := range n.params {
+		out["p."+k] = vs
+	}
+	if n.via >= 0 {
+		out.Set("via", strconv.Itoa(n.via))
+		out.Set("context", n.context)
+	}
+	return out
+}
+
+// entry is the menu path of the page: its screen for a named read, else
+// the configured view's.
+func (l *listDef) entry(kind, id string) string {
+	if l.named != nil {
+		return l.named.self
+	}
+	return EntryPath(kind, id)
+}
+
+func buildScreen(ctx context.Context, in Input) (Built, error) {
+	id := in.Args["id"]
+	sc, ok := in.Sail.Screens[id]
+	if !ok {
+		return Built{}, server.ErrNotFound
+	}
+	rest := in.Args["..."]
+	if sc.For != "" {
+		return buildItemScreen(ctx, in, id, sc, rest)
+	}
+	if rest != "" || sc.Replaces != "" { // a replaced view has its own address
+		return Built{}, server.ErrNotFound
+	}
+	return buildShow(ctx, in, sc.Show, orStr(sc.Title, id),
+		newNamedRead(in, sc.Show, EntryPath("screen", id)))
+}
+
+// buildTabShow builds the table or board of query tab t over the named read
+// n: as the configured list or board t names, else as its show says.
+func buildTabShow(ctx context.Context, in Input, t sailconf.Tab, title string, n *namedRead) (Built, error) {
+	kind, id := t.Presents()
+	in.Args = map[string]string{"id": id}
+	switch kind {
+	case "kanban":
+		b, err := configuredBoard(ctx, in)
+		if err != nil {
+			return Built{}, err
+		}
+		b.readBy(n)
+		return buildBoardOf(ctx, in, b)
+	case "list":
+		l, err := configuredList(ctx, in)
+		if err != nil {
+			return Built{}, err
+		}
+		l.readBy(n)
+		lb, path, err := makeListOf(ctx, in, l)
+		if err != nil {
+			return Built{}, err
+		}
+		return listBuilt(lb, path, in), nil
+	}
+	return buildShow(ctx, in, t.Show, title, n)
+}
+
+// buildShow builds the table or board of show, titled title, over the
+// named read n.
+func buildShow(ctx context.Context, in Input, show sailconf.Show, title string, n *namedRead) (Built, error) {
+	q, ok := in.Sail.Queries[show.Query]
+	if !ok {
+		return Built{}, server.ErrNotFound
+	}
+	schema, err := in.Reads.Schema(ctx)
+	if err != nil {
+		return Built{}, ReadError(err)
+	}
+	def, ok := schema.Entities[q.EntityType]
+	if !ok || def.Plural == "" {
+		return Built{}, server.ErrNotFound
+	}
+	id := show.Query
+	base := listDef{id: id, typ: q.EntityType, plural: def.Plural, def: def, schema: schema, named: n}
+	if show.As == sailconf.AsBoard {
+		b := &boardDef{listDef: base, id: id, col: show.Group,
+			board: kanbanCfg{Title: title, CardFields: cardFields(show.Fields)}}
+		return buildBoardOf(ctx, in, b)
+	}
+	base.cfg = v1.List{List: uiconf.List{
+		EntityType: q.EntityType, Title: title, Columns: listColumns(def.Primary, show.Fields), Sort: q.Sort,
+	}}
+	if show.Group != "" {
+		base.cfg.GroupBy = &uiconf.ListGroupBy{Property: show.Group}
+	}
+	lb, path, err := makeListOf(ctx, in, &base)
+	if err != nil {
+		return Built{}, err
+	}
+	return listBuilt(lb, path, in), nil
+}
+
+// buildItemScreen builds item screen id about one item, rest being
+// "<item>[/<tab>]": the item's details as the first tab, then each of the
+// screen's tabs over the item. The tab bar works as on a configured page
+// (tabs.go).
+func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Screen, rest string) (Built, error) {
+	anchor, tabSeg, _ := strings.Cut(rest, "/")
+	if anchor == "" || strings.Contains(tabSeg, "/") {
+		return Built{}, server.ErrNotFound
+	}
+	tabs := []v1.SidebarPageTab{{ID: sailconf.DetailsTab, Label: T(ctx, "Details")}}
+	for _, t := range sc.Tabs {
+		tabs = append(tabs, v1.SidebarPageTab{ID: t.ID, Label: orStr(t.Label, t.ID)})
+	}
+	open := 0
+	if tabSeg == "" {
+		tabSeg = sc.Open
+	}
+	if tabSeg != "" {
+		open = slices.IndexFunc(tabs, func(t v1.SidebarPageTab) bool { return t.ID == tabSeg })
+		if open < 0 {
+			return Built{}, server.ErrNotFound
+		}
+	}
+	item, err := tabAnchor(ctx, in, uiconf.Page{PageHeader: uiconf.PageHeader{EntityType: sc.For, Label: sc.Title}}, anchor)
+	if err != nil {
+		return Built{}, err
+	}
+	title, live := item.title, item.live
+	if b := itemBadge(in, item.schema, sc.For, item.e, sc.Badge); b != "" {
+		title += " (" + b + ")"
+	}
+	tabRel := func(t v1.SidebarPageTab) string { return viewPath(Target{}, nil, "screen", id, anchor, t.ID) }
+
+	// The details tab and a dashboard or gantt tab embed an existing view;
+	// a query tab builds its own.
+	var inner Built
+	innerBase := ""
+	embed := func(q url.Values, segs ...string) {
+		for k, v := range in.Target.Query {
+			if k != "world" && k != "as_of" && q.Get(k) == "" {
+				q[k] = v
+			}
+		}
+		innerPath := viewPath(in.Target, q, segs...)
+		innerBase, _, _ = strings.Cut(innerPath, "?")
+		inner, err = buildInner(ctx, in, innerPath)
+	}
+	var kind, vid string
+	if open > 0 {
+		kind, vid = sc.Tabs[open-1].Embedded()
+	}
+	switch {
+	case open == 0:
+		embed(url.Values{}, "entity", sc.For, anchor)
+	case kind == "dashboard":
+		embed(url.Values{"anchor": {anchor}}, "dashboard", vid)
+	case kind == "gantt":
+		embed(url.Values{"root": {anchor}}, "gantt", vid)
+	default:
+		t := sc.Tabs[open-1]
+		n := newNamedRead(in, t.Show, tabRel(tabs[open]))
+		n.via, n.context = in.Sail.Via(t.Show.Query, t.Show.Via), anchor
+		inner, err = buildTabShow(ctx, in, t, title, n)
+	}
+	if err != nil {
+		return Built{}, err
+	}
+	p := inner.Page
+	p.Title = title
+	p.Facts = itemFacts(in, item.schema, sc.For, item.e, in.Sail.Facts(sc.For, id))
+	if len(p.Blocks) == 0 {
+		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "Nothing here"), T(ctx, "This view is empty.")))
+	}
+	tabMarkup(p, tabs, open, nil)
+	if innerBase != "" {
+		outer := inSpace(in.Target.Space, tabRel(tabs[open]))
+		for i := range p.Actions {
+			p.Actions[i].To = rebase(p.Actions[i].To, innerBase, outer)
+		}
+	}
+	p.Actions = anchorCreateActions(ctx, in, sc.For, anchor, p.Actions)
+	p.Actions = append(p.Actions, tabActions(langOf(ctx), tabs, open, false,
+		func(t v1.SidebarPageTab) string { return viewPath(in.Target, nil, "screen", id, anchor, t.ID) })...)
+	return Built{Page: p, Live: append(live, inner.Live...), Submit: inner.Submit}, nil
+}
+
+func listColumns(primary string, fields []string) []uiconf.ListColumn {
+	var out []uiconf.ListColumn
+	if primary != "" && !slices.Contains(fields, primary) {
+		out = append(out, uiconf.ListColumn{Property: primary})
+	}
+	for _, f := range fields {
+		out = append(out, uiconf.ListColumn{Property: f})
+	}
+	return out
+}
+
+func cardFields(fields []string) []uiconf.KanbanCardField {
+	out := make([]uiconf.KanbanCardField, 0, len(fields))
+	for _, f := range fields {
+		out = append(out, uiconf.KanbanCardField{Property: f})
+	}
+	return out
+}

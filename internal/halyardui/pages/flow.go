@@ -503,7 +503,7 @@ func (fr *flowRunPage2) build(ctx context.Context) (Built, error) {
 			p.Actions = append(p.Actions, a)
 			p.Blocks = append(p.Blocks, admText("step", T(ctx, "Step"), T(ctx, "This step is waiting for you."), ""))
 		} else {
-			p.Blocks = append(p.Blocks, admText("step", T(ctx, "Step"), Tf(ctx, "This step cannot be completed: its form %s cannot be used. Ask an administrator to fix data-entry.yaml.", waiting.Form), ""))
+			p.Blocks = append(p.Blocks, admText("step", T(ctx, "Step"), Tf(ctx, "This step cannot be completed: its form %s cannot be used. Ask an administrator to fix app.yaml.", waiting.Form), ""))
 		}
 		admGroup(p, first, "p:step", vocab.TypeGroupV1, T(ctx, "Step"), nil)
 	}

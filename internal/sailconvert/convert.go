@@ -475,13 +475,21 @@ func (r *Result) page(id string, p uiconf.Page, s Schema) string {
 	if moved != "" {
 		r.note("page %q: its detail tab %q is now the first tab; the page still opens on %q", id, moved, open)
 	}
+	icons := p.Icon != ""
+	for _, t := range p.Tabs {
+		icons = icons || t.Icon != ""
+	}
+	if icons {
+		r.note("page %q: its icons are left out; rela-sail shows none on a page or tab", id)
+	}
 	if p.Badge != "" {
 		r.note("page %q: its badge now shows the label of %q instead of the stored value", id, p.Badge)
 	}
 	return ""
 }
 
-// lostSettings names the settings of p that an item screen has no place for.
+// lostSettings names the settings of p that an item screen has no place for,
+// except icons: rela-sail shows none on a page or tab, so they only get a note.
 func lostSettings(p uiconf.Page) []string {
 	var out []string
 	add := func(set bool, name string) {
@@ -490,7 +498,6 @@ func lostSettings(p uiconf.Page) []string {
 		}
 	}
 	add(p.IsSteps(), "mode: steps")
-	add(p.Icon != "", "icon")
 	add(p.Header != "", "header")
 	add(p.Assign != nil, "assign")
 	add(p.Suggestions != nil, "suggestions")
@@ -498,7 +505,6 @@ func lostSettings(p uiconf.Page) []string {
 	add(p.ReplacesDetail && len(p.Tabs) > 0 && !p.Tabs[0].Detail, "replaces_detail with another first tab")
 	for _, t := range p.Tabs {
 		in := func(name string) string { return fmt.Sprintf("%s of tab %q", name, t.ID) }
-		add(t.Icon != "", in("icon"))
 		add(t.Permission != "", in("permission"))
 		add(t.Prompt != "", in("prompt"))
 		add(t.Walk, in("walk"))

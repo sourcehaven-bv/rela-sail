@@ -303,7 +303,6 @@ func TestLostSettings(t *testing.T) {
 	for setting, want := range map[string]string{
 		"mode: steps":           "mode: steps",
 		"mode: tabs":            "",
-		"icon: star":            "icon",
 		"header: Hi":            "header",
 		"assign: {status: a}":   "assign",
 		"suggestions: false":    "suggestions",
@@ -312,13 +311,27 @@ func TestLostSettings(t *testing.T) {
 		checkLost(t, "{entity_type: project, "+setting+", tabs: [{id: a, gantt: g, scope: root}]}", want)
 	}
 	for setting, want := range map[string]string{
-		"icon: star": "icon", "permission: p": "permission", "prompt: Why": "prompt", "walk: true": "walk", "done_when: x": "done_when",
+		"permission: p": "permission", "prompt: Why": "prompt", "walk: true": "walk", "done_when: x": "done_when",
 	} {
 		checkLost(t, "{entity_type: project, tabs: [{id: a, gantt: g, scope: root, "+setting+"}]}", want+` of tab "a"`)
 	}
 	checkLost(t, "{entity_type: project, replaces_detail: true, tabs: [{id: a, detail: true, scope: root}]}", "")
 	checkLost(t, "{entity_type: project, tabs: [{id: a, label: About, detail: true, scope: root}]}", `label of tab "a"`)
-	checkLost(t, "{entity_type: project, header: Hi, tabs: [{id: a, icon: star, gantt: g, scope: root}]}", `header, icon of tab "a"`)
+	checkLost(t, "{entity_type: project, header: Hi, tabs: [{id: a, walk: true, gantt: g, scope: root}]}", `header, walk of tab "a"`)
+}
+
+// Icons do not show on a page or tab, so they do not keep a page from
+// converting.
+func TestIconsGetANote(t *testing.T) {
+	for _, page := range []string{
+		"{entity_type: project, icon: star, tabs: [{id: a, gantt: g, scope: root}]}",
+		"{entity_type: project, tabs: [{id: a, icon: star, gantt: g, scope: root}]}",
+	} {
+		r := convert(t, "pages: {p: "+page+"}", `page "p": its icons are left out; rela-sail shows none on a page or tab`)
+		if len(r.Screens) != 1 {
+			t.Errorf("%s was not converted", page)
+		}
+	}
 }
 
 func checkLost(t *testing.T, page, want string) {

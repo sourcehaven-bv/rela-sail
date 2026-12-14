@@ -1,6 +1,10 @@
 package sailconvert
 
 import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -406,5 +410,17 @@ relations: {treats: {from: [task], to: [risk, note]}}
 	}
 	if _, err := LoadSchema(fstest.MapFS{"schema.yaml": {Data: []byte("includes: [gone.yaml]")}}); err == nil {
 		t.Error("a missing include was not reported")
+	}
+}
+
+func TestLoadSchemaStaysInTheProject(t *testing.T) {
+	dir := t.TempDir()
+	for _, inc := range []string{"../other.yaml", "a/../../other.yaml", "/etc/hosts"} {
+		if err := os.WriteFile(filepath.Join(dir, "schema.yaml"), []byte("includes: ["+inc+"]\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadSchema(os.DirFS(dir)); !errors.Is(err, fs.ErrInvalid) {
+			t.Errorf("include %s: err = %v, want an invalid path", inc, err)
+		}
 	}
 }

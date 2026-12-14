@@ -58,7 +58,8 @@ to `sail-convert`. Outputs: pages, menu, log lines, the converted file.
 | A filter is ignored, so the reader sees more rows than asked for. | A filter without a free param goes to rela, which refuses it. The control is not offered. | `TestNamedReadApply`, `TestQueryReadDropsWhatRelaIgnores` |
 | An empty preset param widens the rows. | Refused at load. | `TestPresetParamValues` |
 | One page causes many reads. | Only the open tab is built. Facts are limited to 4. A grouped list keeps its row limit. | `TestValidateRefuses` for the facts limit |
-| The converter damages `app.yaml` or changes which rows show. | It compares the rest of the file before and after, and leaves a view it cannot convert. | tests in `internal/sailconvert` and `cmd/sail-convert` |
+| The converter damages `app.yaml` or changes which rows show. | It compares the rest of the file before and after, and leaves a view it cannot convert. | `TestLocal_ConvertedProjectShowsTheSameRows`, `TestLocal_OpenRefusesABadConversion`, `apply_test.go` |
+| A crafted `app.yaml` or schema makes the converter read other files or write control characters to the terminal. | An include path cannot point outside the project directory; a symbolic link inside it is followed. Names are quoted in notes, and control characters in errors are replaced. | `TestLoadSchemaStaysInTheProject`, `TestConvertSkips`; the replacement in errors has no test |
 
 Remaining risks:
 

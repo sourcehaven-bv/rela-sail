@@ -104,3 +104,27 @@ cannot be in the menu, because it needs an item.
   the query, does not open on a query. rela-sail cannot check this at load.
 - A property in `facts` or `badge` that the schema does not have is logged when
   the server starts, and left out.
+
+## Convert an existing project
+
+`sail-convert` writes a first version of `queries:` and `ui.sail:` from the
+lists, boards and pages of a project:
+
+```bash
+go run ./cmd/sail-convert /path/to/project          # prints the result
+go run ./cmd/sail-convert -write /path/to/project   # replaces app.yaml
+```
+
+`-write` also renames `data-entry.yaml` to `app.yaml`. Commit the project first,
+and run `rela validate` afterwards.
+
+- Each list and board gets a query and a screen that replaces it. Its address and
+  columns stay the same.
+- Each page about one item becomes an item screen.
+- A list, board or page that a query or screen cannot express stays as it is. The
+  command prints a note with the reason. Examples are a list with
+  `order: manual`, a board with `columns_from`, and a page with `mode: steps`.
+- The command also prints a note when a converted view changes, such as a sort
+  that is no longer possible.
+- It changes nothing when it cannot edit the file, for example when `ui:` is
+  written on one line as `ui: {...}`.

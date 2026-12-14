@@ -1,21 +1,22 @@
 // Package sailconvert makes a first `queries:` and `ui.sail:` for an
-// existing app.yaml, so a project moves to operator-composed screens
-// without losing what it has.
+// existing app.yaml, so a project can move to operator-composed screens.
 //
-// For each configured list and board it writes a rela query with the same
-// selection (entity type, filters, condition, query scope, sort), its
-// group property, sortable columns and filter controls as facets and params,
-// and its relation filter controls as anchors. It then writes a screen that
-// replaces the view (`replaces: list:<id>`), so the view keeps its address,
-// columns, forms and filter controls and only reads its rows by name.
+// For each configured list and board that a query can read, it writes a
+// rela query with the same selection (entity type, filters, condition, query
+// scope, sort). The properties a reader can group, sort or filter the view
+// by become facets, those to filter by also params, and the relation filter
+// controls anchors. It then writes a screen that replaces the view
+// (`replaces: list:<id>`): the view keeps its address and presentation, and
+// reads its rows by name.
 //
-// For each entity page whose tabs are lists or boards scoped by a
-// relation, named dashboards and gantts rooted at the item, or the item's
-// details, it writes an item screen that opens on the page's first tab.
-// Pages with other tabs stay as they are; the report says why.
+// For each page about one item it writes an item screen that opens on the
+// page's first tab, when every tab is a converted list or board scoped by a
+// relation, a named dashboard or a gantt rooted at the item, or the item's
+// details.
 //
-// The output is a YAML block to append: the existing file is left as it
-// is, comments included.
+// A list, board or page that this cannot express in full stays as it is, and
+// [Result.Notes] says why. The notes also name what changes in a converted
+// one.
 package sailconvert
 
 import (
@@ -24,8 +25,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
 
@@ -39,6 +38,8 @@ type Source struct {
 	Pages   map[string]uiconf.Page   `yaml:"pages"`
 	Queries map[string]any           `yaml:"queries"`
 	UI      map[string]any           `yaml:"ui"`
+	// Schema is the project's schema; see [LoadSchema].
+	Schema Schema `yaml:"-"`
 
 	Dashboard  dashboard            `yaml:"dashboard"`
 	Dashboards map[string]dashboard `yaml:"dashboards"`
@@ -59,7 +60,8 @@ type dashboard struct {
 type Result struct {
 	Queries map[string]uiconf.Query
 	Screens map[string]screen
-	// Notes say what was left out, and why.
+	// Notes say what stays as it is or changes, and why. They quote names
+	// from the config, so they are safe to print.
 	Notes []string
 	// lists and boards map a view id to its query. The name is the id made
 	// a valid query name; a board's is "board_<id>" when a list has it.
@@ -69,7 +71,6 @@ type Result struct {
 // screen is sailconf.Screen as written: only the keys the conversion sets.
 type screen struct {
 	Title    string `yaml:"title,omitempty"`
-	Icon     string `yaml:"icon,omitempty"`
 	For      string `yaml:"for,omitempty"`
 	Replaces string `yaml:"replaces,omitempty"`
 	Show     *show  `yaml:"show,omitempty"`
@@ -117,20 +118,19 @@ func Convert(src Source) (Result, error) {
 		lists: map[string]string{}, boards: map[string]string{}}
 	cells := src.matrixProps()
 	for _, id := range slices.Sorted(maps.Keys(src.Lists)) {
-		l := src.Lists[id]
-		if len(l.EntityTypes) > 0 {
-			r.note("list %s: it has several entity types, and a query reads one; left as it is", id)
-			continue
-		}
-		name, ok := r.name(id, "")
-		if !ok {
-			r.note("list %s: its id gives no free query name; left as it is", id)
-			continue
-		}
+		l, what := src.Lists[id], fmt.Sprintf("list %q", id)
 		q := uiconf.Query{EntityType: l.EntityType, Filters: l.Filters, Where: l.Condition,
 			QueryScope: l.QueryScope, Sort: l.Sort}
-		if !checkFilters(&q) {
-			r.note("list %s: it has two filters with one property and operator, which a query refuses; left as it is", id)
+		reason := listReason(l)
+		if reason == "" {
+			reason = src.Schema.check(&q)
+		}
+		name, ok := r.name(id, "")
+		if reason == "" && !ok {
+			reason = "its id gives no free query name"
+		}
+		if reason != "" {
+			r.note("%s: %s; left as it is", what, reason)
 			continue
 		}
 		if g := l.GroupBy; g != nil && g.Property != "" {
@@ -142,20 +142,30 @@ func Convert(src Source) (Result, error) {
 				sorts = append(sorts, c.Property)
 			}
 		}
-		r.addSorts(&q, "list "+id, sorts)
-		r.addControls(&q, "list "+id, append(controlsOf(l.FilterControls), cells[id]...))
+		r.addSorts(&q, what, sorts)
+		addParams(&q, append(propertiesOf(l.FilterControls), cells[id]...))
+		r.addAnchors(&q, what, l.FilterControls, src.Schema)
 		r.lists[id] = name
 		r.add(name, "list", id, q, l.Title)
 	}
 	for _, id := range slices.Sorted(maps.Keys(src.Kanbans)) {
-		k := src.Kanbans[id]
-		if k.ColumnProperty == "" {
-			r.note("kanban %s: its columns come from a relation, which a query cannot group by; left as it is", id)
-			continue
-		}
+		k, what := src.Kanbans[id], fmt.Sprintf("kanban %q", id)
 		q := uiconf.Query{EntityType: k.EntityType, Filters: k.Filters, Where: k.Condition, QueryScope: k.QueryScope}
-		if !checkFilters(&q) {
-			r.note("kanban %s: it has two filters with one property and operator, which a query refuses; left as it is", id)
+		reason := ""
+		switch {
+		case k.ColumnsFrom != nil:
+			reason = "its columns come from a relation, which a query cannot group by"
+		case k.ColumnProperty == "":
+			reason = "it has no column_property to group by"
+		default:
+			reason = src.Schema.check(&q)
+		}
+		name, ok := r.name(id, "board_")
+		if reason == "" && !ok {
+			reason = "its id gives no free query name"
+		}
+		if reason != "" {
+			r.note("%s: %s; left as it is", what, reason)
 			continue
 		}
 		q.Facets = append(q.Facets, k.ColumnProperty)
@@ -169,54 +179,88 @@ func Convert(src Source) (Result, error) {
 				sorts = append(sorts, f.Property)
 			}
 		}
-		r.addSorts(&q, "kanban "+id, sorts)
-		r.addControls(&q, "kanban "+id, controlsOf(k.FilterControls))
-		name, ok := r.name(id, "board_")
-		if !ok {
-			r.note("kanban %s: its id gives no free query name; left as it is", id)
-			continue
-		}
+		r.addSorts(&q, what, sorts)
+		addParams(&q, propertiesOf(k.FilterControls))
+		r.addAnchors(&q, what, k.FilterControls, src.Schema)
 		r.boards[id] = name
 		r.add(name, "kanban", id, q, k.Title)
 	}
 	pages := map[string]int{}
 	for _, p := range src.Pages {
-		pages[p.EntityType]++
+		pages[src.Schema.typeName(p.EntityType)]++
 	}
 	for _, id := range slices.Sorted(maps.Keys(src.Pages)) {
-		if typ := src.Pages[id].EntityType; typ != "" && pages[typ] > 1 {
-			r.note("page %s: %s has several pages, and a type has one item screen; the page stays as it is", id, typ)
-			continue
+		p := src.Pages[id]
+		reason := ""
+		switch {
+		case p.EntityType == "":
+			reason = "it is not about one item, and only such a page becomes an item screen"
+		case src.Schema.typeName(p.EntityType) != p.EntityType:
+			reason = notAType(p.EntityType)
+		case pages[p.EntityType] > 1:
+			reason = fmt.Sprintf("%q has several pages, and a type has one item screen", p.EntityType)
+		default:
+			reason = r.page(id, p, src.Schema)
 		}
-		r.page(id, src)
+		if reason != "" {
+			r.note("page %q: %s; left as it is", id, reason)
+		}
 	}
 	return r, nil
 }
 
-// checkFilters leaves out the filters of q without a value, which have no
-// effect on a list or board either. It reports false when two filters have
-// the same property and operator.
-func checkFilters(q *uiconf.Query) bool {
+func notAType(name string) string {
+	return fmt.Sprintf("its entity type %q is an alias or is not in the schema, and only the type's own name works", name)
+}
+
+// listReason says why a query cannot read l as configured; "" when it can.
+func listReason(l uiconf.List) string {
+	switch {
+	case len(l.EntityTypes) > 0:
+		return "it has entity_types, and a query reads one entity_type"
+	case l.Order == "manual":
+		return "it has order: manual, which a query read ignores"
+	case l.GroupBy.Computed():
+		return "its groups have conditions, which rela computes only for a configured list"
+	}
+	return ""
+}
+
+// check returns why rela would refuse q, or "". It first takes out the sorts
+// without a property and the filters without a property or value: they have
+// no effect on a list or board.
+func (s Schema) check(q *uiconf.Query) string {
+	if s.typeName(q.EntityType) != q.EntityType {
+		return notAType(q.EntityType)
+	}
+	if q.QueryScope == "all" {
+		return "it has query_scope: all, which a query refuses"
+	}
+	q.Sort = slices.DeleteFunc(slices.Clone(q.Sort), func(s uiconf.SortSpec) bool { return s.Property == "" })
 	kept := q.Filters[:0:0]
 	seen := map[[2]string]bool{}
 	for _, f := range q.Filters {
-		if strings.TrimSpace(f.Value) == "" {
-			continue
-		}
 		key := [2]string{f.Property, strings.Replace(f.Operator, "==", "=", 1)}
-		if seen[key] {
-			return false
+		switch {
+		case f.Property == "" || f.Value == "":
+			continue
+		case f.Property == "id" || f.Property == "type":
+			return fmt.Sprintf("it filters on %s, which is not a property, and a query filters only on properties", f.Property)
+		case strings.TrimSpace(f.Value) == "":
+			return fmt.Sprintf("its filter on %q has a blank value, which a query refuses", f.Property)
+		case seen[key]:
+			return fmt.Sprintf("it has two %q filters on %q, which a query refuses", f.Operator, f.Property)
 		}
 		seen[key] = true
 		kept = append(kept, f)
 	}
 	q.Filters = kept
-	return true
+	return ""
 }
 
 // matrixProps are the properties each list is filtered on by a matrix card.
-func (s Source) matrixProps() map[string][]control {
-	out := map[string][]control{}
+func (s Source) matrixProps() map[string][]string {
+	out := map[string][]string{}
 	add := func(d dashboard) {
 		for _, c := range d.Cards {
 			if c.Display != "matrix" {
@@ -224,7 +268,7 @@ func (s Source) matrixProps() map[string][]control {
 			}
 			for _, v := range []any{c.Rows, c.Columns} {
 				if p, ok := v.(string); ok && p != "" {
-					out[c.List] = append(out[c.List], control{Property: p})
+					out[c.List] = append(out[c.List], p)
 				}
 			}
 		}
@@ -275,187 +319,191 @@ func (r *Result) addSorts(q *uiconf.Query, what string, props []string) {
 	}
 }
 
-// addControls turns filter controls into params (properties) and anchors
-// (relations).
-func (r *Result) addControls(q *uiconf.Query, what string, fcs []control) {
+func propertiesOf(fcs []uiconf.FilterControl) []string {
+	var out []string
 	for _, fc := range fcs {
+		if fc.Relation == "" && fc.Property != "" {
+			out = append(out, fc.Property)
+		}
+	}
+	return out
+}
+
+// addParams gives q a param for each property of props, under the name of
+// the property when that is a valid param name.
+func addParams(q *uiconf.Query, props []string) {
+	valid := func(p string) bool { return nameRE.MatchString(p) && !slices.Contains(reserved, p) }
+	props = slices.Compact(slices.Sorted(slices.Values(props)))
+	// Derived names come last, so they do not take the name of a property.
+	slices.SortStableFunc(props, func(a, b string) int {
 		switch {
-		case fc.Relation != "":
-			a := anchor(fc.Relation, fc.Incoming)
-			if !slices.Contains(q.Anchors, a) {
-				q.Anchors = append(q.Anchors, a)
+		case valid(a) == valid(b):
+			return 0
+		case valid(a):
+			return -1
+		}
+		return 1
+	})
+	for _, p := range props {
+		if q.Params == nil {
+			q.Params = map[string]uiconf.QueryParam{}
+		}
+		base := p
+		if !valid(p) {
+			base = paramName(p)
+		}
+		name := base
+		for i := 2; ; i++ {
+			if _, taken := q.Params[name]; !taken {
+				break
 			}
-		case fc.Property != "":
-			if !nameRE.MatchString(fc.Property) || slices.Contains(reserved, fc.Property) {
-				r.note("%s: filter on %q has no param, since the name is not a valid param name", what, fc.Property)
-				continue
-			}
-			if q.Params == nil {
-				q.Params = map[string]uiconf.QueryParam{}
-			}
-			q.Params[fc.Property] = uiconf.QueryParam{Property: fc.Property}
-			q.Facets = append(q.Facets, fc.Property)
+			name = fmt.Sprintf("%s_%d", base, i)
+		}
+		q.Params[name] = uiconf.QueryParam{Property: p}
+		q.Facets = append(q.Facets, p)
+	}
+}
+
+var wordRE = regexp.MustCompile(`([a-z0-9])([A-Z])`)
+
+// paramName derives a valid param name from property prop, such as due_date
+// from dueDate. It leaves room for a number after the name.
+func paramName(prop string) string {
+	name := strings.ToLower(wordRE.ReplaceAllString(prop, "${1}_${2}"))
+	name = strings.TrimLeft(notNameRE.ReplaceAllString(name, "_"), "_0123456789")
+	if name == "" || slices.Contains(reserved, name) {
+		name = strings.TrimLeft(name+"_value", "_")
+	}
+	return name[:min(len(name), 56)]
+}
+
+// addAnchors gives q an anchor for each relation filter control.
+func (r *Result) addAnchors(q *uiconf.Query, what string, fcs []uiconf.FilterControl, s Schema) {
+	for _, fc := range fcs {
+		if fc.Relation == "" {
+			continue
+		}
+		dir, ok := s.direction(fc.Relation, q.EntityType, fc.Direction)
+		if !ok {
+			r.note("%s: its filter on relation %q has no anchor, since the schema does not give %q that side of it",
+				what, fc.Relation, q.EntityType)
+			continue
+		}
+		if a := (uiconf.QueryAnchor{Relation: fc.Relation, Direction: dir}); !slices.Contains(q.Anchors, a) {
+			q.Anchors = append(q.Anchors, a)
 		}
 	}
 }
 
-// page makes an item screen of entity page id when every tab can be one.
-func (r *Result) page(id string, src Source) {
-	p := src.Pages[id]
-	if p.EntityType == "" {
-		return
+// page makes an item screen of entity page id, or returns why it cannot.
+func (r *Result) page(id string, p uiconf.Page, s Schema) string {
+	if lost := lostSettings(p); len(lost) > 0 {
+		return "an item screen cannot express " + strings.Join(lost, ", ")
 	}
 	var tabs []tab
-	open := ""
+	open, moved := "", ""
 	anchors := map[string][]uiconf.QueryAnchor{}
 	for i, t := range p.Tabs {
-		root := t.Scope != nil && t.Scope.Root
+		if t.Detail {
+			if i > 0 {
+				moved = t.ID
+			}
+			continue // the screen's own details tab
+		}
+		if t.ID == sailconf.DetailsTab {
+			return fmt.Sprintf("tab %q has the id of the details tab of an item screen", t.ID)
+		}
+		if i == 0 {
+			open = t.ID
+		}
+		out := tab{ID: t.ID, Label: t.Label, List: t.List, Kanban: t.Kanban, Dashboard: t.Dashboard.Name(), Gantt: t.Gantt}
+		kind, vid, query := "", "", ""
 		switch {
-		case t.Detail:
-			continue // the screen's own details tab, which opens by default
-		case t.Dashboard != "" || t.Gantt != "":
-			// The default dashboard has no name a tab can give.
-			if !root || t.Dashboard != "" && t.Dashboard.Name() == "" {
-				r.note("page %s: tab %s is not a named dashboard or a gantt rooted at the item; the page stays as it is", id, t.ID)
-				return
+		case out.Dashboard != "" || out.Gantt != "":
+			if t.Scope == nil || !t.Scope.Root {
+				return fmt.Sprintf("tab %q has no scope: root", t.ID)
 			}
-			tabs = append(tabs, tab{ID: t.ID, Label: t.Label, Dashboard: t.Dashboard.Name(), Gantt: t.Gantt})
-			if i == 0 {
-				open = t.ID
-			}
+			tabs = append(tabs, out)
 			continue
+		case t.List != "":
+			kind, vid, query = "list", t.List, r.lists[t.List]
+		case t.Kanban != "":
+			kind, vid, query = "kanban", t.Kanban, r.boards[t.Kanban]
+		default:
+			return fmt.Sprintf("tab %q shows no list, kanban, gantt, details or named dashboard", t.ID)
 		}
-		query := r.lists[t.List]
-		if t.Kanban != "" {
-			query = r.boards[t.Kanban]
+		if query == "" {
+			return fmt.Sprintf("tab %q shows %s %q, which is not converted", t.ID, kind, vid)
 		}
-		q, ok := r.Queries[query]
-		if query == "" || !ok || t.Scope == nil || t.Scope.Relation == "" {
-			r.note("page %s: tab %s is not a list or board scoped by a relation; the page stays as it is", id, t.ID)
-			return
+		if t.Scope == nil || t.Scope.Relation == "" {
+			return fmt.Sprintf("tab %q has no scope relation", t.ID)
 		}
-		// A page scope runs from the page's item to the rows; a query
-		// anchor runs from the row, so the direction flips. A scope without
-		// a direction has only one possible one, which rela infers for the
-		// anchor too.
-		a := anchor(t.Scope.Relation, t.Scope.Direction != "" && !t.Scope.Direction.IsIncoming())
+		// A page scope is seen from the page's item, a query anchor from
+		// the row, so the direction flips.
+		q, rel := r.Queries[query], t.Scope.Relation
+		dir, ok := s.direction(rel, p.EntityType, t.Scope.Direction)
+		if ok {
+			dir, ok = s.direction(rel, q.EntityType, flip(dir))
+		}
+		if !ok {
+			return fmt.Sprintf("tab %q has a scope over relation %q that the schema does not allow", t.ID, rel)
+		}
+		a := uiconf.QueryAnchor{Relation: rel, Direction: dir}
 		all := append(slices.Clone(q.Anchors), anchors[query]...)
-		if slices.ContainsFunc(all, func(o uiconf.QueryAnchor) bool { return o.Relation == a.Relation && o != a }) {
-			r.note("page %s: tab %s needs relation %s in one direction, and query %s has it in another; the page stays as it is",
-				id, t.ID, a.Relation, query)
-			return
+		if slices.ContainsFunc(all, func(o uiconf.QueryAnchor) bool { return o.Relation == rel && o != a }) {
+			return fmt.Sprintf("tab %q needs relation %q in one direction, and query %q has it in the other", t.ID, rel, query)
 		}
 		if !slices.Contains(all, a) {
 			anchors[query] = append(anchors[query], a)
 		}
-		tabs = append(tabs, tab{ID: t.ID, Label: t.Label, List: t.List, Kanban: t.Kanban,
-			Show: &tabShow{Query: query, Via: t.Scope.Relation}})
-		if i == 0 {
-			open = t.ID
-		}
+		out.Show = &tabShow{Query: query, Via: rel}
+		tabs = append(tabs, out)
 	}
 	for query, as := range anchors {
 		q := r.Queries[query]
 		q.Anchors = append(q.Anchors, as...)
 		r.Queries[query] = q
 	}
-	r.Screens["item_"+id] = screen{Title: p.Label, Icon: p.Icon, For: p.EntityType, Open: open, Badge: p.Badge, Tabs: tabs}
-	if p.Badge != "" {
-		r.note("page %s: its badge now shows the label of %s instead of the stored value", id, p.Badge)
+	sid := "item_" + id
+	for i := 2; ; i++ {
+		if _, taken := r.Screens[sid]; !taken {
+			break
+		}
+		sid = fmt.Sprintf("item_%s_%d", id, i)
 	}
+	r.Screens[sid] = screen{Title: p.Label, For: p.EntityType, Open: open, Badge: p.Badge, Tabs: tabs}
+	if moved != "" {
+		r.note("page %q: its detail tab %q is now the first tab; the page still opens on %q", id, moved, open)
+	}
+	if p.Badge != "" {
+		r.note("page %q: its badge now shows the label of %q instead of the stored value", id, p.Badge)
+	}
+	return ""
 }
 
-// control is a filter control: on a property or, with a direction from the
-// row, on a relation.
-type control struct {
-	Property, Relation string
-	Incoming           bool
-}
-
-func controlsOf(fcs []uiconf.FilterControl) []control {
-	out := make([]control, 0, len(fcs))
-	for _, fc := range fcs {
-		out = append(out, control{Property: fc.Property, Relation: fc.Relation, Incoming: fc.Direction.IsIncoming()})
+// lostSettings names the settings of p that an item screen has no place for.
+func lostSettings(p uiconf.Page) []string {
+	var out []string
+	add := func(set bool, name string) {
+		if set {
+			out = append(out, name)
+		}
+	}
+	add(p.IsSteps(), "mode: steps")
+	add(p.Icon != "", "icon")
+	add(p.Header != "", "header")
+	add(p.Assign != nil, "assign")
+	add(p.Suggestions != nil, "suggestions")
+	// An item screen opens one tab for every link: the page's first.
+	add(p.ReplacesDetail && len(p.Tabs) > 0 && !p.Tabs[0].Detail, "replaces_detail with another first tab")
+	for _, t := range p.Tabs {
+		in := func(name string) string { return fmt.Sprintf("%s of tab %q", name, t.ID) }
+		add(t.Icon != "", in("icon"))
+		add(t.Permission != "", in("permission"))
+		add(t.Prompt != "", in("prompt"))
+		add(t.Walk, in("walk"))
+		add(t.DoneWhen != "", in("done_when"))
+		add(t.Detail && t.Label != "" && !strings.EqualFold(t.Label, "Details"), in("label"))
 	}
 	return out
-}
-
-func anchor(relation string, incoming bool) uiconf.QueryAnchor {
-	a := uiconf.QueryAnchor{Relation: relation}
-	if incoming {
-		a.Direction = "incoming"
-	}
-	return a
-}
-
-// Apply adds r to the text of app.yaml: the queries at the end, and the
-// sail block under the file's top-level `ui:` key, or under a new one at
-// the end. The rest of the file is kept byte for byte.
-func (r Result) Apply(file []byte) ([]byte, error) {
-	qs, err := marshal(map[string]any{"queries": r.Queries})
-	if err != nil {
-		return nil, err
-	}
-	ss, err := marshal(map[string]any{sailconf.UIName: map[string]any{"version": sailconf.Version, "screens": r.Screens}})
-	if err != nil {
-		return nil, err
-	}
-	text := strings.TrimRight(string(file), "\n") + "\n"
-	sail := indent(string(ss))
-	lines := strings.SplitAfter(text, "\n")
-	if i := slices.IndexFunc(lines, func(l string) bool { return strings.TrimRight(l, " \n") == "ui:" }); i >= 0 {
-		lines = slices.Insert(lines, i+1, sail)
-		text = strings.Join(lines, "")
-	} else {
-		text += "\n" + header + "ui:\n" + sail
-	}
-	return []byte(text + "\n" + header + string(qs)), nil
-}
-
-const header = "# Generated by sail-convert: a query for each list and board, and ui.sail\n" +
-	"# screens that read them by name. Edit freely.\n"
-
-// plainRE matches the strings written without quotes. Anything else, such
-// as "=" (a special value in YAML 1.1) or an expression, is quoted, so
-// every YAML reader takes it as a string.
-var plainRE = regexp.MustCompile(`^[A-Za-z0-9_.][A-Za-z0-9_. -]*$`)
-
-func marshal(v any) ([]byte, error) {
-	var n yaml.Node
-	if err := n.Encode(v); err != nil {
-		return nil, err
-	}
-	quote(&n)
-	var b strings.Builder
-	enc := yaml.NewEncoder(&b)
-	enc.SetIndent(2)
-	if err := enc.Encode(&n); err != nil {
-		return nil, err
-	}
-	err := enc.Close()
-	return []byte(b.String()), err
-}
-
-func indent(s string) string {
-	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
-	for i, l := range lines {
-		lines[i] = "  " + l
-	}
-	return strings.Join(lines, "\n") + "\n"
-}
-
-// quote quotes the string values under n that are not plain.
-func quote(n *yaml.Node) {
-	if n.Kind == yaml.MappingNode {
-		for i := 1; i < len(n.Content); i += 2 {
-			quote(n.Content[i])
-		}
-		return
-	}
-	for _, c := range n.Content {
-		quote(c)
-	}
-	if n.Kind == yaml.ScalarNode && n.Tag == "!!str" && !plainRE.MatchString(n.Value) {
-		n.Style = yaml.DoubleQuotedStyle
-	}
 }

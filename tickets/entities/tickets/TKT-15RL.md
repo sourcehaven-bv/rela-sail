@@ -31,8 +31,8 @@ read and write.
 2. A property the reader may not read gives no fact, no badge and no tone.
 3. An item the reader may not read gives the same answer as a missing item.
 4. A setting that cannot work is refused at load where rela exports what is
-needed to check it; the rest is listed under the remaining risks. A filter of the
-reader is never dropped silently.
+needed to check it; the rest is listed under the remaining risks. A filter on a
+property of the type is never dropped silently, unless its value is blank.
 5. The converter writes only a file whose other settings are unchanged, and names
 every view it leaves as it is.
 
@@ -47,9 +47,9 @@ operator's `app.yaml`. Actors: a signed-in reader; an operator who edits
 
 Inputs: the page path (`/screen/<id>[/<item>[/<tab>]]` and the replaced list and
 board paths); the query values `q`, `sort`, `page`, `cards`, `fold`,
-`filter_<property>`, `world` and `as_of`, which also go on to the tabs of an item
+`filter_<property>`, `scope_page`, `scope_tab`, `anchor`, `world` and `as_of`, which also go on to the tabs of an item
 screen; submits from a screen; `ui.sail:`; the project directory given to
-`sail-convert`, with its schema files and git settings. Outputs: pages, menu, log lines, the converted file.
+`sail-convert`, with its schema files. Outputs: pages, menu, log lines, the converted file.
 
 | Threat | Mitigation | Test |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ screen; submits from a screen; `ui.sail:`; the project directory given to
 | A filter is ignored, so the reader sees more rows than asked for. | A filter without a free param goes to rela, which refuses it. The control is not offered. | `TestQueryReadKeepsLinkFilters` |
 | An empty preset param widens the rows. | Refused at load. | `TestPresetParamValues`, `TestSwitchParams` |
 | A save from a tab gets around the rights of the user. | Saves use the same actions as the configured views, and rela's API as the signed-in user. | `TestACL_TabRefusesAWrite` |
-| An odd key in `ui.sail:` hides a setting from the checks. | Every key is read as text before the checks. | `TestValidateSeesThroughOddKeys` |
+| An odd key in `ui.sail:` hides a setting from the checks. | The checks read every key as the file spells it, as the settings do. | `TestValidateSeesThroughOddKeys`, `TestValidateFindsEveryKey` |
 | One page causes many reads. | Only the open tab is built. Facts are limited to 4. A grouped list keeps its row limit. | `TestValidateRefuses` for the facts limit |
 | The converter damages `app.yaml` or changes which rows show. | It compares the rest of the file before and after, and leaves a view it cannot convert. | `TestLocal_ConvertedProjectShowsTheSameRows`, `TestLocal_OpenRefusesABadConversion`, `TestApplyRefusesOddLineBreaks`, `apply_test.go` |
 | A crafted `app.yaml` or schema makes the converter read other files or write control characters to the terminal. | An include path cannot point outside the project directory; a symbolic link inside it is followed. Names are quoted in notes, and control characters in errors are replaced. | `TestLoadSchemaStaysInTheProject`, `TestConvertSkips`; the replacement in errors has no test |

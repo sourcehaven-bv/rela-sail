@@ -431,3 +431,14 @@ func TestLoadSchemaStaysInTheProject(t *testing.T) {
 		}
 	}
 }
+
+// rela reads an include with a leading slash from the project directory.
+func TestLoadSchemaSlashInclude(t *testing.T) {
+	s, err := LoadSchema(fstest.MapFS{
+		"schema.yaml": {Data: []byte("includes: [/shared.yaml]\n")},
+		"shared.yaml": {Data: []byte("entities: {task: {}}\n")},
+	})
+	if err != nil || s.typeName("task") != "task" {
+		t.Errorf("types = %v, %v", s.types, err)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 
@@ -38,6 +39,9 @@ func (r Result) Apply(file []byte) ([]byte, error) {
 	}
 	if len(r.Queries) == 0 {
 		queries = ""
+	}
+	if !utf8.Valid(file) {
+		return nil, errors.New("the file is not UTF-8, so it cannot be edited")
 	}
 	if oddBreak.Match(bytes.ReplaceAll(file, []byte("\r\n"), []byte("\n"))) {
 		return nil, errors.New("the file has a line break other than LF or CRLF (a lone CR, U+0085, U+2028 or U+2029), " +

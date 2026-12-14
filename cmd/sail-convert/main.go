@@ -19,7 +19,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -115,7 +114,7 @@ func replace(dir, from, path string, out []byte, stderr io.Writer) error {
 		return err
 	}
 	if from != path {
-		if err := rename(dir, from, path, stderr); err != nil {
+		if err := rename(from, path, stderr); err != nil {
 			return err
 		}
 		if target, err = filepath.EvalSymlinks(path); err != nil {
@@ -125,14 +124,9 @@ func replace(dir, from, path string, out []byte, stderr io.Writer) error {
 	return os.Rename(tmp.Name(), target)
 }
 
-// rename moves data-entry.yaml to app.yaml, with git when the project is a
-// git checkout so history follows the file. It turns off the programs that the
-// checkout's own git settings could run.
-func rename(dir, from, path string, stderr io.Writer) error {
-	if exec.Command("git", "-C", dir, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "mv", "data-entry.yaml", "app.yaml").Run() == nil {
-		_, _ = fmt.Fprintln(stderr, "renamed data-entry.yaml to app.yaml (git mv)")
-		return nil
-	}
+// rename moves data-entry.yaml to app.yaml. It does not use git, which could
+// run programs that the project's own git settings name.
+func rename(from, path string, stderr io.Writer) error {
 	if err := os.Rename(from, path); err != nil {
 		return err
 	}

@@ -96,6 +96,13 @@ func TestApplyNothing(t *testing.T) {
 // YAML counts these as line breaks, so line numbers would point elsewhere.
 func TestApplyRefusesOddLineBreaks(t *testing.T) {
 	r := convert(t, "lists: {open: {entity_type: task}}")
+	utf16 := []byte{0xff, 0xfe}
+	for _, c := range "title: \"a\u2028b\"\nui: {}\n" {
+		utf16 = append(utf16, byte(c), byte(c>>8))
+	}
+	if _, err := r.Apply(utf16); err == nil {
+		t.Error("a UTF-16 file was edited")
+	}
 	for _, br := range []string{"\u2028", "\u2029", "\u0085", "\r"} {
 		for _, file := range []string{"title: \"a" + br + "b\"\nui: {}\n", "# a" + br + "b\nui: {}\n"} {
 			if _, err := r.Apply([]byte(file)); err == nil {
@@ -113,7 +120,7 @@ func TestApplyLargeFile(t *testing.T) {
 	}
 	r := convert(t, b.String())
 	out, err := r.Apply([]byte(b.String()))
-	if err != nil || len(r.Queries) != 3000 || !strings.HasPrefix(string(out), b.String()) {
+	if err != nil || len(r.Queries) != 3000 || !strings.HasPrefix(string(out), b.String()) || len(out) > 10*b.Len() {
 		t.Fatalf("%d queries, %d bytes, %v", len(r.Queries), len(out), err)
 	}
 }

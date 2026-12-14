@@ -117,7 +117,7 @@ go run ./cmd/sail-convert /path/to/project          # prints the result
 go run ./cmd/sail-convert -write /path/to/project   # replaces app.yaml
 ```
 
-`-write` also renames `data-entry.yaml` to `app.yaml`. Commit the project first,
+`-write` also renames `data-entry.yaml` to `app.yaml`. It does not use git. Commit the project first,
 and run `rela validate` afterwards.
 
 - Each list and board gets a query and a screen that replaces it. Its address and

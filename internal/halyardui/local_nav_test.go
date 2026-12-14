@@ -397,3 +397,32 @@ kanbans:
 		})
 	}
 }
+
+// A menu entry for a replacement opens the view it replaces, through its
+// query. The screen has no page of its own.
+func TestLocalNav_MenuOpensTheReplacedView(t *testing.T) {
+	h := openProject(t, fixture{
+		dataEntry: navDataEntry + `queries:
+  mine: {entity_type: ticket, filters: [{property: title, operator: "=", value: two}]}
+ui:
+  sail:
+    version: 1
+    screens: {swapped: {title: Swapped, replaces: "list:open", show: {query: mine}}}
+    menu: [{screen: swapped, label: Swapped tickets}]
+`,
+		entities: []testEntity{
+			ent("TKT-1", "ticket", "title", "one", "status", "open"),
+			ent("TKT-2", "ticket", "title", "two", "status", "open"),
+		},
+	}).handler
+	side := halyardPage(h, "/_side", navCaps).Body.String()
+	if !strings.Contains(side, "Swapped tickets") || strings.Contains(side, "/screen/swapped") {
+		t.Errorf("side page = %s", side)
+	}
+	if rows := withoutInputs(decodePage(t, halyardPage(h, "/list/open", navCaps)).Blocks); len(rows) != 1 || rows[0].ID != "TKT-2" {
+		t.Errorf("rows = %+v, want the one of the query", rows)
+	}
+	if rec := halyardPage(h, "/screen/swapped", navCaps); rec.Code != http.StatusNotFound {
+		t.Errorf("/screen/swapped = %d", rec.Code)
+	}
+}

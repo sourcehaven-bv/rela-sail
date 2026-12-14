@@ -177,7 +177,7 @@ func TestUnknownNames(t *testing.T) {
 func TestPresetParamValues(t *testing.T) {
 	for val, want := range map[string]string{
 		"a": "a", "[a, b]": "a,b", "3": "3", "true": "true", "2026-01-31": "2026-01-31", "2026-01-31T00:00:00Z": "2026-01-31T00:00:00Z",
-		"007": "007", "1e6": "1e6", "12345678.0": "12345678.0",
+		"007": "007", "True": "true", "0x7": "7", "+7": "7", "'0x7'": "0x7", "1e6": "1e6", "12345678.0": "12345678.0",
 		"": "!", "null": "!", "''": "!", "[]": "!", "[a, null]": "!", "{1: 2}": "!", "[{1: 2}]": "!", "{x: y}": "!", "[[a]]": "!",
 	} {
 		cfg, sec := parse(t, queries+"\nui:\n  sail:\n    version: 1\n    screens:\n      s: {show: {query: open, as: table, params: {status: "+val+"}}}\n")
@@ -256,5 +256,27 @@ func TestIgnoredSettingsAreRefused(t *testing.T) {
 		if errs := validate(sec, cfg); len(errs) != 1 || !strings.Contains(errs[0], want) {
 			t.Errorf("%s: errors = %v", screen, errs)
 		}
+	}
+}
+
+func TestValidateFindsEveryKey(t *testing.T) {
+	for _, key := range []string{"2026", "007", "0x10", "2026-01-01", "True", "1.50", "&a x"} {
+		cfg, sec := parse(t, queries+"\nui: {sail: {version: 1, types: {"+key+": {facts: [a, b, c, d, e]}}, "+
+			"screens: {"+strings.TrimPrefix(key, "&a ")+": {for: project, show: {as: table}, facts: [a, b, c, d, e]}}}}\n")
+		errs := strings.Join(validate(sec, cfg), "\n")
+		if strings.Count(errs, "at most 4") != 2 || !strings.Contains(errs, ".show: an item") {
+			t.Errorf("key %s: errors = %s", key, errs)
+		}
+	}
+	// A merged block is checked as a written one.
+	cfg, sec := parse(t, queries+`
+ui:
+  sail:
+    version: 1
+    types: {task: &t {facts: [a, b, c, d, e]}, project: {<<: *t}, team: {<<: [*t], facts: [a]}}
+`)
+	errs := strings.Join(validate(sec, cfg), "\n")
+	if !strings.Contains(errs, "types.project.facts: at most 4") || strings.Contains(errs, "types.team") {
+		t.Errorf("merged: errors = %s", errs)
 	}
 }

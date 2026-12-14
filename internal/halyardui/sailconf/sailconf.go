@@ -66,8 +66,10 @@
 package sailconf
 
 import (
+	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -258,8 +260,12 @@ func (s Show) ParamValues() map[string][]string {
 // refuses.
 type Values []string
 
-// UnmarshalYAML keeps the text of each value. Decoding it would change some:
-// 007 to 7, and a date to a time.
+// leadingZero matches a number such as 007, which is more likely a code.
+var leadingZero = regexp.MustCompile(`^0[0-9]+$`)
+
+// UnmarshalYAML keeps the text of each value, since decoding would change a
+// date or 007. Only true, false and whole numbers get the form rela compares
+// with: True is true and 0x7 is 7.
 func (v *Values) UnmarshalYAML(n *yaml.Node) error {
 	nodes := []*yaml.Node{n}
 	if n.Kind == yaml.SequenceNode {
@@ -273,6 +279,15 @@ func (v *Values) UnmarshalYAML(n *yaml.Node) error {
 		text := ""
 		if c.Kind == yaml.ScalarNode && c.ShortTag() != "!!null" {
 			text = strings.TrimSpace(c.Value)
+		}
+		switch tag := c.ShortTag(); {
+		case tag == "!!bool":
+			text = strings.ToLower(text)
+		case tag == "!!int" && !leadingZero.MatchString(text):
+			var i any
+			if c.Decode(&i) == nil {
+				text = fmt.Sprint(i)
+			}
 		}
 		*v = append(*v, text)
 	}
@@ -324,10 +339,11 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		return nil
 	}
 	var decoded any
-	if err := sec.Decode(&decoded); err != nil {
+	var node yaml.Node
+	if err := errors.Join(sec.Decode(&decoded), sec.Decode(&node)); err != nil {
 		return []string{": " + err.Error()}
 	}
-	raw := asMap(textKeys(decoded))
+	raw := asMap(rawValue(&node))
 	errs := uiconf.UnknownKeysIn("", raw, topKeys)
 	errs = append(errs, unknownIn(raw, "types", typeKeys)...)
 	errs = append(errs, unknownIn(raw, "screens", screenKeys)...)
@@ -646,25 +662,48 @@ func checkShow(at string, s Show, queries map[string]uiconf.Query) []string {
 	return append(errs, checkParams(at, s, q)...)
 }
 
-// textKeys is v with every map key as text. A map with a key such as 2026 or
-// true decodes to another Go type, which the checks of the raw block would
-// not see.
-func textKeys(v any) any {
-	switch t := v.(type) {
-	case map[string]any:
-		for k, x := range t {
-			t[k] = textKeys(x)
-		}
-	case map[any]any:
-		out := make(map[string]any, len(t))
-		for k, x := range t {
-			out[fmt.Sprint(k)] = textKeys(x)
+// rawValue is node n as plain data with every key as the file spells it, which
+// is how the typed settings hold it. Decoding to plain data reads a key such as
+// 007 as a number, and the checks of the raw block would not find it. The
+// caller decodes n first: that refuses an alias cycle.
+func rawValue(n *yaml.Node) any {
+	switch n.Kind {
+	case yaml.AliasNode:
+		return rawValue(n.Alias)
+	case yaml.SequenceNode:
+		out := make([]any, len(n.Content))
+		for i, c := range n.Content {
+			out[i] = rawValue(c)
 		}
 		return out
-	case []any:
-		for i, x := range t {
-			t[i] = textKeys(x)
+	case yaml.MappingNode:
+		out := map[string]any{}
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k, v := n.Content[i], n.Content[i+1]
+			if k.Kind == yaml.AliasNode {
+				k = k.Alias
+			}
+			if k.ShortTag() != "!!merge" {
+				out[k.Value] = rawValue(v)
+				continue
+			}
+			from := []any{rawValue(v)}
+			if list, ok := from[0].([]any); ok {
+				from = list
+			}
+			for _, m := range from {
+				for name, x := range asMap(m) {
+					if _, own := out[name]; !own {
+						out[name] = x
+					}
+				}
+			}
 		}
+		return out
+	}
+	var v any
+	if n.Decode(&v) != nil {
+		return n.Value
 	}
 	return v
 }

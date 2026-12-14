@@ -4,7 +4,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -72,28 +71,19 @@ func TestDryRun(t *testing.T) {
 
 func TestWrite(t *testing.T) {
 	for _, name := range []string{"app.yaml", "data-entry.yaml"} {
-		for _, git := range []bool{false, true} {
-			dir := projectDir(t, map[string]string{name: app})
-			if git {
-				for _, args := range [][]string{{"init", "-q"}, {"add", "."}} {
-					if b, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
-						t.Skipf("git %v: %s", args, b)
-					}
-				}
-			}
-			var dry strings.Builder
-			if err := run(dir, false, &dry, io.Discard); err != nil {
-				t.Fatal(err)
-			}
-			if err := run(dir, true, io.Discard, io.Discard); err != nil {
-				t.Fatal(err)
-			}
-			if got := contents(t, dir); len(got) != 2 || got["app.yaml"] != dry.String() {
-				t.Errorf("%s, git %v: files = %v", name, git, got)
-			}
-			if info, err := os.Stat(filepath.Join(dir, "app.yaml")); err != nil || info.Mode().Perm() != 0o600 {
-				t.Errorf("%s: mode = %v, %v", name, info.Mode(), err)
-			}
+		dir := projectDir(t, map[string]string{name: app})
+		var dry strings.Builder
+		if err := run(dir, false, &dry, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		if err := run(dir, true, io.Discard, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		if got := contents(t, dir); len(got) != 2 || got["app.yaml"] != dry.String() {
+			t.Errorf("%s: files = %v", name, got)
+		}
+		if info, err := os.Stat(filepath.Join(dir, "app.yaml")); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("%s: mode = %v, %v", name, info.Mode(), err)
 		}
 	}
 }

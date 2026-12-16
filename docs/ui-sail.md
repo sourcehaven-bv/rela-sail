@@ -90,6 +90,14 @@ Standalone tabs can also embed a configured list or board directly. Omit
 `show` to keep that view's own data selection. This lets a team reuse
 existing views alongside query tabs without declaring another query.
 
+A standalone tab can also open a create form. For example, put
+`- {id: capture, label: Capture, form: create_idea, after_save: triage}` before the review
+tabs below. Use the name of a create form in `forms`. The form keeps
+its field layout and validation. “Create and add another” stays on the tab.
+Set `after_save` to a tab ID on this screen to take the user there after
+a successful save. By default a create reopens the capture tab and an edit
+returns to `details`. Each tab loads separately, so save your changes before switching tabs.
+
 Use `mode: steps` to add Back and Next navigation to a tabbed or item
 screen. Readers can still select any tab directly. The optional Markdown
 `header` stays visible across tabs. Each tab can add its own `prompt`,
@@ -118,6 +126,9 @@ first tab shows the item's details. Each entry of `tabs` has an `id`, an optiona
 - `show` with `via`: the rows of a query that hang on the item over that anchor
   of the query. Add `list: <id>` or `kanban: <id>` to show them as that
   configured view does; `show` then has no `as`, `group` or `fields`.
+- `form: <id>` edits the current item using a configured form for its type.
+  For example, add `- {id: revise, label: Revise, form: edit_project}` to
+  the project screen. The user needs update access to save changes.
 - `dashboard: <id>` or `gantt: <id>`: that configured view, with the item as its
   root.
 

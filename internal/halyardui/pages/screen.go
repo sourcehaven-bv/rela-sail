@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
@@ -351,6 +352,8 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 		embed(url.Values{}, "entity", sc.For, anchor)
 	case kind != "" && anchor == "":
 		embed(url.Values{}, kind, vid)
+	case kind == "form":
+		embed(url.Values{}, "form", vid, anchor)
 	case kind == "dashboard":
 		embed(url.Values{"anchor": {anchor}}, "dashboard", vid)
 	case kind == "gantt":
@@ -392,6 +395,22 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 		p.Blocks = slices.Insert(p.Blocks, 0, stepBar(ctx, tabs, open, nil, tabPath))
 	}
 	pageHeader(ctx, p, sc.Header)
+	// Include the input blocks in the tab's range. The router otherwise
+	// appends them after the tab, outside the active panel.
+	if kind == "form" {
+		placeForms(ctx, in.Target, &inner)
+		// The screen owns the form. Dismissing a task here would leave
+		// the screen, possibly returning to an unrelated page.
+		next := sc.Tabs[open-offset].AfterSave
+		if next == "" {
+			if anchor != "" {
+				next = sailconf.DetailsTab
+			} else {
+				next = tabs[open].ID
+			}
+		}
+		inner.Submit = screenFormSubmit(inner.Submit, viewPath(in.Target, nil, append(base, next)...))
+	}
 	tabMarkup(p, tabs, open, nil)
 	if innerBase != "" {
 		outer := inSpace(in.Target.Space, tabRel(tabs[open]))
@@ -401,7 +420,24 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 		p.Actions = anchorCreateActions(ctx, in, sc.For, anchor, p.Actions)
 	}
 	p.Actions = append(p.Actions, tabActions(langOf(ctx), tabs, open, steps, tabPath)...)
-	return Built{Page: p, Live: append(live, inner.Live...), Submit: inner.Submit}, nil
+	inner.Live = append(live, inner.Live...)
+	return inner, nil
+}
+
+func screenFormSubmit(submit SubmitFunc, next string) SubmitFunc {
+	return func(ctx context.Context, a *halyard.Action, s *halyard.Submit) (*halyard.Outcome, error) {
+		o, err := submit(ctx, a, s)
+		if err == nil && o != nil && o.Outcome == halyard.Stored && o.Dismiss {
+			o.Dismiss = false
+			if o.To == "" {
+				o.To, o.Intent = next, "replace"
+				if o.Focus != "" {
+					o.Warnings = append(o.Warnings, halyard.Problem{Code: "info", Detail: Tf(ctx, "Created %s.", o.Focus)})
+				}
+			}
+		}
+		return o, err
+	}
 }
 
 // Keep a reader's search across lenses of the same query. Never carry

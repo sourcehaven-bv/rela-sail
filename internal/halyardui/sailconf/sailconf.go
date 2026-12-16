@@ -177,12 +177,14 @@ func (c *Config) Replacing(kind, id string) string {
 // configured list or board directly. With Show, that view supplies
 // presentation and the query supplies the rows.
 type Tab struct {
+	AfterSave string `yaml:"after_save"`
 	Prompt    string `yaml:"prompt"`
 	ID        string `yaml:"id"`
 	Label     string `yaml:"label"`
 	Show      Show   `yaml:"show"`
 	Dashboard string `yaml:"dashboard"`
 	Gantt     string `yaml:"gantt"`
+	Form      string `yaml:"form"`
 	List      string `yaml:"list"`
 	Kanban    string `yaml:"kanban"`
 }
@@ -203,6 +205,8 @@ func (t Tab) Presents() (kind, id string) {
 // view the tab shows, or "", "" for a tab that shows a query.
 func (t Tab) Embedded() (kind, id string) {
 	switch {
+	case t.Form != "":
+		return "form", t.Form
 	case t.Dashboard != "":
 		return "dashboard", t.Dashboard
 	case t.Gantt != "":
@@ -316,7 +320,7 @@ var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
 	typeKeys   = []string{"tones", "facts"}
 	screenKeys = []string{"title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge"}
-	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "list", "kanban"}
+	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
 	tones      = []string{"neutral", "info", "active", "waiting", "success", "warning", "danger"}
@@ -419,7 +423,7 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 				if _, exists := asMap(asMap(raw["screens"])[id])["show"]; exists {
 					errs = append(errs, "screens."+id+": set either show or tabs")
 				}
-				errs = append(errs, checkTabs("screens."+id+".tabs", sc.Tabs, cfg, false)...)
+				errs = append(errs, checkTabs("screens."+id+".tabs", sc.Tabs, cfg, "")...)
 				if sc.Open != "" && !slices.ContainsFunc(sc.Tabs, func(t Tab) bool { return t.ID == sc.Open }) {
 					errs = append(errs, fmt.Sprintf("screens.%s.open: %q is not a tab of the screen", id, sc.Open))
 				}
@@ -438,7 +442,7 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		if len(asMap(asMap(asMap(raw["screens"])[id])["show"])) > 0 {
 			errs = append(errs, "screens."+id+".show: an item screen shows its tabs, not a show")
 		}
-		errs = append(errs, checkTabs("screens."+id+".tabs", sc.Tabs, cfg, true)...)
+		errs = append(errs, checkTabs("screens."+id+".tabs", sc.Tabs, cfg, sc.For)...)
 		if sc.Open != "" && sc.Open != DetailsTab && !slices.ContainsFunc(sc.Tabs, func(t Tab) bool { return t.ID == sc.Open }) {
 			errs = append(errs, fmt.Sprintf("screens.%s.open: %q is not a tab of the screen", id, sc.Open))
 		}
@@ -554,7 +558,8 @@ func checkReplaces(at string, sc Screen, cfg *uiconf.Config, replaced map[string
 	return append(errs, checkParams(at+".show", sc.Show, q)...)
 }
 
-func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, item bool) []string {
+func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []string {
+	item := itemType != ""
 	queries := cfg.Queries()
 	var errs []string
 	seen := map[string]bool{DetailsTab: item}
@@ -568,7 +573,7 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, item bool) []string {
 		}
 		seen[t.ID] = true
 		set := 0
-		for _, ok := range []bool{t.Show.Query != "", t.Dashboard != "", t.Gantt != ""} {
+		for _, ok := range []bool{t.Show.Query != "", t.Dashboard != "", t.Gantt != "", t.Form != ""} {
 			if ok {
 				set++
 			}
@@ -580,17 +585,24 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, item bool) []string {
 			set++
 		}
 		if set != 1 {
-			errs = append(errs, tat+": set exactly one of show, dashboard and gantt")
+			errs = append(errs, tat+": set exactly one query, configured view or form")
 			continue
 		}
 		if kind, vid := t.Embedded(); kind != "" {
-			if (kind == "dashboard" || kind == "gantt") && (t.List != "" || t.Kanban != "") {
+			if (kind == "dashboard" || kind == "gantt" || kind == "form") && (t.List != "" || t.Kanban != "") {
 				errs = append(errs, fmt.Sprintf("%s: a %s tab has no list or kanban", tat, kind))
 			}
 			if t.Show.As != "" || t.Show.Via != "" || len(t.Show.Fields) > 0 || len(t.Show.Params) > 0 || t.Show.Group != "" {
 				errs = append(errs, fmt.Sprintf("%s.show: a %s tab has no show", tat, kind))
 			}
-			if _, ok := cfg.ViewEntityType(kind, vid); !ok {
+			if kind == "form" {
+				typ, ok := cfg.FormEntityType(vid)
+				if !ok {
+					errs = append(errs, fmt.Sprintf("%s.form: unknown form %q", tat, vid))
+				} else if item && typ != itemType {
+					errs = append(errs, fmt.Sprintf("%s.form: form %q must edit %s", tat, vid, itemType))
+				}
+			} else if _, ok := cfg.ViewEntityType(kind, vid); !ok {
 				errs = append(errs, fmt.Sprintf("%s.%s: unknown %s %q", tat, kind, kind, vid))
 			}
 			continue
@@ -616,6 +628,11 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, item bool) []string {
 		case anchorsOver(q, t.Show.Via) > 1:
 			errs = append(errs, fmt.Sprintf("%s.show.via: query %q has several anchors over %q, so the direction is unclear",
 				tat, t.Show.Query, t.Show.Via))
+		}
+	}
+	for i, t := range tabs {
+		if t.AfterSave != "" && (t.Form == "" || !seen[t.AfterSave]) {
+			errs = append(errs, fmt.Sprintf("%s[%d].after_save: use an existing tab id on a form tab", at, i))
 		}
 	}
 	return errs

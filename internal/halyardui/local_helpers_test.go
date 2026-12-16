@@ -4,8 +4,9 @@ package halyardui_test
 // project directory opened with rela's public pkg/relaapp and
 // pkg/localbackend, served by the handler rela builds around the UI. They
 // replace the tests that lived in rela's internal/httpapi while the UI was
-// part of rela. Tests of rela's identity binding, ACL, audit and origin
-// checks stay in rela.
+// part of rela. The tests that need rela's ACL, audit, origin check or
+// store watcher run rela's server instead (local_acl_test.go,
+// local_facts_test.go).
 
 import (
 	"bufio"

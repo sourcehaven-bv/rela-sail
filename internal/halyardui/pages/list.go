@@ -458,7 +458,11 @@ func makeList(ctx context.Context, in Input) (*listBuild, string, error) {
 // makeListOf reads and builds the list page of l.
 func makeListOf(ctx context.Context, in Input, l *listDef) (*listBuild, string, error) {
 	t := in.Target
-	path := apiPath(l.restQuery(t.Query, t.Read.World), l.plural)
+	rq := l.restQuery(t.Query, t.Read.World)
+	if !l.grouped() && l.orderedTab(in) {
+		rq.Del("sort")
+	}
+	path := apiPath(rq, l.plural)
 	res, err := getJSON[listRead](ctx, in.API, path)
 	if err != nil {
 		return nil, "", ReadError(err)
@@ -568,6 +572,10 @@ func (lb *listBuild) build() {
 		world: t.Read.World, self: lb.selfPath, query: t.Query, pileIn: lb.pileIn,
 	}
 	manual := l.cfg.Order == "manual" && t.Query.Get("sort") == "" && t.Query.Get("q") == ""
+	if meta := lb.res.Meta.RelationOrder; meta != nil {
+		lb.sub.orderByRelation = movableOrder(l.schema, meta, t)
+		manual = lb.sub.orderByRelation != nil && !l.grouped()
+	}
 	classes := map[string]halyard.Class{}
 	var secs []listSection
 	rows := make([]*v1.Entity, len(lb.res.Data))

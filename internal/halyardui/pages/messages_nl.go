@@ -624,6 +624,8 @@ var nl = map[string]string{
 	"Add group":                     "Groep toevoegen",
 	"Group name…":                   "Groepsnaam…",
 	"Move group earlier":            "Groep naar voren",
+	"Move earlier":                  "Eerder plaatsen",
+	"Move later":                    "Later plaatsen",
 	"Move group later":              "Groep naar achteren",
 	"Renamed":                       "Hernoemd",
 	"Converted":                     "Omgezet",

@@ -17,15 +17,16 @@ const maxBulk = halyard.MaxSubjects
 // listSubmit performs the actions of one built list page, with the rows
 // and their version tokens the build read.
 type listSubmit struct {
-	lang      Lang
-	api       API
-	l         *listDef
-	rows      map[string]*rowEntity
-	order     []string
-	restQuery url.Values
-	world     string
-	query     url.Values
-	self      func(url.Values) string
+	orderByRelation *relationOrder
+	lang            Lang
+	api             API
+	l               *listDef
+	rows            map[string]*rowEntity
+	order           []string
+	restQuery       url.Values
+	world           string
+	query           url.Values
+	self            func(url.Values) string
 	// pileIn is the pile action's input, nil when it is not offered.
 	pileIn *formInput
 }
@@ -279,8 +280,8 @@ func patchField(ctx context.Context, api API, plural string, e *rowEntity, field
 	return Stored(s.Subject, res.Warnings), nil
 }
 
-// move places a row of a manual list before the row in `before`, or at the
-// end when it is empty, in the user's own order.
+// move places a row before another visible row, or after the last visible
+// row. A relation order belongs to the anchor and a manual order to the reader.
 func (ls *listSubmit) move(ctx context.Context, s *halyard.Submit) (*halyard.Outcome, error) {
 	if _, ok := ls.rows[s.Subject]; !ok {
 		return unknownSubject(langOf(ctx), s.Subject), nil
@@ -306,6 +307,9 @@ func (ls *listSubmit) move(ctx context.Context, s *halyard.Submit) (*halyard.Out
 			return Stored(s.Subject, nil), nil
 		}
 		body.After = last
+	}
+	if ls.orderByRelation != nil {
+		return ls.orderByRelation.move(ctx, ls.api, s.Subject, body.Before, body.After)
 	}
 	q := cloneQuery(ls.restQuery)
 	q.Del("page")

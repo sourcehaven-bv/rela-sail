@@ -43,14 +43,19 @@ func addColumnBoard(t *testing.T, canConfigure bool, listed bool) (*configAPI, B
 	if listed {
 		board["columns"] = []any{map[string]any{"value": "open", "label": "Open"}}
 	}
+	schema, ok := configValue("{entities: {ticket: {properties: {status: {type: enum, values: [open, doing], labels: {doing: Bezig}}}}}}")
+	if !ok {
+		t.Fatal("invalid schema fixture")
+	}
+	dataEntry, ok := configValue(json0(map[string]any{"kanbans": map[string]any{"b": board}}))
+	if !ok {
+		t.Fatal("invalid board fixture")
+	}
 	api := &configAPI{fakeAPI: &fakeAPI{schema: navSchema(), gets: map[string]any{
 		rest:          v1.ListResponse{Data: []v1.Entity{ticketRow("T-1", "open", false)}},
 		"/api/v1/_me": map[string]any{"user": "ann", "can_configure": canConfigure},
 		configurePath: map[string]any{"version": "v7",
-			"schema": map[string]any{"entities": map[string]any{"ticket": map[string]any{"properties": map[string]any{
-				"status": map[string]any{"type": "enum", "values": []any{"open", "doing"}, "labels": map[string]any{"doing": "Bezig"}},
-			}}}},
-			"data_entry": map[string]any{"kanbans": map[string]any{"b": board}},
+			"schema": schema, "data_entry": dataEntry,
 		},
 	}}, result: configResult{Saved: true}}
 	cfg := &v1.Config{}
@@ -94,8 +99,8 @@ func TestKanbanAddColumn(t *testing.T) {
 	}
 	d := api.drafts[0]
 	status, _ := mapPath(d["schema"], "entities", "ticket", "properties", "status")
-	if d["base_version"] != "v7" || json0(status["values"]) != `["open","doing","klaar_voor_test"]` ||
-		status["labels"].(map[string]any)["klaar_voor_test"] != "Klaar voor test" || d["data_entry"] != nil {
+	if d["base_version"] != "v7" || json0(configGet(status, "values")) != `["open","doing","klaar_voor_test"]` ||
+		configGet(configGet(status, "labels"), "klaar_voor_test") != "Klaar voor test" || d["data_entry"] != nil {
 
 		t.Errorf("draft = %+v", d)
 	}
@@ -122,7 +127,7 @@ func TestKanbanAddColumn_Listed(t *testing.T) {
 	}
 	d := api.drafts[0]
 	board, _ := mapPath(d["data_entry"], "kanbans", "b")
-	if d["schema"] != nil || json0(board["columns"]) != `[{"label":"Open","value":"open"},{"label":"Bezig","value":"doing"}]` {
+	if d["schema"] != nil || json0(configGet(board, "columns")) != `[{"$m":[["label","Open"],["value","open"]]},{"$m":[["value","doing"],["label","Bezig"]]}]` {
 		t.Errorf("draft = %+v", d)
 	}
 	out = submitOn(t, b, halyard.Submit{Action: actAddCol, Subject: "form:" + actAddCol, Values: map[string]any{"name": "Open"}})

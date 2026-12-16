@@ -34,14 +34,17 @@ func (ec *entityCtx) toolbar(ctx context.Context, pb *pageBuild) {
 				Scope: halyard.Scope{Level: halyard.LevelPage}, To: to, Intent: "task"})
 		}
 	}
-	if ec.in.Config != nil && ec.in.Config.App.HistoryEnabled {
+	side, sideErr := getJSON[v1.SidebarResponse](ctx, ec.in.API, sidebarPath(ec.in.Target.Space))
+	if ec.in.Config != nil && ec.in.Config.App.HistoryEnabled && (sideErr != nil || side.HeaderButtons.History) {
 		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "history", Label: T(ctx, "History"), Key: "h",
 			Scope: halyard.Scope{Level: halyard.LevelPage},
 			To:    inSpace(ec.in.Target.Space, "/history/"+url.PathEscape(ec.typ)+"/"+url.PathEscape(ec.addr))})
 	}
 	ec.exports(ctx, pb)
 	if !ec.past {
-		p.Actions = append(p.Actions, ec.pileAction(ctx))
+		if sideErr != nil || (side.PilesAvailable && side.HeaderButtons.AddToPile) {
+			p.Actions = append(p.Actions, ec.pileAction(ctx))
+		}
 		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "duplicate", Label: T(ctx, "Duplicate"),
 			Scope: halyard.Scope{Level: halyard.LevelPage}, To: ec.duplicateTarget(), Intent: "task"})
 		if ec.e.Actions["delete"] {

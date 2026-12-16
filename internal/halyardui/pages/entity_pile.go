@@ -25,6 +25,9 @@ func (ec *entityCtx) pileAction(ctx context.Context) halyard.Action {
 	var choices []choice
 	if pl, err := getJSON[v1.PileList](ctx, ec.in.API, "/api/v1/_piles"); err == nil {
 		for _, p := range pl.Piles {
+			if p.Locked {
+				continue
+			}
 			choices = append(choices, choice{Value: p.ID, Label: orStr(p.Name, p.ID)})
 		}
 	}

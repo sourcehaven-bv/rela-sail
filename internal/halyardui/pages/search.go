@@ -36,6 +36,9 @@ func buildSearch(ctx context.Context, in Input) (Built, error) {
 	// keep is the query that every page of this search carries.
 	keep := func() url.Values {
 		v := url.Values{"q": {q}}
+		if t.Read.World != "" {
+			v.Set("world", t.Read.World)
+		}
 		if typ != "" {
 			v.Set("type", typ)
 		}
@@ -77,7 +80,18 @@ func buildSearch(ctx context.Context, in Input) (Built, error) {
 	if !t.Query.Has("limit") {
 		leadText(p, "lead:count", T(ctx, "Results"), searchCount(langOf(ctx), res.Meta.Total, res.Meta.Capped))
 	}
-	for _, e := range res.Data {
+	stacks := listSubmit{api: in.API, lang: in.Lang, rows: map[string]*rowEntity{}}
+	if !t.Query.Has("limit") && len(res.Data) > 0 {
+		side, err := getJSON[v1.SidebarResponse](ctx, in.API, sidebarPath(t.Space))
+		if err == nil && side.PilesAvailable && side.ListButtons.AddToPile {
+			stacks.pileIn = stackInput(ctx, in.API)
+		}
+	}
+	if a := stackAction(in, stacks.pileIn, &halyard.Target{Selector: map[string]string{"type": vocab.TypeRecordV1}}); a != nil {
+		p.Classes = map[string]halyard.Class{"hit": {Select: "hit", Actions: []string{"pile"}}}
+		p.Actions = append(p.Actions, *a)
+	}
+	for i, e := range res.Data {
 		label := e.Type
 		if schema != nil {
 			if d, ok := schema.Entities[e.Type]; ok && d.Label != "" {
@@ -88,8 +102,13 @@ func buildSearch(ctx context.Context, in Input) (Built, error) {
 			{Field: "type", Label: T(ctx, "Type"), Value: label},
 		}}
 		id := e.Type + "/" + e.ID
-		p.Blocks = append(p.Blocks, row.block(id, orStr(e.Title, e.ID)))
-		open := navAction("open:"+id, T(ctx, "Open"), id, inSpace(t.Space, entityHref(e.Type, e.ID)))
+		hit := row.block(id, orStr(e.Title, e.ID))
+		if stacks.pileIn != nil {
+			hit.Class = "hit"
+			stacks.rows[id] = &res.Data[i]
+		}
+		p.Blocks = append(p.Blocks, hit)
+		open := navAction("open:"+id, T(ctx, "Open"), id, viewPath(t, nil, "entity", e.Type, rowAddr(&e)))
 		if !t.Query.Has("limit") {
 			// The search page opens a hit in the inspector; the shell's
 			// palette (with limit) jumps to it as a screen.
@@ -118,7 +137,11 @@ func buildSearch(ctx context.Context, in Input) (Built, error) {
 	}
 	// rela runs the search in the reader's scope, so its own path is safe
 	// to watch: a hidden write neither matches nor counts.
-	return Built{Page: withPanel(p, t), Live: []uihost.LiveSub{{Key: "search", Path: path}}}, nil
+	b := Built{Page: withPanel(p, t), Live: []uihost.LiveSub{{Key: "search", Path: path}}}
+	if stacks.pileIn != nil {
+		b.Submit = stacks.submit
+	}
+	return b, nil
 }
 
 // searchCount is the result count line: "1 result", "19 results", or

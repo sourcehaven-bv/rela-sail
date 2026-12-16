@@ -224,6 +224,9 @@ func (v Values) Text(typ, name string, val any) string {
 			return id
 		}
 	case string:
+		if ok && p.Type == "rrule" {
+			return shownRecurrence(v.lang, t)
+		}
 		if ok && isDateType(p.Type) {
 			return shownDate(v.lang, t)
 		}

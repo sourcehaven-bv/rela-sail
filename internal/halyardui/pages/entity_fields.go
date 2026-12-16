@@ -61,10 +61,10 @@ func kindOf(schema *v1.Schema, prop v1.PropertyDef, widget string) propKind {
 		return kindDateTime
 	case "integer", "int", "number", "float", "decimal", "money", "duration":
 		return kindNumber
-	case "text", "markdown":
+	case "text", "markdown", "rrule":
 		return kindLongText
 	}
-	if widget == "textarea" || widget == "markdown" {
+	if widget == "textarea" || widget == "markdown" || widget == "rrule" {
 		return kindLongText
 	}
 	return kindText
@@ -117,6 +117,9 @@ func displayValue(l Lang, schema *v1.Schema, prop v1.PropertyDef, v any) string 
 		if slices.Contains(values, s) {
 			return valueLabel(schema, prop, s)
 		}
+		if prop.Type == "rrule" {
+			return shownRecurrence(l, s)
+		}
 		if isDateType(prop.Type) {
 			return shownDate(l, s)
 		}
@@ -161,7 +164,9 @@ func fieldInput(l Lang, schema *v1.Schema, name string, prop v1.PropertyDef, wid
 		in.Type, in.Value = "text", stringValue(v)
 	case kindLongText:
 		in.Type, in.Value = "longtext", stringValue(v)
-		if prop.Type == "markdown" || widget == "markdown" {
+		if prop.Type == "rrule" || widget == "rrule" {
+			in.Format = "x-rrule"
+		} else if prop.Type == "markdown" || widget == "markdown" {
 			in.Format = formatMarkdown
 		}
 	case kindLines:

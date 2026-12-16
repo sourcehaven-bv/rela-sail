@@ -569,17 +569,7 @@ func (ec *entityCtx) fieldText(f v1.SectionField) string {
 		return T(ec.in, "None")
 	}
 	prop := ec.def.Properties[f.Property]
-	vals := propValues(ec.schema, prop)
-	out := make([]string, 0, len(f.Values))
-	for _, v := range f.Values {
-		if slices.Contains(vals, v) {
-			v = valueLabel(ec.schema, prop, v)
-		} else if isDateType(prop.Type) {
-			v = shownDate(ec.in.Lang, v)
-		}
-		out = append(out, v)
-	}
-	return strings.Join(out, ", ")
+	return displayValue(ec.in.Lang, ec.schema, prop, f.Values)
 }
 
 // bodyBlock is the Markdown body as text@1. The edit action is a block
@@ -864,17 +854,7 @@ func (ec *entityCtx) tableRow(prefix string, row v1.ViewRow, cols []v1.ViewColum
 // with enum values as their labels and dates in the reader's language.
 func (ec *entityCtx) shownValues(typ, name string, values []string) string {
 	prop := ec.schema.Entities[typ].Properties[name]
-	enum := propValues(ec.schema, prop)
-	out := make([]string, 0, len(values))
-	for _, v := range values {
-		if slices.Contains(enum, v) {
-			v = valueLabel(ec.schema, prop, v)
-		} else if isDateType(prop.Type) {
-			v = shownDate(ec.in.Lang, v)
-		}
-		out = append(out, v)
-	}
-	return strings.Join(out, ", ")
+	return displayValue(ec.in.Lang, ec.schema, prop, values)
 }
 
 func cmpOr(a, b string) string {

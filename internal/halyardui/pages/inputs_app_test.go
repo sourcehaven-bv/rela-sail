@@ -93,3 +93,19 @@ func TestExternalRefInput(t *testing.T) {
 		t.Error("an external ref is no autosave input")
 	}
 }
+
+func TestRecurrenceField(t *testing.T) {
+	const raw = "DTSTART:20261221T000000Z\nFREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE"
+	prop := v1.PropertyDef{Type: "rrule"}
+	in, ok := fieldInput(LangNL, nil, "repeat", prop, "", raw, nil, nil)
+	if !ok || in.Value != raw || in.Type != "longtext" || in.Format != "x-rrule" {
+		t.Fatalf("rrule input: %+v", in)
+	}
+	if got := displayValue(LangNL, nil, prop, raw); got != "Elke 2 weken · ma, wo · vanaf 21 dec 2026" {
+		t.Errorf("schedule = %q", got)
+	}
+	const custom = "FREQ=WEEKLY;COUNT=4"
+	if got := displayValue(LangNL, nil, prop, custom); got != custom {
+		t.Errorf("lost constraints: %q", got)
+	}
+}

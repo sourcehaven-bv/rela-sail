@@ -277,6 +277,9 @@ func buildBoardOf(ctx context.Context, in Input, b *boardDef) (Built, error) {
 	}
 	res := &full.ListResponse
 	live := []uihost.LiveSub{{Key: "cards", Path: livePathOf(rq, b.plural)}}
+	if path := b.readCardOrder(ctx, in, rq, res); path != "" {
+		live = append(live, uihost.LiveSub{Key: "order", Path: path})
+	}
 	if b.rel != "" {
 		targetLive, terr := b.loadTargets(ctx, in)
 		if terr != nil {
@@ -450,6 +453,12 @@ func (kb *boardBuild) build() *halyard.Page {
 	for i := range kb.res.Data {
 		rows[kb.res.Data[i].ID] = &kb.res.Data[i]
 	}
+	kb.sub.order = movableOrder(b.schema, kb.res.Meta.RelationOrder, kb.in.Target)
+	if kb.sub.order != nil {
+		kb.sub.neighbors = map[string][2]string{}
+		kb.sub.cardLane = map[string]string{}
+		kb.sub.last = map[string]string{}
+	}
 	groups := kb.groupOf()
 	cols := b.lanes(b.col, b.board.Columns)
 	if b.plainWall() {
@@ -500,6 +509,7 @@ func (kb *boardBuild) build() *halyard.Page {
 				}
 				if n := len(p.Blocks); n > first {
 					m.Start, m.End = p.Blocks[first].ID, p.Blocks[n-1].ID
+					kb.orderLane(id, p.Blocks[first:n], classes)
 				}
 			}
 			m.Props = lane.Encode()
@@ -514,6 +524,7 @@ func (kb *boardBuild) build() *halyard.Page {
 			p.Markup = slices.Insert(p.Markup, groupStart, grp)
 		}
 	}
+	kb.orderActions(p)
 	if len(classes) > 0 {
 		p.Classes = classes
 	}
@@ -641,7 +652,13 @@ func (kb *boardBuild) card(e *rowEntity, col string, classes map[string]halyard.
 	if e.Versions != nil {
 		block.V = e.Versions.Properties
 	}
-	if b.plainWall() || !allowed(e, "update") || (b.col != "" && !fieldWritable(e, b.col)) {
+	if b.plainWall() {
+		if kb.sub.order != nil {
+			block.Class = classFor(classes, []string{"open"}, nil, true, b.typ)
+		}
+		return block
+	}
+	if !allowed(e, "update") || (b.col != "" && !fieldWritable(e, b.col)) {
 		return block
 	}
 	drop := []string{"*"}
@@ -661,7 +678,7 @@ func (kb *boardBuild) card(e *rowEntity, col string, classes map[string]halyard.
 	}
 	key := strings.Join(drop, ",")
 	for id, c := range classes {
-		if strings.Join(c.Drop, ",") == key {
+		if len(c.Actions) == 0 && strings.Join(c.Drop, ",") == key {
 			block.Class = id
 			return block
 		}
@@ -804,13 +821,22 @@ func (kb *boardBuild) actions(p *halyard.Page, truncated bool) {
 			p.Actions = append(p.Actions, pageNav(link.id, T(kb.in, link.label), self(q)))
 		}
 		truncated = false
-	} else {
-		touches := []string{b.groupKey()}
+	}
+	if !b.plainWall() || kb.sub.order != nil {
+		var touches []string
+		if !b.plainWall() {
+			touches = []string{b.groupKey()}
+		}
 		if b.swim != "" {
 			touches = append(touches, b.swim)
 		}
+		var props map[string]any
+		if kb.sub.order != nil {
+			props = map[string]any{"order": "manual"}
+		}
 		p.Actions = append(p.Actions, halyard.Action{
-			ID: "move", Label: T(kb.in, "Move"), Kind: halyard.KindSubmit, Touches: touches, Many: true,
+			Props: props,
+			ID:    "move", Label: T(kb.in, "Move"), Kind: halyard.KindSubmit, Touches: touches, Many: !b.plainWall(),
 			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
 				Target: &halyard.Target{Selector: map[string]string{"kind": vocab.TypeGroupV1}}},
 		})
@@ -929,12 +955,15 @@ func (kb *boardBuild) laneCreateActions(p *halyard.Page) {
 
 // boardSubmit performs the actions of one built board.
 type boardSubmit struct {
-	wall  map[string]wallChange
-	api   API
-	b     *boardDef
-	rows  map[string]*rowEntity
-	lanes map[string][2]string // lane id to column and swimlane value
-	world string
+	order          *relationOrder
+	neighbors      map[string][2]string
+	cardLane, last map[string]string
+	wall           map[string]wallChange
+	api            API
+	b              *boardDef
+	rows           map[string]*rowEntity
+	lanes          map[string][2]string // lane id to column and swimlane value
+	world          string
 }
 
 func (bs *boardSubmit) submit(ctx context.Context, a *halyard.Action, s *halyard.Submit) (*halyard.Outcome, error) {
@@ -942,9 +971,25 @@ func (bs *boardSubmit) submit(ctx context.Context, a *halyard.Action, s *halyard
 		return w.submit(ctx, bs.api, s)
 	}
 	switch a.ID {
+	case cardEarlier, cardLater:
+		pair := bs.neighbors[s.Subject]
+		if a.ID == cardEarlier && pair[0] != "" {
+			return bs.order.move(ctx, bs.api, s.Subject, pair[0], "")
+		}
+		if a.ID == cardLater && pair[1] != "" {
+			return bs.order.move(ctx, bs.api, s.Subject, "", pair[1])
+		}
+		return unknownSubject(langOf(ctx), s.Subject), nil
 	case "move":
+		if bs.b.plainWall() {
+			before, _ := s.Values["before"].(string)
+			return bs.dropAt(ctx, s, before)
+		}
 		if len(s.Subjects) > 0 {
 			return bs.moveMany(ctx, s)
+		}
+		if before, ok := s.Values["before"].(string); ok && bs.order != nil {
+			return bs.dropAt(ctx, s, before)
 		}
 		return bs.move(ctx, s)
 	case actAddGroup:

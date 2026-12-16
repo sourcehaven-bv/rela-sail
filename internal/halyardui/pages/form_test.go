@@ -12,6 +12,7 @@ import (
 
 	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
@@ -453,4 +454,25 @@ func markupOf(p *halyard.Page, id string) *halyard.Markup {
 		}
 	}
 	return nil
+}
+
+func TestFormPlaceholder(t *testing.T) {
+	cfg := testConfig()
+	for i, field := range cfg.Forms["new_ticket"].Fields {
+		if field.Property == "title" {
+			cfg.Forms["new_ticket"].Fields[i].Placeholder = "Example title"
+			cfg.Forms["new_ticket"].Fields[i].Help = "Keep it short"
+		}
+	}
+	b := formBuild(t, newFakeAPI(), cfg, context.Background(), "/form/new_ticket")
+	for _, block := range b.Page.Blocks {
+		if block.ID == formID("save")+":p:title" {
+			in, _, ok := baseline.DecodeInputV1(block.Props)
+			if !ok || in.Placeholder != "Example title" || in.Help != "Keep it short" || in.Value != "" {
+				t.Fatalf("title input = %+v, decoded = %v", in, ok)
+			}
+			return
+		}
+	}
+	t.Fatal("missing title")
 }

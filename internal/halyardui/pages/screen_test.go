@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"gopkg.in/yaml.v3"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
@@ -287,5 +288,23 @@ func TestNamedReadEscapes(t *testing.T) {
 	want := url.Values{"query_id": {"open"}, "via": {"0"}, "context": {n.context}, "p.state": {"a&p.mine=true"}, "q": {"z&via=1"}}
 	if got.Path != "/api/v1/tickets" || got.Query().Encode() != want.Encode() {
 		t.Errorf("read = %s", got)
+	}
+}
+
+func TestScreenFormNavigation(t *testing.T) {
+	for _, tc := range []struct {
+		out  halyard.Outcome
+		want string
+	}{
+		{halyard.Outcome{Outcome: halyard.Stored, Dismiss: true}, "/screen/work/list"},
+		{halyard.Outcome{Outcome: halyard.Stored, To: "/form/new?keep=x"}, "/form/new?keep=x"},
+		{halyard.Outcome{Outcome: halyard.Stored, To: "/entity/task/A", Dismiss: true}, "/entity/task/A"},
+		{halyard.Outcome{}, ""},
+	} {
+		submit := screenFormSubmit(func(context.Context, *halyard.Action, *halyard.Submit) (*halyard.Outcome, error) { return &tc.out, nil }, "/screen/work/list")
+		got, err := submit(context.Background(), nil, nil)
+		if err != nil || got.To != tc.want || got.Dismiss {
+			t.Fatalf("outcome = %+v, %v, want %q", got, err, tc.want)
+		}
 	}
 }

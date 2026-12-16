@@ -439,6 +439,7 @@ func (fc *formCtx) stepInputs(st formStep) {
 		if fc.e != nil && !writable(fc.e, f.property) {
 			continue
 		}
+		in.Placeholder = f.placeholder
 		in.Name, in.Help, in.Span = name, formGuidance(f.help, in.Help), f.span
 		if f.label != "" {
 			in.Label = f.label

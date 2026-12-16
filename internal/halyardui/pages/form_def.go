@@ -32,11 +32,11 @@ type formStep struct {
 }
 
 type formField struct {
-	span                               int
-	property, label, help, widget, def string
-	required                           *bool
-	hidden                             bool
-	transitions                        map[string][]string
+	span                                            int
+	property, label, help, widget, def, placeholder string
+	required                                        *bool
+	hidden                                          bool
+	transitions                                     map[string][]string
 	// keep carries the value into the next create of "Create and add
 	// another" (keep_on_add_another).
 	keep bool
@@ -88,7 +88,7 @@ func configForm(cfg *v1.Config, id string) (formDef, bool) {
 	top := conv("", "",
 		fieldsOf(len(f.Fields), func(i int) formField {
 			x := f.Fields[i]
-			return formField{property: x.Property, label: x.Label, help: formGuidance(x.Help, x.Hint, x.Placeholder), span: int(x.Span), widget: x.Widget, def: x.Default,
+			return formField{property: x.Property, label: x.Label, help: formGuidance(x.Help, x.Hint), placeholder: x.Placeholder, span: int(x.Span), widget: x.Widget, def: x.Default,
 				required: x.Required, hidden: x.Hidden, transitions: x.Transitions, keep: x.KeepOnAddAnother}
 		}), nil)
 	for _, r := range f.Relations {
@@ -103,7 +103,7 @@ func configForm(cfg *v1.Config, id string) (formDef, bool) {
 		s := conv(st.Title, st.Description,
 			fieldsOf(len(st.Fields), func(i int) formField {
 				x := st.Fields[i]
-				return formField{property: x.Property, label: x.Label, help: formGuidance(x.Help, x.Hint, x.Placeholder), span: int(x.Span), widget: x.Widget, def: x.Default,
+				return formField{property: x.Property, label: x.Label, help: formGuidance(x.Help, x.Hint), placeholder: x.Placeholder, span: int(x.Span), widget: x.Widget, def: x.Default,
 					required: x.Required, hidden: x.Hidden, transitions: x.Transitions, keep: x.KeepOnAddAnother}
 			}), nil)
 		for _, r := range st.Relations {

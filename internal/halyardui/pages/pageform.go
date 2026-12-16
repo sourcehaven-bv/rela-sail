@@ -41,9 +41,10 @@ type formInput struct {
 	Readonly bool
 	// Value is the initial value: a string, bool, number, or a list of
 	// strings for multichoice.
-	Value   any
-	Choices []choice
-	Help    string
+	Value       any
+	Choices     []choice
+	Help        string
+	Placeholder string
 	// Hints (core 6.5.3). Advisory only: the server checks every value.
 	Min, Max, Step       *float64
 	MinLength, MaxLength int
@@ -202,7 +203,7 @@ func formID(action string) string { return "form:" + action }
 // inputBlock is the halyard.input@1 block of in, with id.
 func inputBlock(id string, in formInput) halyard.Block {
 	p := baseline.InputV1{Name: in.Name, Input: in.Type, Required: in.Required, Readonly: in.Readonly,
-		Choices: in.Choices, Help: in.Help, Pattern: in.Pattern, Source: in.Source, Format: in.Format,
+		Choices: in.Choices, Help: in.Help, Placeholder: in.Placeholder, Pattern: in.Pattern, Source: in.Source, Format: in.Format,
 		MinLength: int64(in.MinLength), MaxLength: int64(in.MaxLength),
 		Min: numberHint(in.Min), Max: numberHint(in.Max), Step: numberHint(in.Step)}
 	if p.Choices == nil {

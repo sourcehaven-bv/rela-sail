@@ -41,7 +41,7 @@ func autosaveKind(k propKind) bool {
 // autoInput reports whether section field f is a live input of the form:
 // a writable, readable property of an autosave kind.
 func (ec *entityCtx) autoInput(f v1.SectionField) (fieldRef, bool) {
-	if f.Property == "" || f.Inaccessible || f.Relation != "" || !ec.editable(f.Property) {
+	if f.Property == "" || f.Inaccessible || f.Relation != "" || f.Render == "display" || !ec.editable(f.Property) {
 		return fieldRef{}, false
 	}
 	prop, ok := ec.def.Properties[f.Property]

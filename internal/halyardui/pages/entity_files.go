@@ -51,7 +51,7 @@ func (ec *entityCtx) fileBlocks(pb *pageBuild, i int, f v1.SectionField) []halya
 	}
 	head := halyard.Block{ID: id, Type: baseline.TypeEntryV1, Label: f.Label,
 		Props: baseline.EntryV1{Fields: []baseline.Field{}, Text: strings.TrimSpace(text)}.Encode()}
-	editable := !ec.past && ec.e.Actions["update"]
+	editable := f.Render != "display" && !ec.past && ec.e.Actions["update"]
 	if editable && (prop.Max == nil || len(files) < *prop.Max) {
 		act := actAttach + ":" + f.Property
 		head.Class = id

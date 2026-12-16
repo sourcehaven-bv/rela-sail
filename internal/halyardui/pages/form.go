@@ -209,6 +209,20 @@ func (fc *formCtx) loadPrefill(ctx context.Context, extra map[string]any) error 
 			return ReadError(err)
 		}
 		for k, v := range e.Properties {
+			// A new record owns its own files and external references and
+			// enters its state machine at the initial state.
+			switch fc.def.Properties[k].Type {
+			case "file", "external_ref":
+				continue
+			}
+			if e.Transitions != nil {
+				if _, machine := (*e.Transitions)[k]; machine {
+					continue
+				}
+			}
+			if fc.in.Config != nil && !fc.in.Config.EntityViews[fc.d.typ].Duplicate.CarriesProperty(k) {
+				continue
+			}
 			fc.prefill[inProp+k] = v
 		}
 		fc.prefill[inContent] = e.Content
@@ -280,6 +294,9 @@ func (fc *formCtx) copyLinks(ctx context.Context, src string) []string {
 			continue
 		}
 		for _, t := range rels[key] {
+			if t.ID == strings.SplitN(src, "@", 2)[0] {
+				continue
+			}
 			out = append(out, relPrefill(fc.schema, rel, t.Direction == "incoming", t.Type, t.ID))
 		}
 	}

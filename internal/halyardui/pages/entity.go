@@ -237,6 +237,7 @@ func (ec *entityCtx) page(ctx context.Context) *pageBuild {
 		ec.comments, ec.hasComments = readComments(ctx, ec.in.API, ec.typ, ec.addr)
 	}
 	ec.sections(pb)
+	ec.mentionedBy(ctx, pb)
 	ec.changesSection(ctx, pb)
 	if commentable {
 		ec.commentsTab(ctx, pb)
@@ -472,7 +473,7 @@ func (ec *entityCtx) longTextBlock(pb *pageBuild, i int, f v1.SectionField) haly
 	id := "prop:" + ec.sectionKey(i) + ":" + f.Property
 	b := halyard.Block{ID: id, Type: vocab.TypeTextV1, Label: f.Label,
 		Props: vocab.TextV1{Text: text, Markdown: text}.Encode()}
-	if ec.editable(f.Property) && pb.addField(ec, f.Property, f.Widget) {
+	if f.Render != "display" && ec.editable(f.Property) && pb.addField(ec, f.Property, f.Widget) {
 		b.Class = id
 		pb.page.Classes[id] = halyard.Class{Edit: []string{f.Property}}
 		if t := ec.versions()[f.Property]; t != "" {
@@ -514,7 +515,7 @@ func (ec *entityCtx) propertiesBlock(pb *pageBuild, i int, s v1.ViewSection) (ha
 			bf.Field = f.Property
 			vals.Decorate(ec.typ, f.Property, ec.e.Properties[f.Property], &lk)
 		}
-		if bf.Field != "" && ec.editable(f.Property) && pb.addField(ec, f.Property, f.Widget) {
+		if bf.Field != "" && f.Render != "display" && ec.editable(f.Property) && pb.addField(ec, f.Property, f.Widget) {
 			edit = append(edit, f.Property)
 			if t := ec.versions()[f.Property]; t != "" {
 				v[f.Property] = t
@@ -942,4 +943,56 @@ func (ec *entityCtx) fieldActions(pb *pageBuild) {
 func errBadValue(l Lang, subject, name string, err error) *halyard.Outcome {
 	return Refused(halyard.Problem{Code: halyard.CodeInvalid, Path: "/values/" + name, Subject: subject,
 		Detail: Tf(l, "The value is not valid: %v.", err)})
+}
+
+// mentionedBy follows rela's cursor even on a short or empty page. The
+// server suppresses this panel when a configured traversal replaces it.
+func (ec *entityCtx) mentionedBy(ctx context.Context, pb *pageBuild) {
+	t := ec.in.Target
+	if ec.view == nil || ec.view.HideMentionedByPanel || t.Read.AsOf != "" {
+		return
+	}
+	cursor := t.Query.Get("mentions_after")
+	q := url.Values{}
+	if cursor != "" {
+		q.Set("cursor", cursor)
+	}
+	res, err := getJSON[v1.MentionedByResponse](ctx, ec.in.API, viewAPIPath(q, t.Read, ec.plural, ec.addr, "mentioned-by"))
+	if err != nil {
+		return
+	}
+	tab := tabBuild{id: "tab:backlinks", label: T(ctx, "Mentioned by")}
+	for i, m := range res.Items {
+		id := "backlink:" + strconv.Itoa(i)
+		addr := viewAddress(m.ID, m.Face)
+		r := rec{}
+		if !ec.view.HideMentionedByID && m.Title != "" && m.Title != m.ID {
+			r.Key = addr
+		}
+		tab.blocks = append(tab.blocks, r.block(id, orStr(m.Title, m.ID)))
+		if !m.Inaccessible && m.Type != "" {
+			pb.page.Actions = append(pb.page.Actions, navAction("open:"+id, T(ctx, "Open"), id, viewPath(t, nil, "entity", m.Type, addr)))
+		}
+	}
+	if res.Truncated {
+		tab.blocks = append(tab.blocks, noteBlock("backlink:partial", T(ctx, "Some mentions may be missing.")))
+	}
+	link := func(id, label, next string) {
+		q := cloneQuery(t.Query)
+		q.Del("mentions_after")
+		if next != "" {
+			q.Set("mentions_after", next)
+		}
+		tab.blocks = append(tab.blocks, noteBlock(id, label))
+		pb.page.Actions = append(pb.page.Actions, navAction(id, label, id, viewPath(t, q, "entity", ec.typ, ec.addr)))
+	}
+	if cursor != "" {
+		link("backlink:first", T(ctx, "First mentions"), "")
+	}
+	if res.NextCursor != "" {
+		link("backlink:more", T(ctx, "More mentions"), res.NextCursor)
+	}
+	if len(tab.blocks) > 0 {
+		pb.tabs = append(pb.tabs, tab)
+	}
 }

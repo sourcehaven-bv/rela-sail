@@ -134,9 +134,16 @@ func (lb *listBuild) loadPiles(ctx context.Context) {
 	if len(lb.res.Data) == 0 {
 		return
 	}
-	pl, err := getJSON[v1.PileList](ctx, lb.in.API, "/api/v1/_piles")
-	if err != nil {
+	if side, err := getJSON[v1.SidebarResponse](ctx, lb.in.API, sidebarPath(lb.in.Target.Space)); err == nil && (!side.PilesAvailable || !side.ListButtons.AddToPile) {
 		return
+	}
+	lb.pileIn = stackInput(ctx, lb.in.API)
+}
+
+func stackInput(ctx context.Context, api API) *formInput {
+	pl, err := getJSON[v1.PileList](ctx, api, "/api/v1/_piles")
+	if err != nil {
+		return nil
 	}
 	in := formInput{Name: "pile", Label: T(ctx, "Stack"), Type: "choice"}
 	for _, p := range pl.Piles {
@@ -145,19 +152,23 @@ func (lb *listBuild) loadPiles(ctx context.Context) {
 		}
 	}
 	if len(in.Choices) == 0 {
-		return
+		return nil
 	}
 	in.Value = in.Choices[0].Value
-	lb.pileIn = &in
+	return &in
 }
 
 // pileAction is the bulk "Add to stack" action, nil without piles.
 func (lb *listBuild) pileAction(sel *halyard.Target) *halyard.Action {
-	if lb.pileIn == nil {
+	return stackAction(lb.in, lb.pileIn, sel)
+}
+
+func stackAction(in Input, input *formInput, sel *halyard.Target) *halyard.Action {
+	if input == nil {
 		return nil
 	}
-	a := withForm(halyard.Action{ID: "pile", Label: T(lb.in, "Add to stack"), Kind: halyard.KindSubmit,
-		Scope: halyard.Scope{Level: halyard.LevelBlock, Target: sel}, Many: true}, *lb.pileIn)
+	a := withForm(halyard.Action{ID: "pile", Label: T(in, "Add to stack"), Kind: halyard.KindSubmit,
+		Scope: halyard.Scope{Level: halyard.LevelBlock, Target: sel}, Many: true}, *input)
 	return &a
 }
 

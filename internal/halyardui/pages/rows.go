@@ -58,7 +58,7 @@ func (ec *entityCtx) rowsBlocks(pb *pageBuild, i int, f v1.SectionField) []halya
 	cols := rowColumns(def)
 	label := cmpOr(f.Label, propLabel(prop, f.Property))
 	rows := ec.rowsValue(f.Property)
-	editable := ec.editable(f.Property)
+	editable := f.Render != "display" && ec.editable(f.Property)
 	cls := "rows:" + f.Property
 	base := "rows:" + ec.sectionKey(i) + ":" + f.Property + ":"
 	tok := ec.versions()[f.Property]

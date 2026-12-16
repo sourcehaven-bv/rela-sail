@@ -141,11 +141,13 @@ func (c *Config) Tone(typ, prop, value string) string {
 // the tab that opens when the screen's address names none; empty is the
 // details tab.
 type Screen struct {
-	Title string `yaml:"title"`
-	Show  Show   `yaml:"show"`
-	For   string `yaml:"for"`
-	Tabs  []Tab  `yaml:"tabs"`
-	Open  string `yaml:"open"`
+	Header string `yaml:"header"`
+	Mode   string `yaml:"mode"`
+	Title  string `yaml:"title"`
+	Show   Show   `yaml:"show"`
+	For    string `yaml:"for"`
+	Tabs   []Tab  `yaml:"tabs"`
+	Open   string `yaml:"open"`
 	// Facts replace the facts of the type on an item screen; nil keeps
 	// them. Badge is the property whose value follows its title.
 	Facts []string `yaml:"facts"`
@@ -171,11 +173,11 @@ func (c *Config) Replacing(kind, id string) string {
 	return ""
 }
 
-// Tab is one tab of a standalone or item screen. It sets exactly one of Show,
-// Dashboard and Gantt. Dashboard and Gantt name a configured view of
-// app.yaml and use the item as root on item screens. List or Kanban names the
-// configured view whose presentation Show's rows take.
+// Tab is a query or a configured view. A standalone tab can use a
+// configured list or board directly. With Show, that view supplies
+// presentation and the query supplies the rows.
 type Tab struct {
+	Prompt    string `yaml:"prompt"`
 	ID        string `yaml:"id"`
 	Label     string `yaml:"label"`
 	Show      Show   `yaml:"show"`
@@ -197,7 +199,7 @@ func (t Tab) Presents() (kind, id string) {
 	return "", ""
 }
 
-// Embedded is the kind ("dashboard" or "gantt") and id of the configured
+// Embedded is the kind and id of the configured
 // view the tab shows, or "", "" for a tab that shows a query.
 func (t Tab) Embedded() (kind, id string) {
 	switch {
@@ -205,6 +207,8 @@ func (t Tab) Embedded() (kind, id string) {
 		return "dashboard", t.Dashboard
 	case t.Gantt != "":
 		return "gantt", t.Gantt
+	case t.Show.Query == "":
+		return t.Presents()
 	}
 	return "", ""
 }
@@ -311,8 +315,8 @@ const (
 var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
 	typeKeys   = []string{"tones", "facts"}
-	screenKeys = []string{"title", "show", "for", "tabs", "open", "replaces", "facts", "badge"}
-	tabKeys    = []string{"id", "label", "show", "dashboard", "gantt", "list", "kanban"}
+	screenKeys = []string{"title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge"}
+	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
 	tones      = []string{"neutral", "info", "active", "waiting", "success", "warning", "danger"}
@@ -385,6 +389,15 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	fors, replaced := map[string]string{}, map[string]string{}
 	for _, id := range slices.Sorted(maps.Keys(c.Screens)) {
 		sc := c.Screens[id]
+		if sc.Mode != "" && sc.Mode != "tabs" && sc.Mode != "steps" {
+			errs = append(errs, "screens."+id+".mode: choose tabs or steps")
+		}
+		if len(sc.Tabs) == 0 && sc.Mode != "" {
+			errs = append(errs, "screens."+id+".mode: requires tabs")
+		}
+		if sc.Replaces != "" && sc.Header != "" {
+			errs = append(errs, "screens."+id+".header: configure the header on the replaced view")
+		}
 		errs = append(errs, checkFacts("screens."+id, asMap(asMap(raw["screens"])[id])["facts"])...)
 		if sc.For == "" {
 			if sc.Open != "" && len(sc.Tabs) == 0 {
@@ -560,12 +573,18 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, item bool) []string {
 				set++
 			}
 		}
+		if !item && set == 0 && (t.List != "" || t.Kanban != "") {
+			if t.List != "" && t.Kanban != "" {
+				errs = append(errs, tat+": set list or kanban, not both")
+			}
+			set++
+		}
 		if set != 1 {
 			errs = append(errs, tat+": set exactly one of show, dashboard and gantt")
 			continue
 		}
 		if kind, vid := t.Embedded(); kind != "" {
-			if t.List != "" || t.Kanban != "" {
+			if (kind == "dashboard" || kind == "gantt") && (t.List != "" || t.Kanban != "") {
 				errs = append(errs, fmt.Sprintf("%s: a %s tab has no list or kanban", tat, kind))
 			}
 			if t.Show.As != "" || t.Show.Via != "" || len(t.Show.Fields) > 0 || len(t.Show.Params) > 0 || t.Show.Group != "" {

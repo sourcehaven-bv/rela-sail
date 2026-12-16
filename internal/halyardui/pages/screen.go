@@ -300,7 +300,7 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 			return Built{}, server.ErrNotFound
 		}
 		base = append(base, anchor)
-		tabs = append(tabs, v1.SidebarPageTab{ID: sailconf.DetailsTab, Label: T(ctx, "Details")})
+		tabs = append(tabs, v1.SidebarPageTab{ID: sailconf.DetailsTab, Label: orStr(sc.Details.Label, T(ctx, "Details")), Prompt: sc.Details.Prompt})
 	}
 	if strings.Contains(tabSeg, "/") {
 		return Built{}, server.ErrNotFound
@@ -389,10 +389,21 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 		}
 		return viewPath(in.Target, q, append(base, t.ID)...)
 	}
+	// Rendering and step navigation use display order. Keep the original
+	// indexes for lookups into sc.Tabs, which omits the built-in tab.
+	display, active := tabs, open
+	if anchor != "" && sc.Details.After != "" {
+		if i := slices.IndexFunc(tabs, func(t v1.SidebarPageTab) bool { return t.ID == sc.Details.After }); i > 0 {
+			display = slices.Clone(tabs)
+			copy(display[:i], tabs[1:i+1])
+			display[i] = tabs[0]
+			active = slices.IndexFunc(display, func(t v1.SidebarPageTab) bool { return t.ID == tabs[open].ID })
+		}
+	}
 	steps := sc.Mode == "steps"
 	leadText(p, "prompt", T(ctx, "Prompt"), tabs[open].Prompt)
 	if steps && p.Lens == vocab.TypeItemV1 {
-		p.Blocks = slices.Insert(p.Blocks, 0, stepBar(ctx, tabs, open, nil, tabPath))
+		p.Blocks = slices.Insert(p.Blocks, 0, stepBar(ctx, display, active, nil, tabPath))
 	}
 	pageHeader(ctx, p, sc.Header)
 	// Include the input blocks in the tab's range. The router otherwise
@@ -411,7 +422,7 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 		}
 		inner.Submit = screenFormSubmit(inner.Submit, viewPath(in.Target, nil, append(base, next)...))
 	}
-	tabMarkup(p, tabs, open, nil)
+	tabMarkup(p, display, active, nil)
 	if innerBase != "" {
 		outer := inSpace(in.Target.Space, tabRel(tabs[open]))
 		rebaseTab(&inner, innerBase, outer)
@@ -419,7 +430,7 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 	if anchor != "" {
 		p.Actions = anchorCreateActions(ctx, in, sc.For, anchor, p.Actions)
 	}
-	p.Actions = append(p.Actions, tabActions(langOf(ctx), tabs, open, steps, tabPath)...)
+	p.Actions = append(p.Actions, tabActions(langOf(ctx), display, active, steps, tabPath)...)
 	inner.Live = append(live, inner.Live...)
 	return inner, nil
 }

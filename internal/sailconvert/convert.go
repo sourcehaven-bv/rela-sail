@@ -70,17 +70,21 @@ type Result struct {
 
 // screen is sailconf.Screen as written: only the keys the conversion sets.
 type screen struct {
-	Title    string `yaml:"title,omitempty"`
-	For      string `yaml:"for,omitempty"`
-	Replaces string `yaml:"replaces,omitempty"`
-	Show     *show  `yaml:"show,omitempty"`
-	Open     string `yaml:"open,omitempty"`
-	Badge    string `yaml:"badge,omitempty"`
-	Tabs     []tab  `yaml:"tabs,omitempty"`
+	Mode     string           `yaml:"mode,omitempty"`
+	Header   string           `yaml:"header,omitempty"`
+	Details  sailconf.Details `yaml:"details,omitempty"`
+	Title    string           `yaml:"title,omitempty"`
+	For      string           `yaml:"for,omitempty"`
+	Replaces string           `yaml:"replaces,omitempty"`
+	Show     *show            `yaml:"show,omitempty"`
+	Open     string           `yaml:"open,omitempty"`
+	Badge    string           `yaml:"badge,omitempty"`
+	Tabs     []tab            `yaml:"tabs,omitempty"`
 }
 
 // tab is sailconf.Tab as written.
 type tab struct {
+	Prompt    string   `yaml:"prompt,omitempty"`
 	ID        string   `yaml:"id"`
 	Label     string   `yaml:"label,omitempty"`
 	Show      *tabShow `yaml:"show,omitempty"`
@@ -401,13 +405,15 @@ func (r *Result) page(id string, p uiconf.Page, s Schema) string {
 		return "an item screen cannot express " + strings.Join(lost, ", ")
 	}
 	var tabs []tab
-	open, moved, detail := "", "", false
+	open, detail := "", false
+	var details sailconf.Details
 	anchors := map[string][]uiconf.QueryAnchor{}
 	for i, t := range p.Tabs {
 		if t.Detail {
 			detail = true
+			details.Label, details.Prompt = t.Label, t.Prompt
 			if i > 0 {
-				moved = t.ID
+				details.After = p.Tabs[i-1].ID
 			}
 			continue // the screen's own details tab
 		}
@@ -417,7 +423,7 @@ func (r *Result) page(id string, p uiconf.Page, s Schema) string {
 		if i == 0 {
 			open = t.ID
 		}
-		out := tab{ID: t.ID, Label: t.Label, List: t.List, Kanban: t.Kanban, Dashboard: t.Dashboard.Name(), Gantt: t.Gantt}
+		out := tab{ID: t.ID, Prompt: t.Prompt, Label: t.Label, List: t.List, Kanban: t.Kanban, Dashboard: t.Dashboard.Name(), Gantt: t.Gantt}
 		kind, vid, query := "", "", ""
 		switch {
 		case out.Dashboard != "" || out.Gantt != "":
@@ -472,12 +478,9 @@ func (r *Result) page(id string, p uiconf.Page, s Schema) string {
 		}
 		sid = fmt.Sprintf("item_%s_%d", id, i)
 	}
-	r.Screens[sid] = screen{Title: p.Label, For: p.EntityType, Open: open, Badge: p.Badge, Tabs: tabs}
+	r.Screens[sid] = screen{Mode: string(p.Mode), Header: p.Header, Details: details, Title: p.Label, For: p.EntityType, Open: open, Badge: p.Badge, Tabs: tabs}
 	if !detail {
 		r.note("page %q: it gets a tab with the details of the item", id)
-	}
-	if moved != "" {
-		r.note("page %q: its detail tab %q is now the first tab; the page still opens on %q", id, moved, open)
 	}
 	icons := p.Icon != ""
 	for _, t := range p.Tabs {
@@ -501,8 +504,6 @@ func lostSettings(p uiconf.Page) []string {
 			out = append(out, name)
 		}
 	}
-	add(p.IsSteps(), "mode: steps")
-	add(p.Header != "", "header")
 	add(p.Assign != nil, "assign")
 	add(p.Suggestions != nil, "suggestions")
 	// An item screen opens one tab for every link: the page's first.
@@ -510,10 +511,8 @@ func lostSettings(p uiconf.Page) []string {
 	for _, t := range p.Tabs {
 		in := func(name string) string { return fmt.Sprintf("%s of tab %q", name, t.ID) }
 		add(t.Permission != "", in("permission"))
-		add(t.Prompt != "", in("prompt"))
 		add(t.Walk, in("walk"))
 		add(t.DoneWhen != "", in("done_when"))
-		add(t.Detail && t.Label != "" && !strings.EqualFold(t.Label, "Details"), in("label"))
 	}
 	return out
 }

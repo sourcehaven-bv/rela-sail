@@ -134,20 +134,21 @@ func (c *Config) Tone(typ, prop, value string) string {
 // Screen is one operator-defined screen: a view over one query.
 //
 // An item screen (For set) is about one item of that type, its context. It
-// has no show of its own: its first tab is the item's details, and each
+// has no show of its own: one tab is the item's details, and each
 // of Tabs shows a query narrowed to the item through one of the query's
 // anchors, as a table, a board or a configured list or board, or a configured
 // dashboard or gantt rooted at the item. Open is
 // the tab that opens when the screen's address names none; empty is the
 // details tab.
 type Screen struct {
-	Header string `yaml:"header"`
-	Mode   string `yaml:"mode"`
-	Title  string `yaml:"title"`
-	Show   Show   `yaml:"show"`
-	For    string `yaml:"for"`
-	Tabs   []Tab  `yaml:"tabs"`
-	Open   string `yaml:"open"`
+	Details Details `yaml:"details"`
+	Header  string  `yaml:"header"`
+	Mode    string  `yaml:"mode"`
+	Title   string  `yaml:"title"`
+	Show    Show    `yaml:"show"`
+	For     string  `yaml:"for"`
+	Tabs    []Tab   `yaml:"tabs"`
+	Open    string  `yaml:"open"`
 	// Facts replace the facts of the type on an item screen; nil keeps
 	// them. Badge is the property whose value follows its title.
 	Facts []string `yaml:"facts"`
@@ -217,7 +218,14 @@ func (t Tab) Embedded() (kind, id string) {
 	return "", ""
 }
 
-// DetailsTab is the id of the implicit first tab of an item screen.
+// Details customizes the built-in details tab without changing its URL.
+type Details struct {
+	After  string `yaml:"after,omitempty"`
+	Label  string `yaml:"label,omitempty"`
+	Prompt string `yaml:"prompt,omitempty"`
+}
+
+// DetailsTab is the id of the implicit tab of an item screen.
 const DetailsTab = "details"
 
 // ItemScreen is the id of the item screen for entity type typ, by id, or
@@ -319,7 +327,7 @@ const (
 var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
 	typeKeys   = []string{"tones", "facts"}
-	screenKeys = []string{"title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge"}
+	screenKeys = []string{"title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
 	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
@@ -359,6 +367,7 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	if screens, ok := raw["screens"].(map[string]any); ok {
 		for id, s := range screens {
 			if m, ok := s.(map[string]any); ok {
+				errs = append(errs, uiconf.UnknownKeysIn("screens."+id+".details", asMap(m["details"]), []string{"after", "label", "prompt"})...)
 				errs = append(errs, uiconf.UnknownKeysIn("screens."+id+".show", asMap(m["show"]), showKeys)...)
 				errs = append(errs, uiconf.UnknownKeysInList("screens."+id+".tabs", m["tabs"], tabKeys)...)
 				tabs, _ := m["tabs"].([]any)
@@ -396,7 +405,12 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		if sc.Mode != "" && sc.Mode != "tabs" && sc.Mode != "steps" {
 			errs = append(errs, "screens."+id+".mode: choose tabs or steps")
 		}
-		if len(sc.Tabs) == 0 && sc.Mode != "" {
+		if sc.For == "" && sc.Details != (Details{}) {
+			errs = append(errs, "screens."+id+".details: requires an item screen")
+		} else if after := sc.Details.After; after != "" && !slices.ContainsFunc(sc.Tabs, func(t Tab) bool { return t.ID == after }) {
+			errs = append(errs, "screens."+id+".details.after: choose an existing tab")
+		}
+		if len(sc.Tabs) == 0 && sc.Mode != "" && sc.For == "" {
 			errs = append(errs, "screens."+id+".mode: requires tabs")
 		}
 		if sc.Replaces != "" && sc.Header != "" {

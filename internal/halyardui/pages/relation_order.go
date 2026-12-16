@@ -57,13 +57,18 @@ const (
 	cardLater   = "order:later"
 )
 
-// Board drops already change lanes. Offer separate actions for moving
+// In addition to pointer drops, offer keyboard-accessible actions for moving
 // within a lane, including on walls where there is no grouping field.
-func (kb *boardBuild) orderLane(cards []halyard.Block, classes map[string]halyard.Class) {
-	if kb.sub.order == nil || len(cards) < 2 {
+func (kb *boardBuild) orderLane(id string, cards []halyard.Block, classes map[string]halyard.Class) {
+	if kb.sub.order == nil {
 		return
 	}
+	kb.sub.last[id] = cards[len(cards)-1].ID
 	for i, block := range cards {
+		kb.sub.cardLane[block.ID] = id
+		if len(cards) < 2 {
+			continue
+		}
 		var pair [2]string
 		cls := classes[block.Class]
 		cls.Actions = []string{"open"}
@@ -184,4 +189,33 @@ func (b *boardDef) readCardOrder(ctx context.Context, in Input, rq url.Values, r
 	}
 	res.Meta.RelationOrder = order
 	return first
+}
+
+// dropAt checks the destination before either write. A lane change and
+// an edge position are different rela operations. If only the former
+// succeeds, refresh the page and report the incomplete move.
+func (bs *boardSubmit) dropAt(ctx context.Context, s *halyard.Submit, before string) (*halyard.Outcome, error) {
+	id, lane := s.Subject, s.Target
+	if _, ok := bs.lanes[lane]; !ok || bs.cardLane[id] == "" || (before != "" && bs.cardLane[before] != lane) {
+		return unknownSubject(langOf(ctx), id), nil
+	}
+	after := ""
+	if before == "" {
+		after = bs.last[lane]
+	}
+	if bs.cardLane[id] == lane {
+		if before == id || after == id || before == bs.neighbors[id][1] {
+			return Stored(id, nil), nil
+		}
+		return bs.order.move(ctx, bs.api, id, before, after)
+	}
+	out, err := bs.move(ctx, s)
+	if err != nil || out.Outcome != halyard.Stored || (after == "" && before == "") {
+		return out, err
+	}
+	pos, err := bs.order.move(ctx, bs.api, id, before, after)
+	if err != nil || pos.Outcome != halyard.Stored {
+		out.Warnings = append(out.Warnings, halyard.Problem{Subject: id, Code: "order_failed", Detail: T(ctx, "The card moved to the lane, but its position could not be saved.")})
+	}
+	return out, nil
 }

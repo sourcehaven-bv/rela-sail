@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/source"
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 )
@@ -65,6 +66,24 @@ func TestRelationOrderBoard(t *testing.T) {
 	if act(b.Page, "move") == nil {
 		t.Fatal("lane move missing")
 	}
+	drop := func(id, lane, before string) *halyard.Outcome {
+		return submitOn(t, b, halyard.Submit{Action: "move", Subject: id, Target: lane, Values: map[string]any{"before": before}, Preconditions: map[string]string{"status": "s-" + id}})
+	}
+	api.writes = nil
+	if out := drop("T-2", "lane:open", "T-1"); out.Outcome != halyard.Stored || len(api.writes) != 1 || api.writes[0].body != `{"position":{"before":"T-1"}}` {
+		t.Fatal(out, api.writes)
+	}
+	api.writes = nil
+	if out := drop("T-3", "lane:open", "T-3"); out.Outcome != halyard.Refused || len(api.writes) != 0 {
+		t.Fatal(out, api.writes)
+	}
+	if out := drop("T-3", "lane:open", ""); out.Outcome != halyard.Stored || len(api.writes) != 2 || api.writes[0].path != "/api/v1/tickets/T-3" || api.writes[1].body != `{"position":{"after":"T-2"}}` {
+		t.Fatal(out, api.writes)
+	}
+	api.fail = map[string]*source.APIError{"PATCH /api/v1/tickets/T-0/relations/links/T-3": {Status: 403}}
+	if out := drop("T-3", "lane:open", "T-2"); out.Outcome != halyard.Stored || len(out.Warnings) != 1 || out.Warnings[0].Code != "order_failed" {
+		t.Fatal(out)
+	}
 	meta.Movable = false
 	if act(build(t, api, cfg, "/kanban/b"+orderScope).Page, cardEarlier) != nil {
 		t.Fatal("read-only order has reorder actions")
@@ -77,5 +96,20 @@ func TestOrderedTabHonorsExplicitSort(t *testing.T) {
 	api := &fakeAPI{schema: schema, gets: map[string]any{path: v1.ListResponse{Data: []v1.Entity{ticketRow("T-1", "open", false)}}}}
 	if act(build(t, api, cfg, "/list/t"+orderScope+"&sort=-status").Page, "move") != nil {
 		t.Fatal("sorted rows cannot move")
+	}
+}
+
+func TestRelationOrderWall(t *testing.T) {
+	schema, cfg := orderFixture(t)
+	if err := json.Unmarshal([]byte(`{"kanbans":{"b":{"entity":"ticket","layout":"wall","card":{"title":"title"}}}}`), cfg); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/tickets?anchor=T-0&kanban_id=b&per_page=100&scope_page=plan&scope_tab=cards"
+	meta := &v1.RelationOrder{Anchor: "T-0", AnchorType: "ticket", Relation: "links", Movable: true}
+	api := &fakeAPI{schema: schema, gets: map[string]any{path: v1.ListResponse{Meta: v1.ListMeta{RelationOrder: meta}, Data: []v1.Entity{ticketRow("T-1", "open", false), ticketRow("T-2", "open", false)}}}}
+	b := build(t, api, cfg, "/kanban/b"+orderScope)
+	out := submitOn(t, b, halyard.Submit{Action: "move", Subject: "T-2", Target: "lane:__wall__", Values: map[string]any{"before": "T-1"}})
+	if out.Outcome != halyard.Stored || len(api.writes) != 1 || api.writes[0].body != `{"position":{"before":"T-1"}}` {
+		t.Fatal(out, api.writes)
 	}
 }

@@ -439,7 +439,7 @@ func (fc *formCtx) stepInputs(st formStep) {
 		if fc.e != nil && !writable(fc.e, f.property) {
 			continue
 		}
-		in.Name, in.Help, in.Span = name, cmp.Or(f.help, in.Help), f.span
+		in.Name, in.Help, in.Span = name, formGuidance(f.help, in.Help), f.span
 		if f.label != "" {
 			in.Label = f.label
 		}

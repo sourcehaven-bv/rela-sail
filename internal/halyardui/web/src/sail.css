@@ -1,0 +1,25 @@
+/* Ticket titles carry the information people scan for in a list. Keep
+   identifiers together and let the title use a second line when needed. */
+.hy-table .hy-row th[scope="row"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: min(18rem, 55vw);
+  line-height: 1.4;
+}
+
+.hy-table .hy-row th[scope="row"] .hy-key {
+  white-space: nowrap;
+}
+
+/* A grid cell already has a field label. Stack the label and value so
+   the item's usual fixed label column doesn't crowd out the value. */
+.hy-item .hc-grid .hy-cell > [data-hy-block^="props:"] .hy-block-head {
+  display: none;
+}
+
+.hy-item .hc-grid .hy-cell > [data-hy-block^="props:"] .hy-fields {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rl-space-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+}

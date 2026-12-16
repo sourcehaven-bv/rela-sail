@@ -426,8 +426,7 @@ func emptyBlock(l Lang, tab, message string) halyard.Block {
 // their key, and each block carries their version tokens.
 func (ec *entityCtx) propertiesBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyard.Block, []halyard.Markup) {
 	var out []halyard.Block
-	short := s
-	short.Fields = nil
+	var short []v1.SectionField
 	var files []halyard.Block
 	var inputs []formInput
 	refs := map[string]fieldRef{}
@@ -438,6 +437,7 @@ func (ec *entityCtx) propertiesBlocks(pb *pageBuild, i int, s v1.ViewSection) ([
 			}
 			if in, ok := ec.fieldInputOf(f.Property, ref.prop, f.Widget); ok {
 				in.Name, in.Label = f.Property, cmpOr(f.Label, in.Label)
+				in.Span = f.Span
 				refs[f.Property] = ref
 				inputs = append(inputs, in)
 				continue
@@ -454,17 +454,16 @@ func (ec *entityCtx) propertiesBlocks(pb *pageBuild, i int, s v1.ViewSection) ([
 		if f.Property == "" || f.Inaccessible || len(f.Values) == 0 ||
 			kindOf(ec.schema, ec.def.Properties[f.Property], f.Widget) != kindLongText {
 
-			short.Fields = append(short.Fields, f)
+			short = append(short, f)
 			continue
 		}
 		out = append(out, ec.longTextBlock(pb, i, f))
 	}
-	if b, ok := ec.propertiesBlock(pb, i, short); ok {
-		out = append([]halyard.Block{b}, out...)
-	}
+	display, rows := ec.displayFields(pb, i, short)
+	out = append(display, out...)
 	label := cmpOr(s.Heading, T(ec.in, "Properties"))
 	form, markup := ec.sectionForm(pb, i, label, refs, inputs)
-	return append(append(form, out...), files...), markup
+	return append(append(form, out...), files...), append(markup, rows...)
 }
 
 // longTextBlock is a long-text field as text@1 with its value as Markdown.
@@ -483,10 +482,35 @@ func (ec *entityCtx) longTextBlock(pb *pageBuild, i int, f v1.SectionField) haly
 	return b
 }
 
+// displayFields keeps neighbouring full-width values together in a
+// record. A field with a partial width needs its own grid cell.
+func (ec *entityCtx) displayFields(pb *pageBuild, i int, fields []v1.SectionField) ([]halyard.Block, []halyard.Markup) {
+	base := "props:" + ec.sectionKey(i)
+	var spans []int
+	var blocks []halyard.Block
+	for start := 0; start < len(fields); {
+		end := start + 1
+		span := fields[start].Span
+		if span == 0 {
+			for end < len(fields) && fields[end].Span == 0 {
+				end++
+			}
+		}
+		id := base
+		if start > 0 {
+			id = "props:cell:" + strconv.Itoa(i) + ":" + strconv.Itoa(start)
+		}
+		b := ec.propertiesBlock(pb, id, fields[start:end])
+		blocks = append(blocks, b)
+		spans = append(spans, span)
+		start = end
+	}
+	return blocks, fieldRows("", spans, blocks)
+}
+
 // propertiesBlock is a record@1 of the section's fields. Editable fields
 // carry their key, and the block carries their version tokens.
-func (ec *entityCtx) propertiesBlock(pb *pageBuild, i int, s v1.ViewSection) (halyard.Block, bool) {
-	id := "props:" + ec.sectionKey(i)
+func (ec *entityCtx) propertiesBlock(pb *pageBuild, id string, fields []v1.SectionField) halyard.Block {
 	// record@1 rather than entry@1: it carries field looks, so an enum
 	// value shows as its colored tag, as in the SPA. It falls back to
 	// entry@1.
@@ -496,7 +520,7 @@ func (ec *entityCtx) propertiesBlock(pb *pageBuild, i int, s v1.ViewSection) (ha
 	var lk FieldLook
 	var edit []string
 	v := map[string]string{}
-	for _, f := range s.Fields {
+	for _, f := range fields {
 		if f.Inaccessible {
 			entry.Fields = append(entry.Fields, baseline.Field{Label: f.Label, Value: T(ec.in, "Encrypted")})
 			continue
@@ -523,9 +547,6 @@ func (ec *entityCtx) propertiesBlock(pb *pageBuild, i int, s v1.ViewSection) (ha
 		}
 		entry.Fields = append(entry.Fields, bf)
 	}
-	if len(entry.Fields) == 0 {
-		return halyard.Block{}, false
-	}
 	entry.look(lk)
 	b := entry.block(id, T(ec.in, "Properties"))
 	if len(edit) > 0 {
@@ -535,7 +556,7 @@ func (ec *entityCtx) propertiesBlock(pb *pageBuild, i int, s v1.ViewSection) (ha
 	if len(v) > 0 {
 		b.V = v
 	}
-	return b, true
+	return b
 }
 
 // fieldText is the display text of a section field: enum values as their

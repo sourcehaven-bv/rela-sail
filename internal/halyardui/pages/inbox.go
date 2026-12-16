@@ -24,7 +24,11 @@ func sourceAPIError(err error) *source.APIError { return source.AsAPIError(err) 
 
 func buildInbox(ctx context.Context, in Input) (Built, error) {
 	t := in.Target
-	const path = "/api/v1/_inbox"
+	path := "/api/v1/_inbox"
+	cursor := t.Query.Get("cursor")
+	if cursor != "" {
+		path += "?" + url.Values{"cursor": {cursor}}.Encode()
+	}
 	inbox, err := getJSON[v1.Inbox](ctx, in.API, path)
 	if p := sourceAPIError(err); p != nil && p.Status == http.StatusNotFound {
 		// rela answers 404 when realtime (and so every channel) is off. The
@@ -45,6 +49,12 @@ func buildInbox(ctx context.Context, in Input) (Built, error) {
 		Props: vocab.TableV1{Columns: []vocab.Column{
 			{Field: "entity", Label: T(ctx, "Entity")}, {Field: "channel", Label: T(ctx, "Channel")}, {Field: "detail", Label: T(ctx, "Detail")},
 		}}.Encode()}
+	if inbox.NextCursor != "" {
+		p.Actions = append(p.Actions, pageNav("more", T(ctx, "Next"), viewPath(t, url.Values{"cursor": {inbox.NextCursor}}, "inbox")))
+	}
+	if cursor != "" {
+		p.Actions = append(p.Actions, pageNav("first", T(ctx, "Inbox"), viewPath(t, nil, "inbox")))
+	}
 	reads := map[string]channelRef{}
 	open := func(id string, c v1.InboxChannel, seq int64) {
 		to := entityHref(c.EntityType, c.Anchor) + "?channel=" + url.QueryEscape(channelKey(c))
@@ -72,21 +82,38 @@ func buildInbox(ctx context.Context, in Input) (Built, error) {
 	first := len(p.Blocks)
 	for i, e := range inbox.Entries {
 		id := "waiting:" + strconv.Itoa(i)
-		row(id, e.Channel, orStr(e.Session.Label, e.Session.State), vocab.ToneWarning)
-		open(id, e.Channel, e.LastSeq)
+		detail := orStr(e.Session.Label, e.Session.State)
+		if e.Message != nil {
+			b := (&channelPage{}).channelMessage(ctx, *e.Message)
+			if text := stringValue(b.Props["text"]); text != "" {
+				detail += " · " + clipRunes(text, 320)
+			}
+		}
+		row(id, e.Channel, detail, vocab.ToneWarning)
+		seq := e.Session.Cause
+		if seq == 0 {
+			seq = e.LastSeq
+		}
+		open(id, e.Channel, seq)
 	}
+	decisions := inboxDecisions(ctx, in, p, schema, inbox.Entries)
 	group("waiting", T(ctx, "Waiting for you"), first, countOr(inbox.Count, len(inbox.Entries)))
 	first = len(p.Blocks)
 	for i, m := range inbox.Mentions {
 		id := "mention:" + strconv.Itoa(i)
-		row(id, m.Channel, Tf(ctx, "Mentioned by %s", orStr(m.Author.User, T(ctx, "someone"))), vocab.ToneActive)
+		by := orStr(m.Author.User, T(ctx, "someone"))
+		detail := Tf(ctx, "Mentioned by %s", by)
+		if m.Kind == "reply" {
+			detail = T(ctx, "Reply") + " · " + by
+		}
+		row(id, m.Channel, detail, vocab.ToneActive)
 		open(id, m.Channel, m.Seq)
 	}
 	group("mentions", T(ctx, "Mentions"), first, countOr(inbox.MentionCount, len(inbox.Mentions)))
 	first = len(p.Blocks)
 	for i, u := range inbox.UnreadChannels {
 		id := "unread:" + strconv.Itoa(i)
-		row(id, u.Channel, strconv.Itoa(u.Unread)+" unread", "")
+		row(id, u.Channel, T(ctx, "Unread")+" · "+strconv.Itoa(u.Unread), "")
 		open(id, u.Channel, u.Seq)
 		if d, ok := schema.Entities[u.Channel.EntityType]; ok && d.Plural != "" {
 			reads[id] = channelRef{plural: d.Plural, c: u.Channel, seq: u.LastSeq}
@@ -94,15 +121,16 @@ func buildInbox(ctx context.Context, in Input) (Built, error) {
 	}
 	group("unread", T(ctx, "Unread"), first, countOr(inbox.UnreadCount, len(inbox.UnreadChannels)))
 	if len(p.Blocks) == 0 {
-		p.Blocks = append(p.Blocks, noteBlock("empty", orStr(inbox.Notice, T(ctx, "Nothing waits for you."))))
-	} else if inbox.Notice != "" {
-		p.Warnings = append(p.Warnings, halyard.Problem{Code: "notice", Detail: inbox.Notice})
+		p.Blocks = append(p.Blocks, noteBlock("empty", T(ctx, "Nothing waits for you.")))
 	}
 	if inbox.Degraded {
 		p.Warnings = append(p.Warnings, halyard.Problem{Code: "degraded", Detail: T(ctx, "Some channels could not be read.")})
 	}
 	if len(reads) > 0 {
-		p.Classes = map[string]halyard.Class{"unread": {Actions: []string{"read"}}}
+		if p.Classes == nil {
+			p.Classes = map[string]halyard.Class{}
+		}
+		p.Classes["unread"] = halyard.Class{Actions: []string{"read"}}
 		for i := range p.Blocks {
 			if _, ok := reads[p.Blocks[i].ID]; ok {
 				p.Blocks[i].Class = "unread"
@@ -112,6 +140,14 @@ func buildInbox(ctx context.Context, in Input) (Built, error) {
 			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"class": "unread"}}}})
 	}
 	submit := func(ctx context.Context, a *halyard.Action, s *halyard.Submit) (*halyard.Outcome, error) {
+		if c := decisions[s.Subject]; c != nil {
+			o, err := c.submit(ctx, a, s)
+			if err == nil && o != nil && o.Outcome == halyard.Stored {
+				// A decision may remove this row while the compose task is open.
+				o.To, o.Intent = viewPath(t, nil, "inbox"), "replace"
+			}
+			return o, err
+		}
 		r, ok := reads[s.Subject]
 		if a.ID != "read" || !ok {
 			return unknownSubject(langOf(ctx), s.Subject), nil
@@ -127,7 +163,11 @@ func buildInbox(ctx context.Context, in Input) (Built, error) {
 		}
 		return Stored(s.Subject, nil), nil
 	}
-	return Built{Page: withSide(p, t), Live: []uihost.LiveSub{{Key: "inbox", Path: path}}, Submit: submit}, nil
+	b := Built{Page: withSide(p, t), Submit: submit}
+	if cursor == "" {
+		b.Live = []uihost.LiveSub{{Key: "inbox", Path: path}}
+	}
+	return b, nil
 }
 
 // channelRef is a channel an inbox row can mark read.

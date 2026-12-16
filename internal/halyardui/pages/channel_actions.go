@@ -106,6 +106,7 @@ func (c *channelPage) channelActions(ctx context.Context, p *halyard.Page) {
 		c.writes[id] = channelWrite{op: "lifecycle", method: http.MethodPost, path: c.base + "/_lifecycle/" + url.PathEscape(op)}
 		p.Actions = append(p.Actions, a)
 	}
+	c.decisions(p, nil)
 	for _, name := range head.Actions.Post {
 		mt := c.messageType(name)
 		if mt == nil {
@@ -271,7 +272,9 @@ func (c *channelPage) submit(ctx context.Context, a *halyard.Action, s *halyard.
 			props[f.Name] = value
 		}
 		if w.fixed != nil {
-			props = w.fixed
+			for key, value := range w.fixed {
+				props[key] = value
+			}
 		}
 		body["props"] = props
 		if w.op == "post" {

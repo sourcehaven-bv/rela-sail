@@ -990,8 +990,8 @@ func (fc *formCtx) saveCreate(
 // created says where a create goes next. The form is a task: the create
 // dismisses it. A duplicate then opens the copy in place of the original,
 // as a conversion does: a push right after the dismiss left a client on
-// the original. Any
-// other create names the new item to select on the page below (spec 7,
+// the original. Space creates also open the item unless configured to
+// stay. Other creates select the new item on the page below (spec 7,
 // focus); a create from an entity's Create menu also says what it created,
 // since its section may not show it.
 func (fc *formCtx) created(o *halyard.Outcome, e *v1.Entity) {
@@ -1001,7 +1001,11 @@ func (fc *formCtx) created(o *halyard.Outcome, e *v1.Entity) {
 	case q.Get("copy") != "":
 		o.To, o.Intent = EntityPath(fc.in, fc.d.typ, createdAddr(e)), "replace"
 		o.Warnings = append(o.Warnings, halyard.Problem{Code: "info", Detail: Tf(fc.in, "Created %s.", e.ID)})
-	case q.Has(relPrefillKey):
+	case q.Get("after_create") == "open":
+		o.To, o.Intent = EntityPath(fc.in, fc.d.typ, createdAddr(e)), "replace"
+		// Create and add another consumes the id before replacing the target.
+		o.Focus = e.ID
+	case q.Get("after_create") == "stay" || q.Has(relPrefillKey):
 		o.Focus = e.ID
 		o.Warnings = append(o.Warnings, halyard.Problem{Code: "info", Detail: Tf(fc.in, "Created %s.", e.ID)})
 	default:

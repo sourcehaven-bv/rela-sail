@@ -177,6 +177,9 @@ func (c *Config) Replacing(kind, id string) string {
 // configured list or board directly. With Show, that view supplies
 // presentation and the query supplies the rows.
 type Tab struct {
+	Calendar  string `yaml:"calendar"`
+	Grid      string `yaml:"grid"`
+	Sankey    string `yaml:"sankey"`
 	AfterSave string `yaml:"after_save"`
 	Prompt    string `yaml:"prompt"`
 	ID        string `yaml:"id"`
@@ -205,6 +208,12 @@ func (t Tab) Presents() (kind, id string) {
 // view the tab shows, or "", "" for a tab that shows a query.
 func (t Tab) Embedded() (kind, id string) {
 	switch {
+	case t.Calendar != "":
+		return "calendar", t.Calendar
+	case t.Grid != "":
+		return "grid", t.Grid
+	case t.Sankey != "":
+		return "sankey", t.Sankey
 	case t.Form != "":
 		return "form", t.Form
 	case t.Dashboard != "":
@@ -320,7 +329,7 @@ var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
 	typeKeys   = []string{"tones", "facts"}
 	screenKeys = []string{"title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge"}
-	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
+	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "calendar", "grid", "sankey", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
 	tones      = []string{"neutral", "info", "active", "waiting", "success", "warning", "danger"}
@@ -573,7 +582,7 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []str
 		}
 		seen[t.ID] = true
 		set := 0
-		for _, ok := range []bool{t.Show.Query != "", t.Dashboard != "", t.Gantt != "", t.Form != ""} {
+		for _, ok := range []bool{t.Show.Query != "", t.Dashboard != "", t.Gantt != "", t.Form != "", t.Calendar != "", t.Grid != "", t.Sankey != ""} {
 			if ok {
 				set++
 			}
@@ -589,13 +598,22 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []str
 			continue
 		}
 		if kind, vid := t.Embedded(); kind != "" {
-			if (kind == "dashboard" || kind == "gantt" || kind == "form") && (t.List != "" || t.Kanban != "") {
+			if kind != "list" && kind != "kanban" && (t.List != "" || t.Kanban != "") {
 				errs = append(errs, fmt.Sprintf("%s: a %s tab has no list or kanban", tat, kind))
 			}
 			if t.Show.As != "" || t.Show.Via != "" || len(t.Show.Fields) > 0 || len(t.Show.Params) > 0 || t.Show.Group != "" {
 				errs = append(errs, fmt.Sprintf("%s.show: a %s tab has no show", tat, kind))
 			}
-			if kind == "form" {
+			// These views only exist in the reader's v1.Config. Their
+			// builders check the id when the tab opens.
+			if kind == "calendar" || kind == "grid" || kind == "sankey" {
+				if item {
+					errs = append(errs, fmt.Sprintf("%s.%s: only standalone screens can show this view", tat, kind))
+				}
+				if strings.Contains(vid, "/") || vid == "." || vid == ".." {
+					errs = append(errs, fmt.Sprintf("%s.%s: use a single view id", tat, kind))
+				}
+			} else if kind == "form" {
 				typ, ok := cfg.FormEntityType(vid)
 				if !ok {
 					errs = append(errs, fmt.Sprintf("%s.form: unknown form %q", tat, vid))

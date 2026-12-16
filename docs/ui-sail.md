@@ -90,6 +90,24 @@ Standalone tabs can also embed a configured list or board directly. Omit
 `show` to keep that view's own data selection. This lets a team reuse
 existing views alongside query tabs without declaring another query.
 
+Reuse the same calendar, weekly grid or Sankey diagram in several
+standalone screens. For example, put the calendar alongside the board
+that schedules the work.
+
+```yaml
+planning:
+  title: Planning
+  tabs:
+    - {id: dates, label: Calendar, calendar: shipped}
+    - {id: work, label: Board, kanban: idea_board}
+    - {id: time, label: Hours, grid: hours}
+    - {id: flow, label: Flow, sankey: stages}
+```
+
+These three views use their own sources. Omit `show`. Their identifiers
+are checked when the tab opens. Changing weeks or months stays on the
+same screen.
+
 A standalone tab can also open a create form. For example, put
 `- {id: capture, label: Capture, form: create_idea, after_save: triage}` before the review
 tabs below. Use the name of a create form in `forms`. The form keeps

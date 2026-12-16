@@ -308,3 +308,30 @@ func TestScreenFormNavigation(t *testing.T) {
 		}
 	}
 }
+
+func TestCalendarTabKeepsItsScreen(t *testing.T) {
+	f, cfg := calendarFixture()
+	r, err := New(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.SetSail(func() *sailconf.Config {
+		return &sailconf.Config{Screens: map[string]sailconf.Screen{
+			"plan": {Title: "Planning", Mode: "steps", Tabs: []sailconf.Tab{{ID: "week", Calendar: "cal"}, {ID: "add", Form: "new_task"}}},
+		}}
+	})
+	target, err := ParseTarget("/screen/plan/week?view=week&anchor=2026-03-11")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := r.Build(context.Background(), cfg, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	viewCheckLens(t, b.Page, "halyard-components.calendar@1")
+	for id, to := range map[string]string{"next": "/screen/plan/week?anchor=2026-03-18&view=week", "step:next": "/screen/plan/add", "new": "/form/new_task"} {
+		if a := viewAction(b.Page, id); a == nil || a.To != to {
+			t.Errorf("%s = %+v want %s", id, a, to)
+		}
+	}
+}

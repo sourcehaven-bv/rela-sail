@@ -303,3 +303,25 @@ ui:
 		}
 	}
 }
+
+func TestStandalonePlanningViews(t *testing.T) {
+	cfg, sec := parse(t, `
+ui:
+  sail:
+    version: 1
+    screens:
+      plan:
+        title: Planning
+        tabs:
+        - {id: dates, calendar: shipped}
+        - {id: hours, grid: time}
+        - {id: flow, sankey: stages}
+`)
+	if errs := validate(sec, cfg); len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	errs := checkTabs("tabs", []Tab{{ID: "bad", Calendar: "x", List: "l"}, {ID: "item", Grid: "a"}, {ID: "badpath", Sankey: "../s"}}, cfg, "task")
+	if len(errs) != 5 {
+		t.Errorf("validation = %v", errs)
+	}
+}

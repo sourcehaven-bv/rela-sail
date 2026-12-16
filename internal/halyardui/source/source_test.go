@@ -131,3 +131,24 @@ func TestDo_AnswerCap(t *testing.T) {
 		t.Fatalf("oversized answer = %v, want the cap error", err)
 	}
 }
+
+func TestDoFormRepeatedFileParts(t *testing.T) {
+	r := &recorder{status: 201}
+	s, err := New(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := []MultipartFile{{Field: "file:proof", Name: "one.txt", Data: []byte("one")}, {Field: "file:proof", Name: "two.txt", Data: []byte("two")}}
+	if err := s.DoForm(t.Context(), "POST", "/api/v1/tickets/T-1/_channels/chat/messages", map[string]string{"message": "{}"}, files, nil); err != nil {
+		t.Fatal(err)
+	}
+	r.req.Body = io.NopCloser(strings.NewReader(r.sent))
+	if err := r.req.ParseMultipartForm(1024); err != nil {
+		t.Fatal(err)
+	}
+	defer r.req.MultipartForm.RemoveAll()
+	parts := r.req.MultipartForm.File["file:proof"]
+	if r.req.FormValue("message") != "{}" || len(parts) != 2 || parts[0].Filename != "one.txt" || parts[1].Filename != "two.txt" {
+		t.Fatal(r.sent)
+	}
+}

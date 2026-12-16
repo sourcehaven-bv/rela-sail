@@ -3,6 +3,7 @@ package pages
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
@@ -176,4 +177,86 @@ func TestValueTone(t *testing.T) {
 			t.Errorf("valueTone(%s, %s) = %q, want %q", c.value, c.hue, got, c.want)
 		}
 	}
+}
+
+func TestUngroupedWall(t *testing.T) {
+	row := ticketRow("T-1", "open", false)
+	row.Busy = []v1.BusyChannel{{Label: "Planning"}, {State: "running"}}
+	api := &fakeAPI{schema: navSchema(), gets: map[string]any{
+		"/api/v1/tickets?busy=run&kanban_id=notes&per_page=100": v1.ListResponse{Data: []v1.Entity{row}, Meta: v1.ListMeta{Total: 128, Page: 1, HasMore: true}},
+	}}
+	cfg := &v1.Config{}
+	if err := json.Unmarshal([]byte(`{"kanbans":{"notes":{"entity":"ticket","title":"Notes","layout":"wall","quick_add":true,"card":{"title":"title","fields":[{"busy":"run"}]}}}}`), cfg); err != nil {
+		t.Fatal(err)
+	}
+	b := build(t, api, cfg, "/kanban/notes")
+	if b.Page.Lens != vocab.TypeBoardV1 || act(b.Page, "move") != nil || act(b.Page, "more") != nil {
+		t.Fatal(b.Page)
+	}
+	if a := act(b.Page, "next"); a == nil || a.To != "/kanban/notes?page=2" {
+		t.Fatal(a)
+	}
+	if block := viewBlock(b.Page, "T-1"); block == nil || !strings.Contains(valueText(block.Props), "Planning +1") {
+		t.Fatal(block)
+	}
+	id := "add:lane:__wall__"
+	out := submitOn(t, b, halyard.Submit{Action: id, Subject: "form:" + id, Values: map[string]any{"title": "Another note"}})
+	if out.Outcome != halyard.Stored || len(api.writes) != 1 || api.writes[0].body != `{"properties":{"title":"Another note"}}` {
+		t.Fatal(out, api.writes)
+	}
+}
+
+func TestWallOfferedGroups(t *testing.T) {
+	schema := navSchema()
+	schema.Entities["sprint"] = v1.EntityType{Plural: "sprints", Primary: "title"}
+	schema.Relations = map[string]v1.RelationType{"in_sprint": {From: []string{"ticket"}, To: []string{"sprint"}}}
+	schema.Relations["offers"] = v1.RelationType{Inverse: &v1.InverseDef{ID: "offered_by"}}
+	anchor := ticketRow("T-1", "open", false)
+	anchor.Actions = map[string]bool{"update": true}
+	api := itemAPI{&fakeAPI{schema: schema, gets: map[string]any{
+		"/api/v1/tickets?anchor=T-1&group_by=in_sprint&kanban_id=r&per_group=25&scope_page=work&scope_tab=board": v1.ListResponse{},
+		"/api/v1/sprints?page=1&per_page=100":  v1.ListResponse{Actions: map[string]bool{"create": true}, Data: []v1.Entity{{ID: "A"}, {ID: "B"}, {ID: "C"}}},
+		"/api/v1/tickets/T-1/relations/offers": json.RawMessage(`[{"id":"A","meta":{"_order_out":2}},{"id":"hidden"},{"id":"B","meta":{"_order_out":1}}]`),
+	}}, &anchor}
+	cfg := &v1.Config{}
+	if err := json.Unmarshal([]byte(`{"pages":{"work":{"entity_type":"ticket"}},"forms":{"add":{"entity":"ticket","relations":[{"relation":"in_sprint"}]}},"kanbans":{"r":{"entity":"ticket","layout":"wall","create_form":"add","columns_from":{"relation":"in_sprint","offered_by":"offers"},"card":{"title":"title"}}}}`), cfg); err != nil {
+		t.Fatal(err)
+	}
+	r, err := New(api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tg, err := ParseTarget("/kanban/r?scope_page=work&scope_tab=board&anchor=T-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := r.Build(t.Context(), cfg, tg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lanes []string
+	for _, m := range contentMarkup(b.Page) {
+		lanes = append(lanes, m.ID)
+	}
+	if fmt.Sprint(lanes) != "[lane:B lane:A lane:__other__]" {
+		t.Fatal(lanes)
+	}
+	if a := act(b.Page, "new:lane:B"); a == nil || a.To != "/form/add?rel=in_sprint%7Cout%7Csprint%3AB" {
+		t.Fatal(a)
+	}
+	for _, a := range b.Page.Actions {
+		if a.Label != "Move group later" {
+			continue
+		}
+		out := submitOn(t, b, halyard.Submit{Action: a.ID, Subject: "lane:B"})
+		if out.Outcome != halyard.Stored || len(api.writes) != 1 || api.writes[0].body != `{"position":{"after":"A"}}` {
+			t.Fatal(out, api.writes)
+		}
+		out = submitOn(t, b, halyard.Submit{Action: actAddGroup, Subject: "form:addgroup", Values: map[string]any{"title": "Next"}})
+		if out.Outcome != halyard.Stored || len(api.writes) != 2 || api.writes[1].body != `{"properties":{"title":"Next"},"relations":{"offered_by":{"data":[{"type":"ticket","id":"T-1"}]}}}` {
+			t.Fatal(out, api.writes)
+		}
+		return
+	}
+	t.Fatal("missing move")
 }

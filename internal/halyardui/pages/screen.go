@@ -140,7 +140,7 @@ func replacingRead(in Input, kind, id string) *namedRead {
 
 // namedPassThrough are the list and board read params a query read keeps.
 var namedPassThrough = []string{
-	"page", "per_page", "per_group", "include", "field_verdicts", "comment_counts", "world", "group_by", "sort", "q",
+	"page", "per_page", "per_group", "include", "field_verdicts", "comment_counts", "busy", "world", "group_by", "sort", "q",
 	"summary", "scope_page", "scope_tab", "anchor",
 }
 

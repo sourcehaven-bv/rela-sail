@@ -325,3 +325,32 @@ ui:
 		t.Errorf("validation = %v", errs)
 	}
 }
+
+func TestItemActivityTabs(t *testing.T) {
+	cfg, sec := parse(t, `
+ui:
+  sail:
+    version: 1
+    screens:
+      work:
+        for: task
+        tabs:
+        - {id: talk, item: comments}
+        - {id: versions, item: history}
+`)
+	if errs := validate(sec, cfg); len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	tabs := []Tab{{ID: "chat", Item: "comments"}, {ID: "versions", Item: "history"}}
+	if errs := checkTabs("tabs", tabs, cfg, "task"); len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	if errs := checkTabs("tabs", tabs, cfg, ""); len(errs) != 2 {
+		t.Fatal(errs)
+	}
+	for _, bad := range []Tab{{ID: "unknown", Item: "random"}, {ID: "mix", Item: "comments", Form: "edit"}} {
+		if errs := checkTabs("tabs", []Tab{bad}, cfg, "task"); len(errs) == 0 {
+			t.Fatal(bad)
+		}
+	}
+}

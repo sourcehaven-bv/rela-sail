@@ -177,6 +177,9 @@ func (c *Config) Replacing(kind, id string) string {
 // configured list or board directly. With Show, that view supplies
 // presentation and the query supplies the rows.
 type Tab struct {
+	Document  string `yaml:"document"`
+	Tool      string `yaml:"tool"`
+	Item      string `yaml:"item"`
 	Calendar  string `yaml:"calendar"`
 	Grid      string `yaml:"grid"`
 	Sankey    string `yaml:"sankey"`
@@ -214,6 +217,12 @@ func (t Tab) Embedded() (kind, id string) {
 		return "grid", t.Grid
 	case t.Sankey != "":
 		return "sankey", t.Sankey
+	case t.Document != "":
+		return "document", t.Document
+	case t.Tool != "":
+		return "tool", t.Tool
+	case t.Item != "":
+		return "item", t.Item
 	case t.Form != "":
 		return "form", t.Form
 	case t.Dashboard != "":
@@ -329,7 +338,7 @@ var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
 	typeKeys   = []string{"tones", "facts"}
 	screenKeys = []string{"title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge"}
-	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "calendar", "grid", "sankey", "form", "after_save", "list", "kanban"}
+	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "calendar", "grid", "sankey", "item", "document", "tool", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
 	tones      = []string{"neutral", "info", "active", "waiting", "success", "warning", "danger"}
@@ -582,7 +591,7 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []str
 		}
 		seen[t.ID] = true
 		set := 0
-		for _, ok := range []bool{t.Show.Query != "", t.Dashboard != "", t.Gantt != "", t.Form != "", t.Calendar != "", t.Grid != "", t.Sankey != ""} {
+		for _, ok := range []bool{t.Show.Query != "", t.Dashboard != "", t.Gantt != "", t.Form != "", t.Calendar != "", t.Grid != "", t.Sankey != "", t.Item != "", t.Document != "", t.Tool != ""} {
 			if ok {
 				set++
 			}
@@ -604,10 +613,22 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []str
 			if t.Show.As != "" || t.Show.Via != "" || len(t.Show.Fields) > 0 || len(t.Show.Params) > 0 || t.Show.Group != "" {
 				errs = append(errs, fmt.Sprintf("%s.show: a %s tab has no show", tat, kind))
 			}
+			if kind == "tool" {
+				if item || (vid != "search" && vid != "inbox") {
+					errs = append(errs, tat+".tool: use search or inbox on a standalone screen")
+				}
+				continue
+			}
+			if kind == "item" {
+				if !item || (vid != "comments" && vid != "history") {
+					errs = append(errs, tat+".item: use comments or history on an item screen")
+				}
+				continue
+			}
 			// These views only exist in the reader's v1.Config. Their
 			// builders check the id when the tab opens.
-			if kind == "calendar" || kind == "grid" || kind == "sankey" {
-				if item {
+			if kind == "calendar" || kind == "grid" || kind == "sankey" || kind == "document" {
+				if item && kind != "document" {
 					errs = append(errs, fmt.Sprintf("%s.%s: only standalone screens can show this view", tat, kind))
 				}
 				if strings.Contains(vid, "/") || vid == "." || vid == ".." {

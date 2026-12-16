@@ -63,6 +63,15 @@ func buildDocument(ctx context.Context, in Input) (Built, error) {
 	}}
 	p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "refresh", Label: T(ctx, "Refresh"), Weight: "main", Scope: halyard.Scope{Level: halyard.LevelPage},
 		To: viewPath(in.Target, url.Values{"refresh": {"1"}}, append([]string{"document"}, segs[1:]...)...)})
+	if edit := cfg.Edit; edit != nil && entity != "" && in.Target.Read.AsOf == "" {
+		if schema, err := in.Reads.Schema(ctx); err == nil {
+			if plural := schema.Entities[cfg.EntityType].Plural; plural != "" {
+				if entry, err := in.Reads.Entity(ctx, plural, entity, in.Target.Read); err == nil && entry.Actions["update"] {
+					p.Actions = append(p.Actions, halyard.Action{ID: "edit", Label: orStr(edit.Label, T(ctx, "Edit")), Kind: halyard.KindOpen, Scope: halyard.Scope{Level: halyard.LevelPage}, Intent: "task", To: viewPath(in.Target, nil, "form", edit.Form, entity)})
+				}
+			}
+		}
+	}
 	if len(cfg.Command) == 0 && in.Target.Read.AsOf == "" {
 		var transforms []struct {
 			Name     string `json:"name"`

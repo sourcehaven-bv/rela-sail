@@ -335,3 +335,84 @@ func TestCalendarTabKeepsItsScreen(t *testing.T) {
 		}
 	}
 }
+
+func TestItemActivityTabs(t *testing.T) {
+	item := ticketRow("T-1", "open", true)
+	api := itemAPI{&fakeAPI{schema: groupSchema(), gets: map[string]any{
+		entityViewPath("ticket", "T-1", source.Read{}): v1.ViewResponse{},
+		"/api/v1/_history/ticket/T-1":                  map[string]any{"versions": []any{}},
+		commentsPath("ticket", "T-1"):                  map[string]any{"comments": []comment{}},
+	}}, &item}
+	r, err := New(api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.SetSail(func() *sailconf.Config {
+		return &sailconf.Config{Screens: map[string]sailconf.Screen{"one": {For: "ticket", Open: "talk", Tabs: []sailconf.Tab{{ID: "talk", Item: "comments"}, {ID: "versions", Item: "history"}}}}}
+	})
+	for _, name := range []string{"talk", "versions"} {
+		target, err := ParseTarget("/screen/one/T-1/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := r.Build(t.Context(), &v1.Config{}, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "talk" {
+			viewCheckLens(t, b.Page, "halyard-components.thread@1")
+			if a := act(b.Page, "entity"); a == nil || a.To != "/screen/one/T-1/details" {
+				t.Fatal(a)
+			}
+		} else {
+			viewCheckLens(t, b.Page, "halyard-components.item@1")
+		}
+		if act(b.Page, "tab:details") == nil {
+			t.Fatal(b.Page.Actions)
+		}
+	}
+}
+
+func TestScreenDocumentsAndTools(t *testing.T) {
+	item := ticketRow("T-1", "open", true)
+	item.Actions = map[string]bool{"update": true}
+	api := itemAPI{&fakeAPI{schema: groupSchema(), gets: map[string]any{
+		"/api/v1/_documents/summary/T-1?format=markdown": v1.DocumentResponse{Markdown: "Summary"},
+		"/api/v1/_documents/overview?format=markdown":    v1.DocumentResponse{Markdown: "Overview"},
+		"/api/v1/_inbox": v1.Inbox{},
+	}}, &item}
+	r, err := New(api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.SetSail(func() *sailconf.Config {
+		return &sailconf.Config{Screens: map[string]sailconf.Screen{
+			"one":  {For: "ticket", Tabs: []sailconf.Tab{{ID: "report", Document: "summary"}}},
+			"desk": {Title: "Desk", Tabs: []sailconf.Tab{{ID: "all", Document: "overview"}, {ID: "find", Tool: "search"}, {ID: "mail", Tool: "inbox"}}},
+		}}
+	})
+	var doc uiconf.DocumentConfig
+	if err := yaml.Unmarshal([]byte("entity_type: ticket\nedit: {form: revise, label: Revise}"), &doc); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &v1.Config{Documents: map[string]uiconf.DocumentConfig{"overview": {}, "summary": doc}}
+	for _, tc := range []struct{ path, lens, id, to string }{
+		{"/screen/one/T-1/report", "item", "edit", "/form/revise/T-1"},
+		{"/screen/desk/all", "item", "refresh", "/screen/desk/all?refresh=1"},
+		{"/screen/desk/find", "table", "search", "/screen/desk/find"},
+		{"/screen/desk/mail", "table", "tab:find", "/screen/desk/find"},
+	} {
+		tg, err := ParseTarget(tc.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := r.Build(t.Context(), cfg, tg)
+		if err != nil {
+			t.Fatal(tc.path, err)
+		}
+		viewCheckLens(t, b.Page, "halyard-components."+tc.lens+"@1")
+		if a := act(b.Page, tc.id); a == nil || a.To != tc.to {
+			t.Errorf("%s: %+v", tc.path, a)
+		}
+	}
+}

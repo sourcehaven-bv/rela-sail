@@ -144,6 +144,13 @@ first tab shows the item's details. Each entry of `tabs` has an `id`, an optiona
 - `show` with `via`: the rows of a query that hang on the item over that anchor
   of the query. Add `list: <id>` or `kanban: <id>` to show them as that
   configured view does; `show` then has no `as`, `group` or `fields`.
+- `item: comments` gives the conversation its own tab. For example, add
+  `- {id: talk, label: Discuss, item: comments}`. Enable comments on the
+  entity type in rela and grant readers the relevant comment permissions.
+  Text anchors stay on Details. A reader without comment access can still
+  switch tabs.
+- `item: history` opens version history for the current item. The storage
+  backend must support history to compare versions.
 - `form: <id>` edits the current item using a configured form for its type.
   For example, add `- {id: revise, label: Revise, form: edit_project}` to
   the project screen. The user needs update access to save changes.

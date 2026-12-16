@@ -56,9 +56,35 @@ A property without a value, or one the reader may not read, gives no fact.
 
 ## `screens`
 
-There are three kinds of screen.
+There are four kinds of screen.
 
 **A view** has only `title` and `show`. Its address is `/screen/<id>`.
+
+**A tabbed screen** combines views without requiring an item. For example,
+use the same query for a table and a board. Add this entry under
+`ui.sail.screens` in the example above.
+
+```yaml
+work:
+  title: Work
+  open: board
+  tabs:
+    - id: rows
+      label: Table
+      show: {query: open_tasks, as: table, fields: [status, due]}
+    - id: board
+      label: Board
+      show: {query: open_tasks, as: board, group: status, fields: [due]}
+```
+
+Link to `/screen/work` from the menu with `{screen: work}`. It opens the
+board. Without `open`, the first tab opens. Link directly to the table at
+`/screen/work/rows`. Only the active view loads. When switching between two
+`show` lenses on the same query, the search and editable property filters
+follow you. Fixed parameters stay with their own tab. Each tab can use a
+different query, use a configured list or kanban for its presentation,
+or name a dashboard or gantt. Omit `via` because there is no item to
+scope the query to. A tabbed screen has no top-level `show`.
 
 **An item screen** has `for: <entity type>`. Items of that type open there. The
 first tab shows the item's details. Each entry of `tabs` has an `id`, an optional
@@ -97,8 +123,11 @@ cannot be in the menu, because it needs an item.
 ## Limits
 
 - A list that reads a query has no manual order and no computed groups.
-- A filter control shows only when the query has a param for its property and the
-  screen does not fix that param.
+- Tables and boards built directly from a query offer filters for its
+  property parameters, except those fixed by the screen. A configured
+  presentation keeps only its eligible controls. Relation filters on
+  ordinary lists and boards read the first 100 candidates per target type.
+  Named queries require their own declared parameters.
 - Only sorts that the query allows are offered.
 - A board with `columns_from`, or with a column property that is not a facet of
   the query, does not open on a query. rela-sail cannot check this at load.

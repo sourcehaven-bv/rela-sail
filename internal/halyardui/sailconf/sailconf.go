@@ -171,9 +171,9 @@ func (c *Config) Replacing(kind, id string) string {
 	return ""
 }
 
-// Tab is one tab of an item screen. It sets exactly one of Show,
+// Tab is one tab of a standalone or item screen. It sets exactly one of Show,
 // Dashboard and Gantt. Dashboard and Gantt name a configured view of
-// app.yaml and show it with the item as its root. List or Kanban names the
+// app.yaml and use the item as root on item screens. List or Kanban names the
 // configured view whose presentation Show's rows take.
 type Tab struct {
 	ID        string `yaml:"id"`
@@ -387,8 +387,8 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		sc := c.Screens[id]
 		errs = append(errs, checkFacts("screens."+id, asMap(asMap(raw["screens"])[id])["facts"])...)
 		if sc.For == "" {
-			if sc.Open != "" {
-				errs = append(errs, "screens."+id+".open: only an item screen (for:) has tabs to open")
+			if sc.Open != "" && len(sc.Tabs) == 0 {
+				errs = append(errs, "screens."+id+".open: set tabs before selecting an opening tab")
 			}
 			if len(sc.Facts) > 0 {
 				errs = append(errs, "screens."+id+".facts: only an item screen (for:) has facts")
@@ -403,7 +403,14 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		}
 		if sc.For == "" {
 			if len(sc.Tabs) > 0 {
-				errs = append(errs, "screens."+id+".tabs: only an item screen (for:) has tabs")
+				if _, exists := asMap(asMap(raw["screens"])[id])["show"]; exists {
+					errs = append(errs, "screens."+id+": set either show or tabs")
+				}
+				errs = append(errs, checkTabs("screens."+id+".tabs", sc.Tabs, cfg, false)...)
+				if sc.Open != "" && !slices.ContainsFunc(sc.Tabs, func(t Tab) bool { return t.ID == sc.Open }) {
+					errs = append(errs, fmt.Sprintf("screens.%s.open: %q is not a tab of the screen", id, sc.Open))
+				}
+				continue
 			}
 			if sc.Show.Via != "" {
 				errs = append(errs, "screens."+id+".show.via: only a tab of an item screen narrows to an item")
@@ -418,7 +425,7 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		if len(asMap(asMap(asMap(raw["screens"])[id])["show"])) > 0 {
 			errs = append(errs, "screens."+id+".show: an item screen shows its tabs, not a show")
 		}
-		errs = append(errs, checkTabs("screens."+id+".tabs", sc.Tabs, cfg)...)
+		errs = append(errs, checkTabs("screens."+id+".tabs", sc.Tabs, cfg, true)...)
 		if sc.Open != "" && sc.Open != DetailsTab && !slices.ContainsFunc(sc.Tabs, func(t Tab) bool { return t.ID == sc.Open }) {
 			errs = append(errs, fmt.Sprintf("screens.%s.open: %q is not a tab of the screen", id, sc.Open))
 		}
@@ -534,12 +541,15 @@ func checkReplaces(at string, sc Screen, cfg *uiconf.Config, replaced map[string
 	return append(errs, checkParams(at+".show", sc.Show, q)...)
 }
 
-func checkTabs(at string, tabs []Tab, cfg *uiconf.Config) []string {
+func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, item bool) []string {
 	queries := cfg.Queries()
 	var errs []string
-	seen := map[string]bool{DetailsTab: true}
+	seen := map[string]bool{DetailsTab: item}
 	for i, t := range tabs {
 		tat := fmt.Sprintf("%s[%d]", at, i)
+		if strings.Contains(t.ID, "/") || t.ID == "." || t.ID == ".." {
+			errs = append(errs, tat+".id: use a single path segment")
+		}
 		if t.ID == "" || seen[t.ID] {
 			errs = append(errs, fmt.Sprintf("%s.id: must be set, unique and not %q", tat, DetailsTab))
 		}
@@ -570,6 +580,12 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config) []string {
 			errs = append(errs, checkPresents(tat, t, kind, vid, cfg)...)
 		} else {
 			errs = append(errs, checkShow(tat+".show", t.Show, queries)...)
+		}
+		if !item {
+			if t.Show.Via != "" {
+				errs = append(errs, tat+".show.via: only an item screen has an anchor")
+			}
+			continue
 		}
 		q, ok := queries[t.Show.Query]
 		switch {

@@ -108,9 +108,7 @@ func buildTabs(ctx context.Context, in Input) (Built, error) {
 	// Inner navigation to the inner view itself stays on this tab.
 	innerBase, _, _ := strings.Cut(innerPath, "?")
 	outerBase, _, _ := strings.Cut(tabPath(tab), "?")
-	for i := range p.Actions {
-		p.Actions[i].To = rebase(p.Actions[i].To, innerBase, outerBase)
-	}
+	rebaseTab(&inner, innerBase, outerBase)
 	if anchor != "" && cfg.EntityType != "" {
 		p.Actions = anchorCreateActions(ctx, in, cfg.EntityType, anchor, p.Actions)
 	}
@@ -201,6 +199,25 @@ func buildInner(ctx context.Context, in Input, path string) (Built, error) {
 		}
 	}
 	return Built{}, server.ErrNotFound
+}
+
+// rebaseTab keeps self-navigation inside a tab, including destinations
+// returned after saving a filter or changing a preset. Other links keep
+// their original destinations.
+func rebaseTab(inner *Built, from, to string) {
+	for i := range inner.Page.Actions {
+		a := &inner.Page.Actions[i]
+		a.To = rebase(a.To, from, to)
+	}
+	if submit := inner.Submit; submit != nil {
+		inner.Submit = func(ctx context.Context, a *halyard.Action, s *halyard.Submit) (*halyard.Outcome, error) {
+			o, err := submit(ctx, a, s)
+			if o != nil {
+				o.To = rebase(o.To, from, to)
+			}
+			return o, err
+		}
+	}
 }
 
 // rebase moves a path under from (exactly, or followed by a query) to to.

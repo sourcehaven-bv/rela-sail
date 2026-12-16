@@ -34,3 +34,17 @@
 .sail-recurrence > details, .sail-days { flex-basis: 100%; }
 .sail-recurrence summary { cursor: pointer; }
 .sail-days label { display: flex; gap: .3rem; align-items: center; }
+
+/* A wall without groups has one lane. Let the cards themselves wrap
+   across the available width, including inside an embedded board. */
+.hy-board--wall .hy-lane[data-hy-lane="lane:__wall__"] {
+  max-width: none;
+  min-width: 0;
+}
+
+.hy-board--wall [data-hy-lane="lane:__wall__"] > .hy-lane-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  align-content: start;
+  gap: var(--rl-space-3);
+}

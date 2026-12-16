@@ -39,18 +39,23 @@ const (
 // A `columns_from` board has rel, the relation it groups by, and target, the
 // type of its lanes; col is then empty.
 type boardDef struct {
-	listDef // for labels, choices and filters; cfg is unused
-	id      string
-	col     string
-	swim    string
-	rel     string
-	target  string
-	board   kanbanCfg
+	offerPath   string
+	createGroup bool
+	groupLinks  map[string]relationsUpdate
+	listDef     // for labels, choices and filters; cfg is unused
+	id          string
+	col         string
+	swim        string
+	rel         string
+	target      string
+	board       kanbanCfg
 }
 
 // otherLane is the lane value of a `columns_from` board's cards without a
 // target the user reads, as the SPA's Other column.
 const otherLane = "__other__"
+
+func (b *boardDef) plainWall() bool { return b.board.Layout == "wall" && b.groupKey() == "" }
 
 // groupKey is the property or relation the board groups its columns by.
 func (b *boardDef) groupKey() string { return orStr(b.col, b.rel) }
@@ -74,11 +79,12 @@ type kanbanCfg struct {
 type boardSummary struct{ Function, Property, Label string }
 
 // boardColumnsFrom is the part of a board's `columns_from:` the page uses.
-type boardColumnsFrom struct{ Relation, OrderBy, StyleFrom string }
+type boardColumnsFrom struct{ Relation, OrderBy, StyleFrom, OfferedBy string }
 
 // laneCfg is one configured column or swimlane. Tone is a `columns_from`
 // lane's tone from its target's `style_from` value (Values.Tone).
 type laneCfg struct {
+	entity             *v1.Entity
 	Value, Label, Tone string
 	Collapsed          bool
 }
@@ -115,7 +121,7 @@ func configuredBoard(ctx context.Context, in Input) (*boardDef, error) {
 	cfg := kanbanCfg{Header: k.Header, Footer: k.Footer, Title: k.Title, CreateForm: k.CreateForm, Layout: k.Layout, QuickAdd: k.QuickAdd, AddColumn: k.AddColumn,
 		CardTitle: k.Card.Title, CellColors: map[string]map[string]string{}}
 	if cf := k.ColumnsFrom; cf != nil {
-		cfg.ColumnsFrom = &boardColumnsFrom{Relation: cf.Relation, OrderBy: cf.OrderBy, StyleFrom: cf.StyleFrom}
+		cfg.ColumnsFrom = &boardColumnsFrom{Relation: cf.Relation, OrderBy: cf.OrderBy, StyleFrom: cf.StyleFrom, OfferedBy: cf.OfferedBy}
 	}
 	for _, sm := range k.ColumnSummary {
 		cfg.Summaries = append(cfg.Summaries,
@@ -194,6 +200,23 @@ func (b *boardDef) restQuery(q url.Values, world string) url.Values {
 		per = min(n, boardMaxPerGroup)
 	}
 	rq.Set("per_group", strconv.Itoa(per))
+	if b.plainWall() {
+		// Plain walls use the ordinary list response. No grouping key or
+		// per-group cap applies, and no synthetic column is sent to rela.
+		rq.Del("per_group")
+		rq.Del("group_by")
+		rq.Del("summary")
+		rq.Set("per_page", strconv.Itoa(boardMaxPerGroup))
+		if page := atoiOr(q.Get("page"), 1); page > 1 {
+			rq.Set("page", strconv.Itoa(page))
+		}
+	}
+	for _, field := range b.board.CardFields {
+		if field.Busy != "" {
+			rq.Set("busy", field.Busy)
+			break
+		}
+	}
 	if b.col != "" {
 		rq.Set("field_verdicts", b.col)
 	}
@@ -243,8 +266,8 @@ func buildKanban(ctx context.Context, in Input) (Built, error) {
 // buildBoardOf reads and builds the board page of b.
 func buildBoardOf(ctx context.Context, in Input, b *boardDef) (Built, error) {
 	t := in.Target
-	if b.col == "" && b.rel == "" {
-		return Built{Page: withSide(stubPage(langOf(ctx), orStr(b.board.Title, b.id), "board"), t)}, nil
+	if b.groupKey() == "" && !b.plainWall() {
+		return Built{}, server.ErrNotFound
 	}
 	rq := b.restQuery(t.Query, t.Read.World)
 	path := apiPath(rq, b.plural)
@@ -319,6 +342,9 @@ func (b *boardDef) loadTargets(ctx context.Context, in Input) (uihost.LiveSub, e
 		if err != nil {
 			return uihost.LiveSub{}, err
 		}
+		if page == 1 {
+			b.createGroup = res.Actions["create"]
+		}
 		rows = append(rows, res.Data...)
 		if !res.Meta.HasMore {
 			break
@@ -332,9 +358,13 @@ func (b *boardDef) loadTargets(ctx context.Context, in Input) (uihost.LiveSub, e
 		}
 		return strings.Compare(orStr(x.Title, x.ID), orStr(y.Title, y.ID))
 	})
+	rows, err := b.offeredTargets(ctx, in, rows)
+	if err != nil {
+		return uihost.LiveSub{}, err
+	}
 	b.board.Columns = b.board.Columns[:0]
 	for _, r := range rows {
-		lane := laneCfg{Value: r.ID, Label: orStr(r.Title, r.ID)}
+		lane := laneCfg{entity: &r, Value: r.ID, Label: orStr(r.Title, r.ID)}
 		if cf.StyleFrom != "" {
 			lane.Tone = vals.Tone(b.target, cf.StyleFrom, r.Properties[cf.StyleFrom])
 		}
@@ -394,8 +424,14 @@ func (kb *boardBuild) groupOf() map[string]v1.ListGroup {
 			swim = val(kb.b.swim)
 		}
 		col := val(kb.b.groupKey())
-		if kb.b.rel != "" && col == "" {
+		if kb.b.rel != "" && (col == "" || !slices.ContainsFunc(kb.b.board.Columns, func(c laneCfg) bool { return c.Value == col })) {
 			col = otherLane
+			if previous, ok := out["\x00"+otherLane]; ok {
+				g.Total += previous.Total
+				g.IDs = slices.Concat(previous.IDs, g.IDs)
+				// Averages and other aggregates cannot be added across groups.
+				g.Summaries = nil
+			}
 		}
 		out[swim+"\x00"+col] = g
 	}
@@ -416,6 +452,15 @@ func (kb *boardBuild) build() *halyard.Page {
 	}
 	groups := kb.groupOf()
 	cols := b.lanes(b.col, b.board.Columns)
+	if b.plainWall() {
+		cols = []laneCfg{{Value: "__wall__", Label: p.Title}}
+		group := v1.ListGroup{Total: kb.res.Meta.Total}
+		for _, row := range kb.res.Data {
+			group.IDs = append(group.IDs, row.ID)
+		}
+		group.Total = max(group.Total, len(group.IDs))
+		groups["\x00__wall__"] = group
+	}
 	if b.rel != "" {
 		cols = slices.Clone(b.board.Columns)
 		if g, ok := groups["\x00"+otherLane]; (ok && g.Total > 0) || b.board.Layout == "wall" {
@@ -476,6 +521,7 @@ func (kb *boardBuild) build() *halyard.Page {
 	leadText(p, "lead:header", T(kb.in, "About"), b.board.Header)
 	kb.actions(p, truncated)
 	kb.foldActions(p, cols)
+	kb.wallActions(p)
 	kb.laneCreateActions(p)
 	kb.createActions(p)
 	return p
@@ -577,6 +623,9 @@ func (kb *boardBuild) card(e *rowEntity, col string, classes map[string]halyard.
 	var lk FieldLook
 	for _, f := range b.board.CardFields {
 		if fld, ok := kb.cardField(e, f, vals, &lk); ok {
+			if !f.LabelShown() {
+				fld.Label = ""
+			}
 			card.Fields = append(card.Fields, fld)
 		}
 	}
@@ -592,7 +641,7 @@ func (kb *boardBuild) card(e *rowEntity, col string, classes map[string]halyard.
 	if e.Versions != nil {
 		block.V = e.Versions.Properties
 	}
-	if !allowed(e, "update") || (b.col != "" && !fieldWritable(e, b.col)) {
+	if b.plainWall() || !allowed(e, "update") || (b.col != "" && !fieldWritable(e, b.col)) {
 		return block
 	}
 	drop := []string{"*"}
@@ -626,12 +675,20 @@ func (kb *boardBuild) card(e *rowEntity, col string, classes map[string]halyard.
 // cardField is the field f of the card of e, as the SPA's card shows it:
 // a property's display value, a relation's target titles or count, a
 // related property, or the comment count. ok is false for a field with no
-// value, and for a busy indicator, which the board does not draw yet.
+// value.
 func (kb *boardBuild) cardField(e *rowEntity, f uiconf.KanbanCardField, vals Values,
 	lk *FieldLook) (baseline.Field, bool) {
 	b := kb.b
 	label := f.Label
 	switch {
+	case f.Busy != "":
+		text := busyText(e.Busy)
+		if f.LabelShown() {
+			label = orStr(label, T(kb.in, "Busy"))
+		} else {
+			label = ""
+		}
+		return baseline.Field{Label: label, Value: text}, text != ""
 	case f.Comments:
 		if e.CommentCount == nil {
 			return baseline.Field{}, false
@@ -732,15 +789,32 @@ func (kb *boardBuild) actions(p *halyard.Page, truncated bool) {
 		Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"type": vocab.TypeRecordV1}}},
 		To:    viewEntityPattern(t, b.typ),
 	}))
-	touches := []string{b.groupKey()}
-	if b.swim != "" {
-		touches = append(touches, b.swim)
+	if b.plainWall() {
+		page := max(1, kb.res.Meta.Page)
+		for _, link := range []struct {
+			id, label string
+			n         int
+			show      bool
+		}{{"prev", "Previous", page - 1, page > 1}, {"next", "Next", page + 1, kb.res.Meta.HasMore}} {
+			if !link.show {
+				continue
+			}
+			q := cloneQuery(t.Query)
+			q.Set("page", strconv.Itoa(link.n))
+			p.Actions = append(p.Actions, pageNav(link.id, T(kb.in, link.label), self(q)))
+		}
+		truncated = false
+	} else {
+		touches := []string{b.groupKey()}
+		if b.swim != "" {
+			touches = append(touches, b.swim)
+		}
+		p.Actions = append(p.Actions, halyard.Action{
+			ID: "move", Label: T(kb.in, "Move"), Kind: halyard.KindSubmit, Touches: touches, Many: true,
+			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
+				Target: &halyard.Target{Selector: map[string]string{"kind": vocab.TypeGroupV1}}},
+		})
 	}
-	p.Actions = append(p.Actions, halyard.Action{
-		ID: "move", Label: T(kb.in, "Move"), Kind: halyard.KindSubmit, Touches: touches, Many: true,
-		Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
-			Target: &halyard.Target{Selector: map[string]string{"kind": vocab.TypeGroupV1}}},
-	})
 	if b.board.QuickAdd {
 		kb.laneForms(p)
 	}
@@ -805,13 +879,28 @@ func (kb *boardBuild) queryForm() []formInput {
 	return append(form, filterInputs(kb.in.Lang, &b.listDef, b.board.Filters, q)...)
 }
 
+func (kb *boardBuild) canLinkLane() bool {
+	b := kb.b
+	form, ok := configForm(kb.in.Config, b.board.CreateForm)
+	if !ok || form.edit || form.typ != b.typ {
+		return false
+	}
+	for _, step := range form.steps {
+		for _, link := range step.relations {
+			if link.relation == b.rel && link.direction != "incoming" && (link.targetType == "" || link.targetType == b.target) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // laneCreateActions add the SPA's "+ Add" to each lane of a board with a
 // create form: the form with the lane's column (and swimlane) value set.
-// A `columns_from` lane is a relation target, which the form cannot set
-// from the query, so it has none.
+// For a relation lane the form must expose the link so it can be changed.
 func (kb *boardBuild) laneCreateActions(p *halyard.Page) {
 	b, t := kb.b, kb.in.Target
-	if b.board.CreateForm == "" || b.rel != "" {
+	if b.board.CreateForm == "" || b.plainWall() || (b.rel != "" && !kb.canLinkLane()) {
 		return
 	}
 	for _, m := range p.Markup {
@@ -819,7 +908,12 @@ func (kb *boardBuild) laneCreateActions(p *halyard.Page) {
 		if !ok {
 			continue
 		}
-		q := url.Values{formSetPrefix + b.col: {lane[0]}}
+		q := url.Values{}
+		if b.rel == "" {
+			q.Set(formSetPrefix+b.col, lane[0])
+		} else if lane[0] != otherLane {
+			q.Set(relPrefillKey, relPrefill(b.schema, b.rel, false, b.target, lane[0]))
+		}
 		if b.swim != "" && lane[1] != "" {
 			q.Set(formSetPrefix+b.swim, lane[1])
 		}
@@ -835,6 +929,7 @@ func (kb *boardBuild) laneCreateActions(p *halyard.Page) {
 
 // boardSubmit performs the actions of one built board.
 type boardSubmit struct {
+	wall  map[string]wallChange
 	api   API
 	b     *boardDef
 	rows  map[string]*rowEntity
@@ -843,12 +938,17 @@ type boardSubmit struct {
 }
 
 func (bs *boardSubmit) submit(ctx context.Context, a *halyard.Action, s *halyard.Submit) (*halyard.Outcome, error) {
+	if w, ok := bs.wall[a.ID]; ok {
+		return w.submit(ctx, bs.api, s)
+	}
 	switch a.ID {
 	case "move":
 		if len(s.Subjects) > 0 {
 			return bs.moveMany(ctx, s)
 		}
 		return bs.move(ctx, s)
+	case actAddGroup:
+		return bs.addGroup(ctx, s)
 	case actAddCol:
 		return bs.addColumn(ctx, s)
 	}
@@ -971,7 +1071,7 @@ func (bs *boardSubmit) add(ctx context.Context, id string, s *halyard.Submit) (*
 	body := createBody{Properties: map[string]any{titleProp: title}}
 	if bs.b.rel != "" {
 		body.Relations = bs.laneRelation(lane[0])
-	} else {
+	} else if bs.b.col != "" {
 		body.Properties[bs.b.col] = lane[0]
 	}
 	if bs.b.swim != "" && lane[1] != "" {

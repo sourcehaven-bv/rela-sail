@@ -929,3 +929,24 @@ func TestRouterShellHome(t *testing.T) {
 		}
 	}
 }
+
+func TestListBusyAndFace(t *testing.T) {
+	cfg := listCfg()
+	l := cfg.Lists["t"]
+	l.Columns = nil
+	if err := json.Unmarshal([]byte(`{"columns":[{"busy":"run"},{"face":true}]}`), &l.List); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Lists["t"] = l
+	row := ticketRow("T-1", "open", false)
+	if err := json.Unmarshal([]byte(`{"_world":{"face":"working"},"_busy":[{"state":"running"}]}`), &row); err != nil {
+		t.Fatal(err)
+	}
+	rest := "/api/v1/tickets?busy=run&list_id=t&per_page=2&sort=title"
+	api := &fakeAPI{schema: navSchema(), gets: map[string]any{rest: v1.ListResponse{Data: []v1.Entity{row}}}}
+	b := build(t, api, cfg, "/list/t")
+	text := valueText(contentBlocks(b.Page)[0].Props)
+	if !strings.Contains(text, "working") || !strings.Contains(text, "running") || b.Live[0].Path != rest {
+		t.Fatal(text, b.Live)
+	}
+}

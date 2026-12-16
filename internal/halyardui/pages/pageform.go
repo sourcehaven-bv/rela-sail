@@ -32,6 +32,8 @@ import (
 
 // formInput is one input of a form; it becomes a halyard.input@1 block.
 type formInput struct {
+	// Span is the requested width in twelfths. Zero keeps a full row.
+	Span     int
 	Name     string
 	Label    string
 	Type     string
@@ -251,6 +253,44 @@ func valueString(v any) string {
 	return stringValue(v)
 }
 
+// fieldRows maps each authored row to a Halyard grid. Reduce twelfths
+// to the smallest equivalent grid so a pair of halves needs just two
+// minimum-width cells. Compact clients keep a single column.
+func fieldRows(parent string, spans []int, blocks []halyard.Block) []halyard.Markup {
+	var rows []halyard.Markup
+	for i := 0; i < len(spans); {
+		j, total, unit := i, 0, 12
+		for j < len(spans) {
+			span := spans[j]
+			if span <= 0 || span+total > 12 {
+				break
+			}
+			total += span
+			for n := span; n != 0; {
+				unit, n = n, unit%n
+			}
+			j++
+		}
+		if j == i || unit == 12 {
+			i++
+			continue
+		}
+		cols := func(n int) *vocab.Cols {
+			width := int64(n / unit)
+			return &vocab.Cols{Compact: 1, Medium: width, Expanded: width, Wide: width}
+		}
+		rows = append(rows, halyard.Markup{ID: blocks[i].ID + ":row", Kind: vocab.TypeGridV1, Parent: parent,
+			Start: blocks[i].ID, End: blocks[j-1].ID, Props: vocab.GridV1{Cols: cols(12)}.Encode()})
+		for k := i; k < j; k++ {
+			if spans[k] > unit {
+				blocks[k].Decor = append(blocks[k].Decor, halyard.Decoration{Name: vocab.TypeColspanV1, Props: vocab.ColspanV1{Cols: cols(spans[k])}.Encode()})
+			}
+		}
+		i = j
+	}
+	return rows
+}
+
 // formBlocks are the blocks and markup of a form with id over inputs,
 // labelled label: the input blocks, and a section per input group. lead
 // are blocks that open the form, such as an introduction.
@@ -265,15 +305,20 @@ func formBlocks(id, label string, v map[string]string, lead []halyard.Block, inp
 			blocks = append(blocks, halyard.Block{ID: start, Type: vocab.TypeTextV1,
 				Props: vocab.TextV1{Text: inputs[i].GroupText, Markdown: inputs[i].GroupText}.Encode()})
 		}
+		var spans []int
 		j := i
 		for j < len(inputs) && inputs[j].Group == g {
 			blocks = append(blocks, inputBlock(id+":"+inputs[j].Name, inputs[j]))
+			spans = append(spans, inputs[j].Span)
 			j++
 		}
+		parent := id
 		if g != "" {
+			parent = step
 			markup = append(markup, halyard.Markup{ID: step, Kind: baseline.TypeSectionV1, Label: g, Parent: id,
 				Start: start, End: id + ":" + inputs[j-1].Name})
 		}
+		markup = append(markup, fieldRows(parent, spans, blocks[len(blocks)-len(spans):])...)
 		i = j
 	}
 	if len(blocks) == 0 {

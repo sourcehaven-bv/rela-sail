@@ -4,6 +4,10 @@ package pages
 
 // nl maps the English text of a message to its Dutch text.
 var nl = map[string]string{
+	"Mentioned by":                       "Genoemd door",
+	"Some mentions may be missing.":      "Sommige vermeldingen ontbreken mogelijk.",
+	"First mentions":                     "Eerste vermeldingen",
+	"More mentions":                      "Meer vermeldingen",
 	"Dashboard":                          "Dashboard",
 	"Lists":                              "Lijsten",
 	"Boards":                             "Borden",

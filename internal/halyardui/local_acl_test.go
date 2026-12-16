@@ -330,3 +330,40 @@ func TestACL_StreamCapPerPrincipal(t *testing.T) {
 		t.Fatalf("carol's first frame = %+v, want a page", f)
 	}
 }
+
+// A property the reader may not see has no trace on the item page or its
+// edit form, though the reader may update the item; a submit of it is
+// refused without a write.
+func TestACL_HiddenPropertyHasNoInput(t *testing.T) {
+	files := aclFiles(false)
+	files["schema.yaml"] = strings.Replace(aclSchema, "      title: {type: string, required: true}\n",
+		"      title: {type: string, required: true}\n      status: {type: string}\n", 1)
+	files["entities/tickets/TKT-001.md"] = "---\nid: TKT-001\ntype: ticket\ntitle: t\nstatus: secret\n---\n"
+	files["acl.yaml"] = `roles:
+  clerk:
+    read: ["*"]
+    update: [ticket]
+    visible: {ticket: [{field: title}]}
+assignments:
+  dave: clerk
+`
+	dir := t.TempDir()
+	base, _ := aclServerIn(t, dir, files)
+	for _, path := range []string{"/entity/ticket/TKT-001", "/edit/ticket/TKT-001"} {
+		if code, raw := pageRaw(t, base, "dave", path); code != http.StatusOK || strings.Contains(raw, "status") ||
+			strings.Contains(raw, "secret") {
+
+			t.Errorf("%s as dave = %d %s, want no trace of status", path, code, raw)
+		}
+	}
+	p, _ := pageAs(t, base, "dave", "/edit/ticket/TKT-001")
+	out := submitAs(t, base, "dave", halyard.Submit{Path: "/edit/ticket/TKT-001", Action: "save", Subject: "form:save",
+		Values: map[string]any{"p:title": "t", "p:status": "x"}, Preconditions: p.Markup[0].V})
+	if out.Outcome == halyard.Stored {
+		t.Errorf("save of the hidden status = %+v, want refused", out)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "entities/tickets/TKT-001.md"))
+	if err != nil || !strings.Contains(string(b), "status: secret") {
+		t.Errorf("TKT-001 = %s %v, want status unchanged", b, err)
+	}
+}

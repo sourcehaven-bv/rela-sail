@@ -237,6 +237,7 @@ func (ec *entityCtx) page(ctx context.Context) *pageBuild {
 		ec.comments, ec.hasComments = readComments(ctx, ec.in.API, ec.typ, ec.addr)
 	}
 	ec.sections(pb)
+	ec.mentionedBy(ctx, pb)
 	ec.changesSection(ctx, pb)
 	if commentable {
 		ec.commentsTab(ctx, pb)
@@ -359,10 +360,13 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 	for i, s := range ec.view.Sections {
 		var blocks []halyard.Block
 		var groups, forms []halyard.Markup
-		switch s.Display {
-		case "properties":
+		// Only entry content owns the body editor and its actions.
+		// Content collected by a traversal belongs to the related rows.
+		entryBody := s.Display == "content" && (s.Source == "" || s.Source == "entry")
+		switch {
+		case s.Display == "properties":
 			blocks, forms = ec.propertiesBlocks(pb, i, s)
-		case "content":
+		case entryBody:
 			blocks = append(blocks, ec.bodyBlock(pb, s))
 		default:
 			blocks, groups = ec.rowBlocks(pb, i, s)
@@ -380,7 +384,7 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 		}
 		t := tabBuild{id: "tab:" + ec.sectionKey(i), label: s.Heading, blocks: blocks, groups: groups, forms: forms}
 		t.count = int64(len(blocks))
-		if s.Display == "properties" || s.Display == "content" || s.Truncated || s.Incomplete {
+		if s.Display == "properties" || entryBody || s.Truncated || s.Incomplete {
 			t.count = -1
 		}
 		if len(blocks) == 0 {
@@ -425,8 +429,7 @@ func emptyBlock(l Lang, tab, message string) halyard.Block {
 // their key, and each block carries their version tokens.
 func (ec *entityCtx) propertiesBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyard.Block, []halyard.Markup) {
 	var out []halyard.Block
-	short := s
-	short.Fields = nil
+	var short []v1.SectionField
 	var files []halyard.Block
 	var inputs []formInput
 	refs := map[string]fieldRef{}
@@ -437,6 +440,7 @@ func (ec *entityCtx) propertiesBlocks(pb *pageBuild, i int, s v1.ViewSection) ([
 			}
 			if in, ok := ec.fieldInputOf(f.Property, ref.prop, f.Widget); ok {
 				in.Name, in.Label = f.Property, cmpOr(f.Label, in.Label)
+				in.Span = f.Span
 				refs[f.Property] = ref
 				inputs = append(inputs, in)
 				continue
@@ -453,17 +457,16 @@ func (ec *entityCtx) propertiesBlocks(pb *pageBuild, i int, s v1.ViewSection) ([
 		if f.Property == "" || f.Inaccessible || len(f.Values) == 0 ||
 			kindOf(ec.schema, ec.def.Properties[f.Property], f.Widget) != kindLongText {
 
-			short.Fields = append(short.Fields, f)
+			short = append(short, f)
 			continue
 		}
 		out = append(out, ec.longTextBlock(pb, i, f))
 	}
-	if b, ok := ec.propertiesBlock(pb, i, short); ok {
-		out = append([]halyard.Block{b}, out...)
-	}
+	display, rows := ec.displayFields(pb, i, short)
+	out = append(display, out...)
 	label := cmpOr(s.Heading, T(ec.in, "Properties"))
 	form, markup := ec.sectionForm(pb, i, label, refs, inputs)
-	return append(append(form, out...), files...), markup
+	return append(append(form, out...), files...), append(markup, rows...)
 }
 
 // longTextBlock is a long-text field as text@1 with its value as Markdown.
@@ -472,7 +475,7 @@ func (ec *entityCtx) longTextBlock(pb *pageBuild, i int, f v1.SectionField) haly
 	id := "prop:" + ec.sectionKey(i) + ":" + f.Property
 	b := halyard.Block{ID: id, Type: vocab.TypeTextV1, Label: f.Label,
 		Props: vocab.TextV1{Text: text, Markdown: text}.Encode()}
-	if ec.editable(f.Property) && pb.addField(ec, f.Property, f.Widget) {
+	if f.Render != "display" && ec.editable(f.Property) && pb.addField(ec, f.Property, f.Widget) {
 		b.Class = id
 		pb.page.Classes[id] = halyard.Class{Edit: []string{f.Property}}
 		if t := ec.versions()[f.Property]; t != "" {
@@ -482,10 +485,35 @@ func (ec *entityCtx) longTextBlock(pb *pageBuild, i int, f v1.SectionField) haly
 	return b
 }
 
+// displayFields keeps neighbouring full-width values together in a
+// record. A field with a partial width needs its own grid cell.
+func (ec *entityCtx) displayFields(pb *pageBuild, i int, fields []v1.SectionField) ([]halyard.Block, []halyard.Markup) {
+	base := "props:" + ec.sectionKey(i)
+	var spans []int
+	var blocks []halyard.Block
+	for start := 0; start < len(fields); {
+		end := start + 1
+		span := fields[start].Span
+		if span == 0 {
+			for end < len(fields) && fields[end].Span == 0 {
+				end++
+			}
+		}
+		id := base
+		if start > 0 {
+			id = "props:cell:" + strconv.Itoa(i) + ":" + strconv.Itoa(start)
+		}
+		b := ec.propertiesBlock(pb, id, fields[start:end])
+		blocks = append(blocks, b)
+		spans = append(spans, span)
+		start = end
+	}
+	return blocks, fieldRows("", spans, blocks)
+}
+
 // propertiesBlock is a record@1 of the section's fields. Editable fields
 // carry their key, and the block carries their version tokens.
-func (ec *entityCtx) propertiesBlock(pb *pageBuild, i int, s v1.ViewSection) (halyard.Block, bool) {
-	id := "props:" + ec.sectionKey(i)
+func (ec *entityCtx) propertiesBlock(pb *pageBuild, id string, fields []v1.SectionField) halyard.Block {
 	// record@1 rather than entry@1: it carries field looks, so an enum
 	// value shows as its colored tag, as in the SPA. It falls back to
 	// entry@1.
@@ -495,7 +523,7 @@ func (ec *entityCtx) propertiesBlock(pb *pageBuild, i int, s v1.ViewSection) (ha
 	var lk FieldLook
 	var edit []string
 	v := map[string]string{}
-	for _, f := range s.Fields {
+	for _, f := range fields {
 		if f.Inaccessible {
 			entry.Fields = append(entry.Fields, baseline.Field{Label: f.Label, Value: T(ec.in, "Encrypted")})
 			continue
@@ -514,16 +542,13 @@ func (ec *entityCtx) propertiesBlock(pb *pageBuild, i int, s v1.ViewSection) (ha
 			bf.Field = f.Property
 			vals.Decorate(ec.typ, f.Property, ec.e.Properties[f.Property], &lk)
 		}
-		if bf.Field != "" && ec.editable(f.Property) && pb.addField(ec, f.Property, f.Widget) {
+		if bf.Field != "" && f.Render != "display" && ec.editable(f.Property) && pb.addField(ec, f.Property, f.Widget) {
 			edit = append(edit, f.Property)
 			if t := ec.versions()[f.Property]; t != "" {
 				v[f.Property] = t
 			}
 		}
 		entry.Fields = append(entry.Fields, bf)
-	}
-	if len(entry.Fields) == 0 {
-		return halyard.Block{}, false
 	}
 	entry.look(lk)
 	b := entry.block(id, T(ec.in, "Properties"))
@@ -534,7 +559,7 @@ func (ec *entityCtx) propertiesBlock(pb *pageBuild, i int, s v1.ViewSection) (ha
 	if len(v) > 0 {
 		b.V = v
 	}
-	return b, true
+	return b
 }
 
 // fieldText is the display text of a section field: enum values as their
@@ -668,7 +693,11 @@ func (ec *entityCtx) rowBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyar
 	}
 	addEntities := func(es []v1.ViewEntity) {
 		for _, e := range es {
-			add(ec.entityRow(prefix, e), e.Type)
+			b := ec.entityRow(prefix, e)
+			if s.Display == "content" && e.Content != "" {
+				b.Props["text"] = e.Content
+			}
+			add(b, e.Type)
 		}
 	}
 	addRows := func(rows []v1.ViewRow, cols []v1.ViewColumn) {
@@ -942,4 +971,56 @@ func (ec *entityCtx) fieldActions(pb *pageBuild) {
 func errBadValue(l Lang, subject, name string, err error) *halyard.Outcome {
 	return Refused(halyard.Problem{Code: halyard.CodeInvalid, Path: "/values/" + name, Subject: subject,
 		Detail: Tf(l, "The value is not valid: %v.", err)})
+}
+
+// mentionedBy follows rela's cursor even on a short or empty page. The
+// server suppresses this panel when a configured traversal replaces it.
+func (ec *entityCtx) mentionedBy(ctx context.Context, pb *pageBuild) {
+	t := ec.in.Target
+	if ec.view == nil || ec.view.HideMentionedByPanel || t.Read.AsOf != "" {
+		return
+	}
+	cursor := t.Query.Get("mentions_after")
+	q := url.Values{}
+	if cursor != "" {
+		q.Set("cursor", cursor)
+	}
+	res, err := getJSON[v1.MentionedByResponse](ctx, ec.in.API, viewAPIPath(q, t.Read, ec.plural, ec.addr, "mentioned-by"))
+	if err != nil {
+		return
+	}
+	tab := tabBuild{id: "tab:backlinks", label: T(ctx, "Mentioned by")}
+	for i, m := range res.Items {
+		id := "backlink:" + strconv.Itoa(i)
+		addr := viewAddress(m.ID, m.Face)
+		r := rec{}
+		if !ec.view.HideMentionedByID && m.Title != "" && m.Title != m.ID {
+			r.Key = addr
+		}
+		tab.blocks = append(tab.blocks, r.block(id, orStr(m.Title, m.ID)))
+		if !m.Inaccessible && m.Type != "" {
+			pb.page.Actions = append(pb.page.Actions, navAction("open:"+id, T(ctx, "Open"), id, viewPath(t, nil, "entity", m.Type, addr)))
+		}
+	}
+	if res.Truncated {
+		tab.blocks = append(tab.blocks, noteBlock("backlink:partial", T(ctx, "Some mentions may be missing.")))
+	}
+	link := func(id, label, next string) {
+		q := cloneQuery(t.Query)
+		q.Del("mentions_after")
+		if next != "" {
+			q.Set("mentions_after", next)
+		}
+		tab.blocks = append(tab.blocks, noteBlock(id, label))
+		pb.page.Actions = append(pb.page.Actions, navAction(id, label, id, viewPath(t, q, "entity", ec.typ, ec.addr)))
+	}
+	if cursor != "" {
+		link("backlink:first", T(ctx, "First mentions"), "")
+	}
+	if res.NextCursor != "" {
+		link("backlink:more", T(ctx, "More mentions"), res.NextCursor)
+	}
+	if len(tab.blocks) > 0 {
+		pb.tabs = append(pb.tabs, tab)
+	}
 }

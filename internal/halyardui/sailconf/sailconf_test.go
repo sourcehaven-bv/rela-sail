@@ -117,7 +117,7 @@ ui:
 		"as: must be table or board", `"owner" is not a facet`, "params.secret", `unknown screen "missing"`,
 		"only a tab of an item screen", `"project" already has item screen "e"`, `not "details"`,
 		"name one of the query's anchors", `"nope" is not an anchor`, `item screen "e" needs an item`,
-		`unknown dashboard "missing"`, "set exactly one of show, dashboard and gantt", "a gantt tab has no show",
+		`unknown dashboard "missing"`, "set exactly one query, configured view or form", "a gantt tab has no show",
 		`open: "nope" is not a tab`, `several anchors over "blocks"`,
 		`types.task.facts[2]: "status" is listed twice`, "types.project.facts: at most 4 facts, not 5",
 		"types.person.facts[0]: must name a property", `screens.k.tabs[0].list: unknown list "nope"`, "screens.k.tabs[1]: set list or kanban, not both",
@@ -278,5 +278,28 @@ ui:
 	errs := strings.Join(validate(sec, cfg), "\n")
 	if !strings.Contains(errs, "types.project.facts: at most 4") || strings.Contains(errs, "types.team") {
 		t.Errorf("merged: errors = %s", errs)
+	}
+}
+
+func TestFormTabTargets(t *testing.T) {
+	cfg, sec := parse(t, `
+forms:
+  task: {entity_type: task}
+ui:
+  sail:
+    version: 1
+    screens:
+      project:
+        for: project
+        tabs:
+        - {id: edit, form: task, after_save: missing}
+        - {id: bad, form: missing}
+        - {id: both, form: task, list: tasks}
+`)
+	got := strings.Join(validate(sec, cfg), "\n")
+	for _, want := range []string{`form "task" must edit project`, `unknown form "missing"`, "a form tab has no list or kanban", "after_save: use an existing tab id"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %s", want, got)
+		}
 	}
 }

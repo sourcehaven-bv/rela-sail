@@ -3,6 +3,7 @@ package pages
 import (
 	"cmp"
 	"context"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -134,7 +135,7 @@ func configuredBoard(ctx context.Context, in Input) (*boardDef, error) {
 		}
 	}
 	for _, fc := range k.FilterControls {
-		cfg.Filters = append(cfg.Filters, filterControl{Property: fc.Property, Relation: fc.Relation, Label: fc.Label})
+		cfg.Filters = append(cfg.Filters, filterControl{Property: fc.Property, Relation: fc.Relation, Direction: string(fc.Direction), Label: fc.Label})
 	}
 	var static []staticFilter
 	for _, f := range k.Filters {
@@ -212,19 +213,7 @@ func (b *boardDef) restQuery(q url.Values, world string) url.Values {
 	if s := q.Get("sort"); s != "" && slices.Contains(b.sortFields(), strings.TrimPrefix(s, "-")) {
 		rq.Set("sort", s)
 	}
-	for _, fc := range b.board.Filters {
-		if fc.Relation != "" || fc.Property == "" {
-			continue
-		}
-		vals := nonEmpty(q["filter_"+fc.Property])
-		switch len(vals) {
-		case 0:
-		case 1:
-			rq.Set("filter["+fc.Property+"]", vals[0])
-		default:
-			rq.Set("filter["+fc.Property+"][in]", strings.Join(vals, ","))
-		}
-	}
+	b.applyControls(rq, q, b.board.Filters)
 	if b.named != nil {
 		b.linkFilters(rq, q)
 	}
@@ -274,6 +263,7 @@ func buildBoardOf(ctx context.Context, in Input, b *boardDef) (Built, error) {
 	}
 	kb := &boardBuild{ctx: ctx, b: b, in: in, res: res, included: full.Included, sub: &boardSubmit{api: in.API, b: b, rows: map[string]*rowEntity{},
 		lanes: map[string][2]string{}, world: t.Read.World}}
+	b.loadRelationOptions(ctx, in, b.board.Filters)
 	page := kb.build()
 	return Built{Page: withPanel(page, t), Live: live, Submit: kb.sub.submit}, nil
 }
@@ -701,8 +691,8 @@ func relationLabel(schema *v1.Schema, f uiconf.KanbanCardField) string {
 	return humanize(f.Relation)
 }
 
-// sortFields are the properties a board sorts its cards by: the title and
-// the card's property fields, as the SPA's sort menu offers them. A query
+// sortFields are the properties a board sorts its cards by: scalar properties,
+// with the title and card fields first. A query
 // read offers only those its query sorts by.
 func (b *boardDef) sortFields() []string {
 	out := []string{}
@@ -714,7 +704,15 @@ func (b *boardDef) sortFields() []string {
 			out = append(out, f.Property)
 		}
 	}
-	return slices.DeleteFunc(out, func(p string) bool { return !b.named.sorts(p) })
+	for _, key := range slices.Sorted(maps.Keys(b.def.Properties)) {
+		if !slices.Contains(out, key) {
+			out = append(out, key)
+		}
+	}
+	return slices.DeleteFunc(out, func(key string) bool {
+		prop := b.def.Properties[key]
+		return prop.List || prop.Type == "file" || !b.named.sorts(key)
+	})
 }
 
 // fieldWritable reports whether rela leaves field of e writable.

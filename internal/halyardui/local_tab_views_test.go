@@ -181,3 +181,31 @@ func TestACL_TabRefusesAWrite(t *testing.T) {
 		t.Errorf("move on the tab as an editor = %+v, status %s", out, status())
 	}
 }
+
+func TestScreenForms(t *testing.T) {
+	files := factsFiles("")
+	files["app.yaml"] = tabViewsApp + `
+      work:
+        title: Work
+        tabs:
+          - {id: create, form: task, after_save: list}
+          - {id: list, list: tasks}
+      ticket:
+        for: task
+        tabs:
+          - {id: change, form: task}
+`
+	base, _ := aclServer(t, files)
+	for path, want := range map[string]string{"/screen/work/create?set_title=New": "New", "/screen/ticket/TSK-1/change": "One"} {
+		p, raw := pageAs(t, base, "alice", path)
+		found := false
+		for _, b := range p.Blocks {
+			if b.Props["name"] == "p:title" && b.Props["value"] == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s missing title %q: %.1200s", path, want, raw)
+		}
+	}
+}

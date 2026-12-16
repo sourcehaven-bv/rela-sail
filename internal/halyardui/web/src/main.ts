@@ -1,5 +1,6 @@
 import type {} from "@sourcehaven/halyard/lit/app";
 import "@sourcehaven/halyard-components/style.css";
+import "./sail.css";
 import { html } from "lit";
 import { wire } from "./client";
 

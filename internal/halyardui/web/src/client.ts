@@ -1,3 +1,4 @@
+import { recurrence } from "./recurrence";
 import { HalyardClient } from "@sourcehaven/halyard";
 import { Renderers } from "@sourcehaven/halyard/lit";
 import { clientCaps, registerComponents, registerMarkdownEditor } from "@sourcehaven/halyard-components";
@@ -56,5 +57,6 @@ export function createClient(loc: Pick<Location, "href" | "origin">, inner: type
 function renderers(): Renderers {
   const r = registerComponents(new Renderers());
   registerMarkdownEditor(r);
+  r.input("longtext", recurrence, { format: "x-rrule" });
   return r;
 }

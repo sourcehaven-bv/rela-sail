@@ -71,7 +71,8 @@ type listDef struct {
 	scope  string
 	// named is set when the rows come from a rela named query (a ui.sail
 	// screen) rather than a configured list or board.
-	named *namedRead
+	named           *namedRead
+	relationOptions map[string][]choice
 }
 
 // staticFilter is one configured `filters:` entry of a list or board.
@@ -260,7 +261,7 @@ func (l *listDef) tableColumns() []listColumn {
 func (l *listDef) filterControls() []filterControl {
 	out := make([]filterControl, 0, len(l.cfg.FilterControls))
 	for _, fc := range l.cfg.FilterControls {
-		out = append(out, filterControl{Property: fc.Property, Relation: fc.Relation, Label: fc.Label})
+		out = append(out, filterControl{Property: fc.Property, Relation: fc.Relation, Direction: string(fc.Direction), Label: fc.Label})
 	}
 	if l.named != nil {
 		out = l.named.controls(out)
@@ -306,19 +307,7 @@ func (l *listDef) restQuery(q url.Values, world string) url.Values {
 	if s := strings.TrimSpace(q.Get("q")); s != "" {
 		rq.Set("q", s)
 	}
-	for _, fc := range l.filterControls() {
-		if fc.Relation != "" || fc.Property == "" {
-			continue
-		}
-		vals := nonEmpty(q["filter_"+fc.Property])
-		switch len(vals) {
-		case 0:
-		case 1:
-			rq.Set("filter["+fc.Property+"]", vals[0])
-		default:
-			rq.Set("filter["+fc.Property+"][in]", strings.Join(vals, ","))
-		}
-	}
+	l.applyControls(rq, q, l.filterControls())
 	l.linkFilters(rq, q)
 	var toggles []string
 	for _, c := range l.columns() {
@@ -340,7 +329,7 @@ func (l *listDef) restQuery(q url.Values, world string) url.Values {
 func (l *listDef) linkFilters(rq, q url.Values) {
 	for k, vals := range q {
 		p, ok := strings.CutPrefix(k, "filter_")
-		if _, known := l.def.Properties[p]; !ok || !known || rq.Has("filter["+p+"]") || rq.Has("filter["+p+"][in]") {
+		if _, known := l.def.Properties[p]; !ok || !known || l.pinned(p) || rq.Has("filter["+p+"]") || rq.Has("filter["+p+"][in]") {
 			continue
 		}
 		switch vals = nonEmpty(vals); len(vals) {
@@ -466,6 +455,7 @@ func makeListOf(ctx context.Context, in Input, l *listDef) (*listBuild, string, 
 		}
 	}
 	lb := &listBuild{vals: newValuesIn(l.schema, in), l: l, in: in, res: res, page: &halyard.Page{Title: orStr(l.cfg.Title, l.id), Lens: vocab.TypeTableV1}}
+	l.loadRelationOptions(ctx, in, l.filterControls())
 	lb.loadPiles(ctx)
 	lb.build()
 	lb.page.Actions = append(lb.page.Actions, spaceCreateActions(ctx, in)...)
@@ -879,12 +869,93 @@ func (lb *listBuild) queryForm(cols []listColumn) halyard.Action {
 	return queryFormAction("filter", T(lb.in, "Filter"), lb.selfPath(worldOnly(lb.in.Target.Read.World)), form)
 }
 
-// filterInputs are the inputs of the property filter controls fcs.
-// Relation filters are not offered yet (a gap in the notes).
+// A configured filter always wins over a reader's URL.
+func (l *listDef) pinned(key string) bool {
+	return l.named == nil && slices.ContainsFunc(l.static, func(f staticFilter) bool { return f.Property == key && f.Operator != "" && f.Value != "" })
+}
+
+func (l *listDef) applyControls(rq, q url.Values, controls []filterControl) {
+	for _, fc := range controls {
+		key := orStr(fc.Relation, fc.Property)
+		if key == "" || l.pinned(key) || (fc.Relation != "" && l.named != nil) {
+			continue
+		}
+		values := nonEmpty(q["filter_"+key])
+		if len(values) == 1 {
+			rq.Set("filter["+key+"]", values[0])
+		} else if len(values) > 1 {
+			rq.Set("filter["+key+"][in]", strings.Join(values, ","))
+		}
+	}
+}
+
+// Read the same first 100 candidates per target type as Deck, once per
+// type and in the reader's world. A failed read leaves an ID text filter.
+func (l *listDef) loadRelationOptions(ctx context.Context, in Input, controls []filterControl) {
+	if l.named != nil {
+		return
+	}
+	cache := map[string][]choice{}
+	l.relationOptions = map[string][]choice{}
+	for _, fc := range controls {
+		if fc.Relation == "" || l.pinned(fc.Relation) {
+			continue
+		}
+		rt := l.schema.Relations[fc.Relation]
+		types := rt.To
+		if fc.Direction == "incoming" {
+			types = rt.From
+		}
+		seen := map[string]bool{}
+		for _, typ := range types {
+			plural := l.schema.Entities[typ].Plural
+			if plural == "" {
+				continue
+			}
+			if _, ok := cache[plural]; !ok {
+				cache[plural] = nil
+				path := viewAPIPath(url.Values{"per_page": {"100"}}, in.Target.Read, plural)
+				res, err := getJSON[v1.ListResponse](ctx, in.API, path)
+				if err != nil {
+					continue
+				}
+				for _, e := range res.Data {
+					cache[plural] = append(cache[plural], choice{Value: e.ID, Label: orStr(e.Title, e.ID)})
+				}
+			}
+			for _, c := range cache[plural] {
+				if !seen[c.Value] {
+					l.relationOptions[fc.Relation] = append(l.relationOptions[fc.Relation], c)
+					seen[c.Value] = true
+				}
+			}
+		}
+	}
+}
+
 func filterInputs(lang Lang, l *listDef, fcs []filterControl, q url.Values) []formInput {
 	var out []formInput
 	for _, fc := range fcs {
-		if fc.Relation != "" || fc.Property == "" {
+		if l.pinned(orStr(fc.Relation, fc.Property)) {
+			continue
+		}
+		if fc.Relation != "" {
+			if l.named != nil {
+				continue
+			}
+			name := "filter_" + fc.Relation
+			input := formInput{Name: name, Label: l.label(listColumn{Relation: fc.Relation, Label: fc.Label}), Type: "text", Value: q.Get(name)}
+			if options := l.relationOptions[fc.Relation]; len(options) > 0 {
+				input.Type = "choice"
+				input.Choices = append([]choice{{Label: T(lang, "All")}}, options...)
+				if v := q.Get(name); v != "" && !slices.ContainsFunc(options, func(c choice) bool { return c.Value == v }) {
+					input.Choices = append(input.Choices, choice{Value: v, Label: v})
+				}
+			}
+			out = append(out, input)
+			continue
+		}
+		if fc.Property == "" {
 			continue
 		}
 		label := fc.Label
@@ -921,7 +992,7 @@ func filterInputs(lang Lang, l *listDef, fcs []filterControl, q url.Values) []fo
 
 // filterControl is one filter control of a list or board.
 type filterControl struct {
-	Property, Relation, Label string
+	Property, Relation, Direction, Label string
 }
 
 func firstOf(vs []string) string {

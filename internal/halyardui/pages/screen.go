@@ -200,8 +200,8 @@ func buildScreen(ctx context.Context, in Input) (Built, error) {
 		return Built{}, server.ErrNotFound
 	}
 	rest := in.Args["..."]
-	if sc.For != "" {
-		return buildItemScreen(ctx, in, id, sc, rest)
+	if sc.For != "" || len(sc.Tabs) > 0 {
+		return buildTabbedScreen(ctx, in, id, sc, rest)
 	}
 	if rest != "" || sc.Replaces != "" { // a replaced view has its own address
 		return Built{}, server.ErrNotFound
@@ -255,13 +255,22 @@ func buildShow(ctx context.Context, in Input, show sailconf.Show, title string, 
 	}
 	id := show.Query
 	base := listDef{id: id, typ: q.EntityType, plural: def.Plural, def: def, schema: schema, named: n}
+	// Offer each unpinned property parameter once, in stable order. The
+	// query owns the parameter names, while forms use property names.
+	var controls []uiconf.FilterControl
+	for _, prop := range slices.Sorted(maps.Keys(n.props)) {
+		if n.filters(prop) {
+			controls = append(controls, uiconf.FilterControl{Property: prop})
+		}
+	}
+	base.cfg.FilterControls = controls
 	if show.As == sailconf.AsBoard {
 		b := &boardDef{listDef: base, id: id, col: show.Group,
-			board: kanbanCfg{Title: title, CardFields: cardFields(show.Fields)}}
+			board: kanbanCfg{Title: title, Filters: base.filterControls(), CardFields: cardFields(show.Fields)}}
 		return buildBoardOf(ctx, in, b)
 	}
 	base.cfg = v1.List{List: uiconf.List{
-		EntityType: q.EntityType, Title: title, Columns: listColumns(def.Primary, show.Fields), Sort: q.Sort,
+		EntityType: q.EntityType, Title: title, FilterControls: controls, Columns: listColumns(def.Primary, show.Fields), Sort: q.Sort,
 	}}
 	if show.Group != "" {
 		base.cfg.GroupBy = &uiconf.ListGroupBy{Property: show.Group}
@@ -273,16 +282,24 @@ func buildShow(ctx context.Context, in Input, show sailconf.Show, title string, 
 	return listBuilt(lb, path, in), nil
 }
 
-// buildItemScreen builds item screen id about one item, rest being
-// "<item>[/<tab>]": the item's details as the first tab, then each of the
-// screen's tabs over the item. The tab bar works as on a configured page
-// (tabs.go).
-func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Screen, rest string) (Built, error) {
-	anchor, tabSeg, _ := strings.Cut(rest, "/")
-	if anchor == "" || strings.Contains(tabSeg, "/") {
+// buildTabbedScreen builds only the active view. Item screens additionally
+// read their anchor and start with an implicit details tab.
+func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Screen, rest string) (Built, error) {
+	anchor, tabSeg := "", rest
+	base := []string{"screen", id}
+	var tabs []v1.SidebarPageTab
+	if sc.For != "" {
+		anchor, tabSeg, _ = strings.Cut(rest, "/")
+		if anchor == "" {
+			return Built{}, server.ErrNotFound
+		}
+		base = append(base, anchor)
+		tabs = append(tabs, v1.SidebarPageTab{ID: sailconf.DetailsTab, Label: T(ctx, "Details")})
+	}
+	if strings.Contains(tabSeg, "/") {
 		return Built{}, server.ErrNotFound
 	}
-	tabs := []v1.SidebarPageTab{{ID: sailconf.DetailsTab, Label: T(ctx, "Details")}}
+	offset := len(tabs)
 	for _, t := range sc.Tabs {
 		tabs = append(tabs, v1.SidebarPageTab{ID: t.ID, Label: orStr(t.Label, t.ID)})
 	}
@@ -300,11 +317,11 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 	if err != nil {
 		return Built{}, err
 	}
-	title, live := item.title, item.live
+	title, live := orStr(item.title, id), item.live
 	if b := itemBadge(in, item.schema, sc.For, item.e, sc.Badge); b != "" {
 		title += " (" + b + ")"
 	}
-	tabRel := func(t v1.SidebarPageTab) string { return viewPath(Target{}, nil, "screen", id, anchor, t.ID) }
+	tabRel := func(t v1.SidebarPageTab) string { return viewPath(Target{}, nil, append(base, t.ID)...) }
 
 	// The details tab and a dashboard or gantt tab embed an existing view;
 	// a query tab builds its own.
@@ -321,20 +338,24 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 		inner, err = buildInner(ctx, in, innerPath)
 	}
 	var kind, vid string
-	if open > 0 {
-		kind, vid = sc.Tabs[open-1].Embedded()
+	if open >= offset {
+		kind, vid = sc.Tabs[open-offset].Embedded()
 	}
 	switch {
-	case open == 0:
+	case open < offset:
 		embed(url.Values{}, "entity", sc.For, anchor)
+	case kind != "" && anchor == "":
+		embed(url.Values{}, kind, vid)
 	case kind == "dashboard":
 		embed(url.Values{"anchor": {anchor}}, "dashboard", vid)
 	case kind == "gantt":
 		embed(url.Values{"root": {anchor}}, "gantt", vid)
 	default:
-		t := sc.Tabs[open-1]
+		t := sc.Tabs[open-offset]
 		n := newNamedRead(in, t.Show, tabRel(tabs[open]))
-		n.via, n.context = in.Sail.Via(t.Show.Query, t.Show.Via), anchor
+		if anchor != "" {
+			n.via, n.context = in.Sail.Via(t.Show.Query, t.Show.Via), anchor
+		}
 		inner, err = buildTabShow(ctx, in, t, title, n)
 	}
 	if err != nil {
@@ -342,7 +363,9 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 	}
 	p := inner.Page
 	p.Title = title
-	p.Facts = itemFacts(in, item.schema, sc.For, item.e, in.Sail.Facts(sc.For, id))
+	if anchor != "" {
+		p.Facts = itemFacts(in, item.schema, sc.For, item.e, in.Sail.Facts(sc.For, id))
+	}
 	if len(p.Blocks) == 0 {
 		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "Nothing here"), T(ctx, "This view is empty.")))
 	}
@@ -353,19 +376,56 @@ func buildItemScreen(ctx context.Context, in Input, id string, sc sailconf.Scree
 			p.Actions[i].To = rebase(p.Actions[i].To, innerBase, outer)
 		}
 	}
-	p.Actions = anchorCreateActions(ctx, in, sc.For, anchor, p.Actions)
+	if anchor != "" {
+		p.Actions = anchorCreateActions(ctx, in, sc.For, anchor, p.Actions)
+	}
 	p.Actions = append(p.Actions, tabActions(langOf(ctx), tabs, open, false,
-		func(t v1.SidebarPageTab) string { return viewPath(in.Target, nil, "screen", id, anchor, t.ID) })...)
+		func(t v1.SidebarPageTab) string {
+			var q url.Values
+			if anchor == "" {
+				for _, dest := range sc.Tabs {
+					if dest.ID == t.ID {
+						q = sharedFilters(in, sc.Tabs[open], dest)
+						break
+					}
+				}
+			}
+			return viewPath(in.Target, q, append(base, t.ID)...)
+		})...)
 	return Built{Page: p, Live: append(live, inner.Live...), Submit: inner.Submit}, nil
+}
+
+// Keep a reader's search across lenses of the same query. Never carry
+// pagination, lane state, or an operator preset into another tab.
+func sharedFilters(in Input, from, to sailconf.Tab) url.Values {
+	if from.Show.Query == "" || from.Show.Query != to.Show.Query {
+		return nil
+	}
+	q := url.Values{}
+	if term := in.Target.Query.Get("q"); term != "" {
+		q.Set("q", term)
+	}
+	if to.List != "" || to.Kanban != "" {
+		return q
+	}
+	for name, p := range in.Sail.Queries[to.Show.Query].Params {
+		_, srcFixed := from.Show.Params[name]
+		_, dstFixed := to.Show.Params[name]
+		key := "filter_" + p.Property
+		if p.Property != "" && !srcFixed && !dstFixed && in.Target.Query.Has(key) {
+			q[key] = slices.Clone(in.Target.Query[key])
+		}
+	}
+	return q
 }
 
 func listColumns(primary string, fields []string) []uiconf.ListColumn {
 	var out []uiconf.ListColumn
 	if primary != "" && !slices.Contains(fields, primary) {
-		out = append(out, uiconf.ListColumn{Property: primary})
+		out = append(out, uiconf.ListColumn{Property: primary, Sortable: true})
 	}
 	for _, f := range fields {
-		out = append(out, uiconf.ListColumn{Property: f})
+		out = append(out, uiconf.ListColumn{Property: f, Sortable: true})
 	}
 	return out
 }

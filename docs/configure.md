@@ -15,7 +15,16 @@ the group and apply the edits to the current version. A review expires after
 an hour of inactivity or a restart of the Sail process. If a data migration
 stops after the configuration has been saved, use **Retry** to finish it.
 
-The editor changes existing text, numeric and boolean settings in one group
-at a time. The server decides which settings can change. To add or reorder
-sections, define a new screen or coordinate a rename across files, edit the
-project files directly. See [Sail screens](ui-sail.md) for screen composition.
+## Adding and arranging entries
+
+Use **Add**, **Move** or **Remove** in the actions menu of a group. For
+example, open a list’s columns and choose **Add**. Enter a single YAML
+value such as `{property: status, sortable: true}`, choose where to insert
+it and preview the change. To add a setting to a mapping, supply its key
+separately. Quote strings like `"true"` to distinguish them from booleans.
+New entries cannot contain aliases or multiple YAML documents.
+
+The editor submits one group of scalar edits or one structural operation
+at a time. The server decides which settings can change. Coordinate
+renames that require edits across files in the project files directly.
+See [Sail screens](ui-sail.md) for screen composition.

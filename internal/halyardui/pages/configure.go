@@ -38,6 +38,7 @@ type configEditResult struct {
 // Keep just the proposed replacements. Re-read the current tree under
 // the caller's permissions on review and save, and pin both to its version.
 type configChange struct {
+	Edit              *configEdit
 	Version, Location string
 	Values            map[string]any
 	Summary           string
@@ -172,6 +173,7 @@ func configureFile(ctx context.Context, in Input, snap configSnapshot, f configF
 	if err := dec.Decode(&tree); err != nil {
 		return Built{}, err
 	}
+	ref := configChild{pair: []any{tree}}
 	node := tree
 	loc := url.Values{"file": {file}}
 	parent := root
@@ -188,6 +190,7 @@ func configureFile(ctx context.Context, in Input, snap configSnapshot, f configF
 		c := children[i]
 		keys = append(keys, c.pathKey)
 		title += " / " + c.key
+		ref = c
 		node = c.value()
 	}
 	p := &halyard.Page{Title: title, Actions: []halyard.Action{admNav("up", T(in, "Back"), parent)}}
@@ -195,20 +198,15 @@ func configureFile(ctx context.Context, in Input, snap configSnapshot, f configF
 	fields := map[string]configChild{}
 	versions := map[string]string{}
 	preview := halyard.Action{ID: "preview", Label: T(in, "Preview changes"), Kind: halyard.KindSubmit, Weight: "main", Scope: halyard.Scope{Level: halyard.LevelPage}}
-	for i, c := range configChildren(node) {
+	children := configChildren(node)
+	for i, c := range children {
 		id := "item" + strconv.Itoa(i)
 		input := formInput{Name: id, Label: c.key, Type: "text", Value: c.value()}
 		switch v := c.value().(type) {
 		case map[string]any, []any:
 			dest := maps.Clone(loc)
 			dest.Add("item", strconv.Itoa(i))
-			label := c.key
-			for _, child := range configChildren(v) {
-				if s, ok := child.value().(string); ok && (child.key == "label" || child.key == "title" || child.key == "name" || child.key == "property") {
-					label += " · " + s
-					break
-				}
-			}
+			label := configLabel(c)
 			p.Blocks = append(p.Blocks, admEntry(id, label, ""))
 			p.Actions = append(p.Actions, admOpen("open:"+id, T(in, "Open"), id, path(dest)))
 			continue
@@ -234,7 +232,20 @@ func configureFile(ctx context.Context, in Input, snap configSnapshot, f configF
 	}
 	location := path(loc)
 	if tok := q.Get("review"); tok != "" {
-		return reviewConfiguration(ctx, in, tok, location, title, snap.Version, file, tree, fields)
+		return reviewConfiguration(ctx, in, tok, location, title, snap.Version, file, tree, fields, ref)
+	}
+	if _, isMap := node.(map[string]any); isMap || ref.pathKey != "" && isConfigList(node) {
+		for _, op := range []string{"Add", "Move", "Remove"} {
+			if op != "Add" && len(children) == 0 || op == "Move" && len(children) < 2 {
+				continue
+			}
+			if q.Get("op") == op {
+				return configureStructure(in, ref, tree, title, loc, snap.Version, file, op, isMap), nil
+			}
+			dest := maps.Clone(loc)
+			dest.Set("op", op)
+			p.Actions = append(p.Actions, admNav("config:"+op, T(in, op), path(dest)))
+		}
 	}
 	if len(inputs) == 0 {
 		if len(p.Blocks) == 0 {
@@ -290,6 +301,12 @@ func previewConfiguration(ctx context.Context, in Input, s *halyard.Submit, vers
 	if len(summary) == 0 {
 		return admInvalid(s, "", T(in, "No changes")), nil
 	}
+	return checkConfiguration(ctx, in, s, change, summary, file, tree, loc)
+}
+
+func checkConfiguration(ctx context.Context, in Input, s *halyard.Submit, change configChange, summary []string, file string, tree any, loc url.Values) (*halyard.Outcome, error) {
+	version := change.Version
+	path := func(q url.Values) string { return viewPath(in.Target, q, "configure") }
 	var result configEditResult
 	if err := admPost(ctx, in, "_configure/preview", map[string]any{"base_version": version, file: tree}, &result); err != nil {
 		return WriteOutcome(langOf(ctx), s.Subject, err)
@@ -312,12 +329,17 @@ func previewConfiguration(ctx context.Context, in Input, s *halyard.Submit, vers
 	return &halyard.Outcome{Outcome: halyard.Stored, To: path(loc)}, nil
 }
 
-func reviewConfiguration(ctx context.Context, in Input, tok, location, title, version, file string, tree any, fields map[string]configChild) (Built, error) {
+func reviewConfiguration(ctx context.Context, in Input, tok, location, title, version, file string, tree any, fields map[string]configChild, ref configChild) (Built, error) {
 	change, ok := configReviews.get(principalOf(ctx), tok)
 	if !ok || change.Location != location || change.Version != version {
 		p := admNoticePage(title, T(in, "Reload the configuration and try again."))
 		p.Actions = append(p.Actions, admNav("reload", T(in, "Reload"), location))
 		return Built{Page: p}, nil
+	}
+	if change.Edit != nil {
+		if !change.Edit.apply(ref) {
+			return Built{}, server.ErrNotFound
+		}
 	}
 	for id, v := range change.Values {
 		c, ok := fields[id]

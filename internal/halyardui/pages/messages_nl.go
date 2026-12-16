@@ -4,6 +4,10 @@ package pages
 
 // nl maps the English text of a message to its Dutch text.
 var nl = map[string]string{
+	"At the end":   "Aan het einde",
+	"Value (YAML)": "Waarde (YAML)",
+	"Enter one value, for example true or {property: title}.":          "Voer één waarde in, bijvoorbeeld true of {property: title}.",
+	"Check the key, value and position. The change must be different.": "Controleer de sleutel, waarde en positie. De wijziging moet iets veranderen.",
 	"Configure":       "Configureren",
 	"Data model":      "Gegevensmodel",
 	"Screens":         "Schermen",

@@ -337,6 +337,14 @@ ui:
         tabs:
         - {id: talk, item: comments}
         - {id: versions, item: history}
+        - {id: chat, item: channels}
+        - {id: brief, document: summary}
+      desk:
+        title: Desk
+        tabs:
+        - {id: mail, tool: inbox}
+        - {id: find, tool: search}
+        - {id: report, document: report}
 `)
 	if errs := validate(sec, cfg); len(errs) > 0 {
 		t.Fatal(errs)

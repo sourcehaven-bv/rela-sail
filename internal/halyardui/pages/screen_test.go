@@ -379,7 +379,7 @@ func TestScreenDocumentsAndTools(t *testing.T) {
 	api := itemAPI{&fakeAPI{schema: groupSchema(), gets: map[string]any{
 		"/api/v1/_documents/summary/T-1?format=markdown": v1.DocumentResponse{Markdown: "Summary"},
 		"/api/v1/_documents/overview?format=markdown":    v1.DocumentResponse{Markdown: "Overview"},
-		"/api/v1/_inbox": v1.Inbox{},
+		"/api/v1/_inbox": v1.Inbox{UnreadChannels: []v1.InboxUnread{{Channel: v1.InboxChannel{Anchor: "T-1", EntityType: "ticket", Type: "discussion"}, Seq: 4}}},
 	}}, &item}
 	r, err := New(api)
 	if err != nil {
@@ -387,7 +387,7 @@ func TestScreenDocumentsAndTools(t *testing.T) {
 	}
 	r.SetSail(func() *sailconf.Config {
 		return &sailconf.Config{Screens: map[string]sailconf.Screen{
-			"one":  {For: "ticket", Tabs: []sailconf.Tab{{ID: "report", Document: "summary"}}},
+			"one":  {For: "ticket", Tabs: []sailconf.Tab{{ID: "report", Document: "summary"}, {ID: "chat", Item: "channels"}}},
 			"desk": {Title: "Desk", Tabs: []sailconf.Tab{{ID: "all", Document: "overview"}, {ID: "find", Tool: "search"}, {ID: "mail", Tool: "inbox"}}},
 		}}
 	})
@@ -401,6 +401,7 @@ func TestScreenDocumentsAndTools(t *testing.T) {
 		{"/screen/desk/all", "item", "refresh", "/screen/desk/all?refresh=1"},
 		{"/screen/desk/find", "table", "search", "/screen/desk/find"},
 		{"/screen/desk/mail", "table", "tab:find", "/screen/desk/find"},
+		{"/screen/desk/mail", "table", "open:unread:0", "/screen/one/T-1/chat?channel=discussion%2F&seq=4"},
 	} {
 		tg, err := ParseTarget(tc.path)
 		if err != nil {

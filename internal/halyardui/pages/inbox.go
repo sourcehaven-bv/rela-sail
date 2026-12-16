@@ -47,7 +47,16 @@ func buildInbox(ctx context.Context, in Input) (Built, error) {
 		}}.Encode()}
 	reads := map[string]channelRef{}
 	open := func(id string, c v1.InboxChannel, seq int64) {
-		to := entityHref(c.EntityType, c.Anchor) + "?channel=" + url.QueryEscape(channelKey(c))
+		to := entityHref(c.EntityType, c.Anchor)
+		if id := in.Sail.ItemScreen(c.EntityType); id != "" {
+			for _, tab := range in.Sail.Screens[id].Tabs {
+				if tab.Item == "channels" {
+					to = viewPath(Target{}, nil, "screen", id, c.Anchor, tab.ID)
+					break
+				}
+			}
+		}
+		to += "?channel=" + url.QueryEscape(channelKey(c))
 		if seq > 0 {
 			to += "&seq=" + strconv.FormatInt(seq, 10)
 		}

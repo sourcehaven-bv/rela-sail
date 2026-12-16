@@ -108,6 +108,18 @@ These three views use their own sources. Omit `show`. Their identifiers
 are checked when the tab opens. Changing weeks or months stays on the
 same screen.
 
+A team can put a standalone document next to search and the current
+reader's inbox. Each tool retains its own controls and permissions.
+
+```yaml
+desk:
+  title: Team desk
+  tabs:
+    - {id: report, label: Report, document: team_report}
+    - {id: find, label: Find, tool: search}
+    - {id: mail, label: Inbox, tool: inbox}
+```
+
 A standalone tab can also open a create form. For example, put
 `- {id: capture, label: Capture, form: create_idea, after_save: triage}` before the review
 tabs below. Use the name of a create form in `forms`. The form keeps
@@ -149,6 +161,12 @@ first tab shows the item's details. Each entry of `tabs` has an `id`, an optiona
   entity type in rela and grant readers the relevant comment permissions.
   Text anchors stay on Details. A reader without comment access can still
   switch tabs.
+- `item: channels` opens the item's channels. Inbox links and the channel
+  list keep the reader on the item screen.
+- `document: <id>` renders a document whose `entity_type` matches `for`.
+  Document IDs are checked when the tab opens. If the document has an
+  `edit` form, readers who can update the item can open that form and
+  return to the refreshed document after saving.
 - `item: history` opens version history for the current item. The storage
   backend must support history to compare versions.
 - `form: <id>` edits the current item using a configured form for its type.

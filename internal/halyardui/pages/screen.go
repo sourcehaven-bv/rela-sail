@@ -375,6 +375,11 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 			// The reader can open the item even when comments are unavailable.
 			inner, err = Built{Page: admNoticePage(T(ctx, "Comments"), T(ctx, "Comments are unavailable."))}, nil
 		}
+	case kind == "item" && vid == "channels":
+		embed(url.Values{}, "entity", sc.For, anchor, "channels")
+		if errors.Is(err, server.ErrNotFound) {
+			inner, err = Built{Page: admNoticePage(T(ctx, "Channels"), T(ctx, "No channels here."))}, nil
+		}
 	case kind == "item" && vid == "history":
 		embed(url.Values{}, "history", sc.For, anchor)
 	case kind == "form":
@@ -443,15 +448,24 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 	}
 	if open < offset {
 		for i, t := range sc.Tabs {
-			if t.Item == "history" {
-				rebaseTab(&inner, viewPath(Target{Space: in.Target.Space}, nil, "history", sc.For, anchor), inSpace(in.Target.Space, tabRel(tabs[i+offset])))
-				break
+			target := inSpace(in.Target.Space, tabRel(tabs[i+offset]))
+			switch t.Item {
+			case "history":
+				rebaseTab(&inner, viewPath(Target{Space: in.Target.Space}, nil, "history", sc.For, anchor), target)
+			case "channels":
+				rebaseTab(&inner, viewPath(Target{Space: in.Target.Space}, nil, "entity", sc.For, anchor, "channels"), target)
 			}
 		}
 	}
 	if kind == "item" {
 		// The entity link should lead to details even when this tab opens by default.
-		rebaseTab(&inner, EntityPath(in, sc.For, anchor), inSpace(in.Target.Space, tabRel(tabs[0])))
+		details := inSpace(in.Target.Space, tabRel(tabs[0]))
+		rebaseTab(&inner, EntityPath(in, sc.For, anchor), details)
+		for i := range p.Actions {
+			if p.Actions[i].ID == "entity" {
+				p.Actions[i].Label = T(ctx, "Details")
+			}
+		}
 	}
 	if anchor != "" {
 		p.Actions = anchorCreateActions(ctx, in, sc.For, anchor, p.Actions)

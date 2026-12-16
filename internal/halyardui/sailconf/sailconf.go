@@ -620,8 +620,8 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []str
 				continue
 			}
 			if kind == "item" {
-				if !item || (vid != "comments" && vid != "history") {
-					errs = append(errs, tat+".item: use comments or history on an item screen")
+				if !item || (vid != "comments" && vid != "history" && vid != "channels") {
+					errs = append(errs, tat+".item: use comments, channels or history on an item screen")
 				}
 				continue
 			}

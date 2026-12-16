@@ -15,6 +15,17 @@ import (
 // path follows the rules of [Source.Do]. A non-2xx answer is an
 // [*APIError].
 func (s *Source) DoMultipart(ctx context.Context, method, path, field, filename string, data []byte, out any) error {
+	return s.DoForm(ctx, method, path, nil, []MultipartFile{{Field: field, Name: filename, Data: data}}, out)
+}
+
+// MultipartFile is one named file part in a rela API request.
+type MultipartFile struct {
+	Field, Name string
+	Data        []byte
+}
+
+// DoForm sends text fields and staged files together as one multipart request.
+func (s *Source) DoForm(ctx context.Context, method, path string, fields map[string]string, files []MultipartFile, out any) error {
 	if !strings.HasPrefix(path, apiBase) || strings.Contains(path, "/../") || strings.Contains(path, "/./") ||
 		strings.HasSuffix(path, "/..") || strings.ContainsAny(path, "\x00\r\n#") {
 
@@ -22,12 +33,19 @@ func (s *Source) DoMultipart(ctx context.Context, method, path, field, filename 
 	}
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
-	part, err := mw.CreateFormFile(field, filename)
-	if err != nil {
-		return fmt.Errorf("source: multipart %s %s: %w", method, path, err)
+	for key, value := range fields {
+		if err := mw.WriteField(key, value); err != nil {
+			return err
+		}
 	}
-	if _, err := part.Write(data); err != nil {
-		return fmt.Errorf("source: multipart %s %s: %w", method, path, err)
+	for _, f := range files {
+		part, err := mw.CreateFormFile(f.Field, f.Name)
+		if err != nil {
+			return err
+		}
+		if _, err = part.Write(f.Data); err != nil {
+			return err
+		}
 	}
 	if err := mw.Close(); err != nil {
 		return fmt.Errorf("source: multipart %s %s: %w", method, path, err)

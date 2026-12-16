@@ -4,6 +4,7 @@ package pages
 // comments and action extras.
 func entityRoutes() []Route {
 	return []Route{
+		{Pattern: "entity/{type}/{id}/channels", Build: buildChannels},
 		{Pattern: "entity/{type}/{id}", Build: buildEntity},
 		{Pattern: "entity/{type}/{id}/comments", Build: buildComments},
 		{Pattern: "deleted/{type}/{id}", Build: buildDeleted},

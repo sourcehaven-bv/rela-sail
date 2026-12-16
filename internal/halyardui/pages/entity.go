@@ -119,6 +119,9 @@ func (ec *entityCtx) writeAddr() string {
 }
 
 func buildEntity(ctx context.Context, in Input) (Built, error) {
+	if in.Target.Query.Get("channel") != "" {
+		return buildChannels(ctx, in)
+	}
 	ec, err := loadEntity(ctx, in, in.Args["type"], in.Args["id"])
 	if err != nil {
 		return Built{}, err

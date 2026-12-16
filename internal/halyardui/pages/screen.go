@@ -463,7 +463,7 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 		rebaseTab(&inner, EntityPath(in, sc.For, anchor), details)
 		for i := range p.Actions {
 			if p.Actions[i].ID == "entity" {
-				p.Actions[i].Label = T(ctx, "Details")
+				p.Actions[i].Label = tabs[0].Label
 			}
 		}
 	}

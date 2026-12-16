@@ -281,29 +281,6 @@ ui:
 	}
 }
 
-func TestFormTabTargets(t *testing.T) {
-	cfg, sec := parse(t, `
-forms:
-  task: {entity_type: task}
-ui:
-  sail:
-    version: 1
-    screens:
-      project:
-        for: project
-        tabs:
-        - {id: edit, form: task, after_save: missing}
-        - {id: bad, form: missing}
-        - {id: both, form: task, list: tasks}
-`)
-	got := strings.Join(validate(sec, cfg), "\n")
-	for _, want := range []string{`form "task" must edit project`, `unknown form "missing"`, "a form tab has no list or kanban", "after_save: use an existing tab id"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("missing %q in %s", want, got)
-		}
-	}
-}
-
 func TestStandalonePlanningViews(t *testing.T) {
 	cfg, sec := parse(t, `
 ui:
@@ -359,6 +336,29 @@ ui:
 	for _, bad := range []Tab{{ID: "unknown", Item: "random"}, {ID: "mix", Item: "comments", Form: "edit"}} {
 		if errs := checkTabs("tabs", []Tab{bad}, cfg, "task"); len(errs) == 0 {
 			t.Fatal(bad)
+		}
+	}
+}
+
+func TestFormTabTargets(t *testing.T) {
+	cfg, sec := parse(t, `
+forms:
+  task: {entity_type: task}
+ui:
+  sail:
+    version: 1
+    screens:
+      project:
+        for: project
+        tabs:
+        - {id: edit, form: task, after_save: missing}
+        - {id: bad, form: missing}
+        - {id: both, form: task, list: tasks}
+`)
+	got := strings.Join(validate(sec, cfg), "\n")
+	for _, want := range []string{`form "task" must edit project`, `unknown form "missing"`, "a form tab has no list or kanban", "after_save: use an existing tab id"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %s", want, got)
 		}
 	}
 }

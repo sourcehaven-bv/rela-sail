@@ -338,11 +338,14 @@ var (
 	topKeys    = []string{"version", "types", "screens", "menu"}
 	typeKeys   = []string{"tones", "facts"}
 	screenKeys = []string{"title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge"}
-	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "calendar", "grid", "sankey", "item", "document", "tool", "form", "after_save", "list", "kanban"}
+	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
 	tones      = []string{"neutral", "info", "active", "waiting", "success", "warning", "danger"}
 )
+
+// These embedded views have their own route and accept a single view ID.
+var embeddedViews = []string{"calendar", "grid", "sankey", "document"}
 
 // Of decodes `ui.sail:` of cfg. The block passed validation when cfg
 // loaded, so an error here means cfg was built without validation.
@@ -375,10 +378,11 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	errs = append(errs, unknownIn(raw, "screens", screenKeys)...)
 	errs = append(errs, uiconf.UnknownKeysInList("menu", raw["menu"], menuKeys)...)
 	if screens, ok := raw["screens"].(map[string]any); ok {
+		keys := slices.Concat(tabKeys, embeddedViews, []string{"item", "tool"})
 		for id, s := range screens {
 			if m, ok := s.(map[string]any); ok {
 				errs = append(errs, uiconf.UnknownKeysIn("screens."+id+".show", asMap(m["show"]), showKeys)...)
-				errs = append(errs, uiconf.UnknownKeysInList("screens."+id+".tabs", m["tabs"], tabKeys)...)
+				errs = append(errs, uiconf.UnknownKeysInList("screens."+id+".tabs", m["tabs"], keys)...)
 				tabs, _ := m["tabs"].([]any)
 				for i, t := range tabs {
 					errs = append(errs, uiconf.UnknownKeysIn(fmt.Sprintf("screens.%s.tabs[%d].show", id, i),
@@ -627,7 +631,7 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []str
 			}
 			// These views only exist in the reader's v1.Config. Their
 			// builders check the id when the tab opens.
-			if kind == "calendar" || kind == "grid" || kind == "sankey" || kind == "document" {
+			if slices.Contains(embeddedViews, kind) {
 				if item && kind != "document" {
 					errs = append(errs, fmt.Sprintf("%s.%s: only standalone screens can show this view", tat, kind))
 				}

@@ -1,0 +1,79 @@
+package pages
+
+import (
+	"encoding/json"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+func TestGuidedConfiguration(t *testing.T) {
+	for op, key := range map[string]string{"New list": "columns", "New form": "fields"} {
+		raw := guidedValue(op, "ticket", &halyard.Submit{Values: map[string]any{"title": "Double: \"quote\"", "properties": []any{"title", "status"}}})
+		node, ok := configValue(raw)
+		if !ok || configGet(node, "entity_type") != "ticket" || configGet(node, "title") != "Double: \"quote\"" {
+			t.Fatalf("invalid %s: %s", op, raw)
+		}
+		items := configChildren(configGet(node, key))
+		if len(items) != 2 || configGet(items[1].value(), "property") != "status" {
+			t.Fatalf("lost fields in %s", raw)
+		}
+	}
+	if op := configShortcut([]string{"forms", "task", "steps", "[]", "fields"}); op != "Add field" {
+		t.Fatalf("wizard shortcut = %q", op)
+	}
+}
+
+func TestConfigureSequenceRetainsIdentity(t *testing.T) {
+	first := map[string]any{"$i": 0}
+	second := map[string]any{"$i": 1}
+	parent := []any{[]any{first, second}}
+	ref := configChild{pair: parent}
+	if !(configEdit{Op: "Move", Index: 0, Before: 2}).apply(ref) {
+		t.Fatal("move refused")
+	}
+	raw := guidedValue("Add column", "ticket", &halyard.Submit{Values: map[string]any{"property": "due", "sortable": true}})
+	if !(configEdit{Op: "Add", Before: 1, Raw: raw}).apply(ref) {
+		t.Fatal("add refused")
+	}
+	seq := ref.value().([]any)
+	if len(seq) != 3 || seq[0].(map[string]any)["$i"] != 1 || seq[2].(map[string]any)["$i"] != 0 || configGet(seq[1], "sortable") != true {
+		t.Fatalf("sequence = %+v", seq)
+	}
+	if !(configEdit{Op: "Remove", Index: 1}).apply(ref) || len(ref.value().([]any)) != 2 {
+		t.Fatal("remove failed")
+	}
+}
+
+func TestConfigureSingleValue(t *testing.T) {
+	for _, raw := range []string{"a: 1\na: 2", "---\n1\n---\n2", "x: &ref true\ny: *ref", "!!str 4", ".nan", ""} {
+		if _, ok := configValue(raw); ok {
+			t.Errorf("accepted %q", raw)
+		}
+	}
+}
+
+func TestConfigureSearchKeepsOriginalPositions(t *testing.T) {
+	tree, ok := configValue("app: {name: Example}\nlists: {first: {}, second: {title: Studio, columns: [{property: status}]}}")
+	if !ok {
+		t.Fatal("fixture")
+	}
+	raw, err := json.Marshal(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := []configFile{{name: "data_entry", label: "Screens", tree: raw}}
+	for query, path := range map[string]string{"studio": "1,1", "studio status": "1,1,1,0"} {
+		in := Input{Target: Target{Query: url.Values{"q": {query}}}}
+		b, err := configureIndex(in, files)
+		if err != nil || len(b.Page.Blocks) != 1 {
+			t.Fatalf("%s: %+v %v", query, b.Page, err)
+		}
+		to := b.Page.Actions[len(b.Page.Actions)-1].To
+		u, err := url.Parse(to)
+		if err != nil || strings.Join(u.Query()["item"], ",") != path {
+			t.Errorf("%s: got %q", query, to)
+		}
+	}
+}

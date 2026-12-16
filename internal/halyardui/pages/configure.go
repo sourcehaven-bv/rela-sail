@@ -146,12 +146,7 @@ func buildConfigure(ctx context.Context, in Input) (Built, error) {
 	}
 	file := q.Get("file")
 	if file == "" {
-		p := &halyard.Page{Title: T(in, "Configure")}
-		for _, f := range files {
-			p.Blocks = append(p.Blocks, admEntry(f.name, f.label, f.file))
-			p.Actions = append(p.Actions, admOpen("open:"+f.name, f.label, f.name, path(url.Values{"file": {f.name}})))
-		}
-		return Built{Page: p}, nil
+		return configureIndex(in, files)
 	}
 	for _, f := range files {
 		if f.name != file {
@@ -235,12 +230,20 @@ func configureFile(ctx context.Context, in Input, snap configSnapshot, f configF
 		return reviewConfiguration(ctx, in, tok, location, title, snap.Version, file, tree, fields, ref)
 	}
 	if _, isMap := node.(map[string]any); isMap || ref.pathKey != "" && isConfigList(node) {
+		if op := configShortcut(keys); file == "data_entry" && op != "" && isMap == (len(keys) == 1) {
+			if q.Get("op") == op {
+				return guidedConfig(ctx, in, ref, tree, title, loc, snap.Version, op, keys)
+			}
+			dest := maps.Clone(loc)
+			dest.Set("op", op)
+			p.Actions = append(p.Actions, admNav("config:guided", T(in, op), path(dest)))
+		}
 		for _, op := range []string{"Add", "Move", "Remove"} {
 			if op != "Add" && len(children) == 0 || op == "Move" && len(children) < 2 {
 				continue
 			}
 			if q.Get("op") == op {
-				return configureStructure(in, ref, tree, title, loc, snap.Version, file, op, isMap), nil
+				return configureStructure(in, ref, tree, title, loc, snap.Version, file, op, isMap, nil, ""), nil
 			}
 			dest := maps.Clone(loc)
 			dest.Set("op", op)

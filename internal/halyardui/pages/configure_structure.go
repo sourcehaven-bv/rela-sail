@@ -157,15 +157,19 @@ func configNode(n *yaml.Node, depth int) (any, bool) {
 	return nil, false
 }
 
-func configureStructure(in Input, ref configChild, tree any, title string, loc url.Values, version, file, op string, isMap bool) Built {
+func configureStructure(in Input, ref configChild, tree any, title string, loc url.Values, version, file, op string, isMap bool, inputs []formInput, typ string) Built {
 	children := configChildren(ref.value())
 	items := make([]choice, 0, len(children)+1)
 	for i, c := range children {
 		items = append(items, choice{Value: strconv.Itoa(i), Label: configLabel(c)})
 	}
 	end := strconv.Itoa(len(children))
-	var inputs []formInput
-	if op == "Add" {
+	shortcut := op
+	guided := len(inputs) > 0
+	label := T(in, op)
+	if guided {
+		op = "Add"
+	} else if op == "Add" {
 		if isMap {
 			inputs = append(inputs, formInput{Name: "key", Label: T(in, "Key"), Type: "text", Required: true})
 		}
@@ -178,7 +182,7 @@ func configureStructure(in Input, ref configChild, tree any, title string, loc u
 		inputs = append(inputs, formInput{Name: "before", Label: T(in, "Before"), Type: "choice", Choices: positions, Value: end, Required: true})
 	}
 	location := viewPath(in.Target, loc, "configure")
-	p := &halyard.Page{Title: T(in, op) + " · " + title}
+	p := &halyard.Page{Title: label + " · " + title}
 	preview := halyard.Action{ID: "preview", Label: T(in, "Preview changes"), Kind: halyard.KindSubmit, Weight: "main", Scope: halyard.Scope{Level: halyard.LevelPage}}
 	versions := map[string]string{}
 	for _, f := range inputs {
@@ -192,7 +196,10 @@ func configureStructure(in Input, ref configChild, tree any, title string, loc u
 		}
 		edit := configEdit{Op: op, Key: admValue(s, "key"), Before: len(items)}
 		edit.Raw, _ = s.Values["yaml"].(string)
-		summary := strings.Join([]string{T(in, op), edit.Key, edit.Raw}, " ")
+		if guided {
+			edit.Raw = guidedValue(shortcut, typ, s)
+		}
+		summary := strings.Join([]string{label, edit.Key, edit.Raw}, " ")
 		if op != "Add" {
 			idx, err := strconv.Atoi(admValue(s, "item"))
 			if err != nil || idx < 0 || idx >= len(items) {

@@ -15,6 +15,7 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/source"
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
@@ -436,4 +437,17 @@ func settingsOutcome(l Lang, s *halyard.Submit, err error) (*halyard.Outcome, er
 		return Refused(halyard.Problem{Code: halyard.CodeInvalid, Subject: s.Subject, Detail: err.Error()}), nil
 	}
 	return nil, err
+}
+
+type formAPI interface {
+	DoForm(context.Context, string, string, map[string]string, []source.MultipartFile, any) error
+}
+
+// DoForm forwards a channel post with attachments through the look wrapper.
+func (l lookBackend) DoForm(ctx context.Context, method, path string, fields map[string]string, files []source.MultipartFile, out any) error {
+	m, ok := l.Backend.(formAPI)
+	if !ok {
+		return errors.New("pages: the backend cannot send multipart requests")
+	}
+	return m.DoForm(ctx, method, path, fields, files, out)
 }

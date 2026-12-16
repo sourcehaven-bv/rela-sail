@@ -360,7 +360,7 @@ func (fc *formCtx) buildInputs() {
 func (fc *formCtx) stepInputs(st formStep) {
 	for _, f := range st.fields {
 		prop, ok := fc.def.Properties[f.property]
-		if !ok {
+		if !ok || fc.e != nil && viewRedacted(fc.e, f.property) {
 			continue
 		}
 		name := inProp + f.property

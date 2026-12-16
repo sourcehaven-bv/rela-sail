@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
@@ -206,8 +207,12 @@ func buildScreen(ctx context.Context, in Input) (Built, error) {
 	if rest != "" || sc.Replaces != "" { // a replaced view has its own address
 		return Built{}, server.ErrNotFound
 	}
-	return buildShow(ctx, in, sc.Show, orStr(sc.Title, id),
+	b, err := buildShow(ctx, in, sc.Show, orStr(sc.Title, id),
 		newNamedRead(in, sc.Show, EntryPath("screen", id)))
+	if err == nil {
+		pageHeader(ctx, b.Page, sc.Header)
+	}
+	return b, err
 }
 
 // buildTabShow builds the table or board of query tab t over the named read
@@ -301,7 +306,7 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 	}
 	offset := len(tabs)
 	for _, t := range sc.Tabs {
-		tabs = append(tabs, v1.SidebarPageTab{ID: t.ID, Label: orStr(t.Label, t.ID)})
+		tabs = append(tabs, v1.SidebarPageTab{ID: t.ID, Label: orStr(t.Label, t.ID), Prompt: t.Prompt})
 	}
 	open := 0
 	if tabSeg == "" {
@@ -323,7 +328,7 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 	}
 	tabRel := func(t v1.SidebarPageTab) string { return viewPath(Target{}, nil, append(base, t.ID)...) }
 
-	// The details tab and a dashboard or gantt tab embed an existing view;
+	// Details and configured views embed an existing page;
 	// a query tab builds its own.
 	var inner Built
 	innerBase := ""
@@ -369,29 +374,33 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 	if len(p.Blocks) == 0 {
 		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "Nothing here"), T(ctx, "This view is empty.")))
 	}
+	tabPath := func(t v1.SidebarPageTab) string {
+		var q url.Values
+		if anchor == "" {
+			for _, dest := range sc.Tabs {
+				if dest.ID == t.ID {
+					q = sharedFilters(in, sc.Tabs[open], dest)
+					break
+				}
+			}
+		}
+		return viewPath(in.Target, q, append(base, t.ID)...)
+	}
+	steps := sc.Mode == "steps"
+	leadText(p, "prompt", T(ctx, "Prompt"), tabs[open].Prompt)
+	if steps && p.Lens == vocab.TypeItemV1 {
+		p.Blocks = slices.Insert(p.Blocks, 0, stepBar(ctx, tabs, open, nil, tabPath))
+	}
+	pageHeader(ctx, p, sc.Header)
 	tabMarkup(p, tabs, open, nil)
 	if innerBase != "" {
 		outer := inSpace(in.Target.Space, tabRel(tabs[open]))
-		for i := range p.Actions {
-			p.Actions[i].To = rebase(p.Actions[i].To, innerBase, outer)
-		}
+		rebaseTab(&inner, innerBase, outer)
 	}
 	if anchor != "" {
 		p.Actions = anchorCreateActions(ctx, in, sc.For, anchor, p.Actions)
 	}
-	p.Actions = append(p.Actions, tabActions(langOf(ctx), tabs, open, false,
-		func(t v1.SidebarPageTab) string {
-			var q url.Values
-			if anchor == "" {
-				for _, dest := range sc.Tabs {
-					if dest.ID == t.ID {
-						q = sharedFilters(in, sc.Tabs[open], dest)
-						break
-					}
-				}
-			}
-			return viewPath(in.Target, q, append(base, t.ID)...)
-		})...)
+	p.Actions = append(p.Actions, tabActions(langOf(ctx), tabs, open, steps, tabPath)...)
 	return Built{Page: p, Live: append(live, inner.Live...), Submit: inner.Submit}, nil
 }
 

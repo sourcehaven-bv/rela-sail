@@ -58,7 +58,7 @@ A property without a value, or one the reader may not read, gives no fact.
 
 There are four kinds of screen.
 
-**A view** has only `title` and `show`. Its address is `/screen/<id>`.
+**A view** has `title`, `show` and an optional Markdown `header`. Its address is `/screen/<id>`.
 
 **A tabbed screen** combines views without requiring an item. For example,
 use the same query for a table and a board. Add this entry under
@@ -85,6 +85,31 @@ follow you. Fixed parameters stay with their own tab. Each tab can use a
 different query, use a configured list or kanban for its presentation,
 or name a dashboard or gantt. Omit `via` because there is no item to
 scope the query to. A tabbed screen has no top-level `show`.
+
+Standalone tabs can also embed a configured list or board directly. Omit
+`show` to keep that view's own data selection. This lets a team reuse
+existing views alongside query tabs without declaring another query.
+
+Use `mode: steps` to add Back and Next navigation to a tabbed or item
+screen. Readers can still select any tab directly. The optional Markdown
+`header` stays visible across tabs. Each tab can add its own `prompt`,
+including in the default `mode: tabs`.
+
+```yaml
+review:
+  title: Idea review
+  mode: steps
+  header: "Plan the next cycle."
+  tabs:
+    - id: collect
+      label: Collect
+      prompt: "Check new ideas."
+      list: all_ideas
+    - id: triage
+      label: Triage
+      prompt: "Move each idea to its stage."
+      kanban: idea_board
+```
 
 **An item screen** has `for: <entity type>`. Items of that type open there. The
 first tab shows the item's details. Each entry of `tabs` has an `id`, an optional

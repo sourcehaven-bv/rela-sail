@@ -48,6 +48,17 @@ func registerDownload(name string, resolve func(segs []string, q url.Values) (st
 var transformName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
 
 func init() {
+	registerDownload("channel", func(segs []string, _ url.Values) (string, bool) {
+		n := len(segs)
+		if (n != 6 && n != 7) || segs[0] != "channel" {
+			return "", false
+		}
+		parts := make([]string, n)
+		for i, s := range segs {
+			parts[i] = url.PathEscape(s)
+		}
+		return "/api/v1/" + strings.Join(parts[1:3], "/") + "/_channels/" + strings.Join(parts[3:n-2], "/") + "/messages/" + parts[n-2] + "/files/" + parts[n-1], true
+	})
 	// document/<name>[/<entity>]?transform=<t>: a document export.
 	registerDownload("document", func(segs []string, q url.Values) (string, bool) {
 		t := q.Get("transform")

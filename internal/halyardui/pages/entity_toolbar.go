@@ -25,6 +25,9 @@ const actionKeyPrefix = "action:"
 func (ec *entityCtx) toolbar(ctx context.Context, pb *pageBuild) {
 	p := pb.page
 	if !ec.past {
+		if channels, err := getJSON[v1.ChannelList](ctx, ec.in.API, apiPath(nil, ec.plural, ec.writeAddr(), "_channels")); err == nil && len(channels.Types) > 0 {
+			p.Actions = append(p.Actions, pageNav("channels", T(ctx, "Channels"), viewPath(ec.in.Target, nil, "entity", ec.typ, ec.writeAddr(), "channels")))
+		}
 		p.Actions = append(p.Actions, ec.commandActions(ctx)...)
 		p.Actions = append(p.Actions, ec.configuredActions()...)
 		p.Actions = append(p.Actions, ec.copyActions()...)

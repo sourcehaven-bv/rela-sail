@@ -360,10 +360,13 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 	for i, s := range ec.view.Sections {
 		var blocks []halyard.Block
 		var groups, forms []halyard.Markup
-		switch s.Display {
-		case "properties":
+		// Only entry content owns the body editor and its actions.
+		// Content collected by a traversal belongs to the related rows.
+		entryBody := s.Display == "content" && (s.Source == "" || s.Source == "entry")
+		switch {
+		case s.Display == "properties":
 			blocks, forms = ec.propertiesBlocks(pb, i, s)
-		case "content":
+		case entryBody:
 			blocks = append(blocks, ec.bodyBlock(pb, s))
 		default:
 			blocks, groups = ec.rowBlocks(pb, i, s)
@@ -381,7 +384,7 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 		}
 		t := tabBuild{id: "tab:" + ec.sectionKey(i), label: s.Heading, blocks: blocks, groups: groups, forms: forms}
 		t.count = int64(len(blocks))
-		if s.Display == "properties" || s.Display == "content" || s.Truncated || s.Incomplete {
+		if s.Display == "properties" || entryBody || s.Truncated || s.Incomplete {
 			t.count = -1
 		}
 		if len(blocks) == 0 {
@@ -669,7 +672,11 @@ func (ec *entityCtx) rowBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyar
 	}
 	addEntities := func(es []v1.ViewEntity) {
 		for _, e := range es {
-			add(ec.entityRow(prefix, e), e.Type)
+			b := ec.entityRow(prefix, e)
+			if s.Display == "content" && e.Content != "" {
+				b.Props["text"] = e.Content
+			}
+			add(b, e.Type)
 		}
 	}
 	addRows := func(rows []v1.ViewRow, cols []v1.ViewColumn) {

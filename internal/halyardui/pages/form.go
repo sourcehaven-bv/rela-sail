@@ -400,7 +400,7 @@ func (fc *formCtx) stepInputs(st formStep) {
 		k := kindOf(fc.schema, prop, f.widget)
 		if k == kindFile {
 			fc.inputs = append(fc.inputs, formInput{Name: inFile + f.property,
-				Label: cmp.Or(f.label, propLabel(prop, f.property)), Type: "file", Help: f.help})
+				Label: cmp.Or(f.label, propLabel(prop, f.property)), Type: "file", Span: f.span, Help: f.help})
 			fc.files[f.property] = true
 			continue
 		}
@@ -439,7 +439,7 @@ func (fc *formCtx) stepInputs(st formStep) {
 		if fc.e != nil && !writable(fc.e, f.property) {
 			continue
 		}
-		in.Name, in.Help = name, cmp.Or(f.help, in.Help)
+		in.Name, in.Help, in.Span = name, cmp.Or(f.help, in.Help), f.span
 		if f.label != "" {
 			in.Label = f.label
 		}
@@ -488,10 +488,14 @@ func (fc *formCtx) relationInputs(r formRelation) {
 		current = append(current, choice{Value: relValue(t), Label: cmp.Or(fc.titles[t.ID], t.ID)})
 	}
 	fc.rels[key] = r
+	help := r.help
+	if len(current) == 0 {
+		help = formGuidance(help, r.emptyMessage)
+	}
 	src := pickSource(fc.in.Target.Space, types)
 	if fc.single(r) {
 		in := formInput{Name: inRel + key, Label: label, Type: "relation", Source: src, Required: r.required,
-			Choices: current, Create: fc.createEntries(types)}
+			Help: help, Choices: current, Create: fc.createEntries(types)}
 		if len(current) > 0 {
 			in.Value = current[0].Value
 		}
@@ -512,7 +516,7 @@ func (fc *formCtx) relationInputs(r formRelation) {
 		addLabel = "+ " + label
 	}
 	fc.inputs = append(fc.inputs, formInput{Name: inRelAdd + key, Label: addLabel, Type: "relation",
-		Source: src, Required: r.required && len(current) == 0, Value: fc.startValue(inRelAdd+key, nil),
+		Source: src, Help: help, Required: r.required && len(current) == 0, Value: fc.startValue(inRelAdd+key, nil),
 		Create: fc.createEntries(types)})
 }
 

@@ -3,6 +3,7 @@ package pages
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 )
@@ -31,6 +32,7 @@ type formStep struct {
 }
 
 type formField struct {
+	span                               int
 	property, label, help, widget, def string
 	required                           *bool
 	hidden                             bool
@@ -41,11 +43,24 @@ type formField struct {
 }
 
 type formRelation struct {
+	help, emptyMessage                     string
 	relation, direction, targetType, label string
 	required                               bool
 	// keep carries the targets into the next create of "Create and add
 	// another" (keep_on_add_another).
 	keep bool
+}
+
+// A baseline input has one help slot. Keep guidance available even
+// after typing, without using a placeholder as an initial value.
+func formGuidance(parts ...string) string {
+	var lines []string
+	for _, part := range parts {
+		if part != "" && !slices.Contains(lines, part) {
+			lines = append(lines, part)
+		}
+	}
+	return strings.Join(lines, "\n\n")
 }
 
 // configForm converts configured form id of cfg; ok is false when there is
@@ -73,12 +88,12 @@ func configForm(cfg *v1.Config, id string) (formDef, bool) {
 	top := conv("", "",
 		fieldsOf(len(f.Fields), func(i int) formField {
 			x := f.Fields[i]
-			return formField{property: x.Property, label: x.Label, help: x.Help, widget: x.Widget, def: x.Default,
+			return formField{property: x.Property, label: x.Label, help: formGuidance(x.Help, x.Hint, x.Placeholder), span: int(x.Span), widget: x.Widget, def: x.Default,
 				required: x.Required, hidden: x.Hidden, transitions: x.Transitions, keep: x.KeepOnAddAnother}
 		}), nil)
 	for _, r := range f.Relations {
 		top.relations = append(top.relations, formRelation{relation: r.Relation, direction: string(r.Direction),
-			targetType: r.TargetType, label: r.Label, required: r.Required, keep: r.KeepOnAddAnother})
+			targetType: r.TargetType, label: r.Label, help: formGuidance(r.Help, r.Hint), emptyMessage: r.EmptyMessage, required: r.Required, keep: r.KeepOnAddAnother})
 	}
 	if len(f.Steps) == 0 {
 		d.steps = []formStep{top}
@@ -88,12 +103,12 @@ func configForm(cfg *v1.Config, id string) (formDef, bool) {
 		s := conv(st.Title, st.Description,
 			fieldsOf(len(st.Fields), func(i int) formField {
 				x := st.Fields[i]
-				return formField{property: x.Property, label: x.Label, help: x.Help, widget: x.Widget, def: x.Default,
+				return formField{property: x.Property, label: x.Label, help: formGuidance(x.Help, x.Hint, x.Placeholder), span: int(x.Span), widget: x.Widget, def: x.Default,
 					required: x.Required, hidden: x.Hidden, transitions: x.Transitions, keep: x.KeepOnAddAnother}
 			}), nil)
 		for _, r := range st.Relations {
 			s.relations = append(s.relations, formRelation{relation: r.Relation, direction: string(r.Direction),
-				targetType: r.TargetType, label: r.Label, required: r.Required, keep: r.KeepOnAddAnother})
+				targetType: r.TargetType, label: r.Label, help: formGuidance(r.Help, r.Hint), emptyMessage: r.EmptyMessage, required: r.Required, keep: r.KeepOnAddAnother})
 		}
 		d.steps = append(d.steps, s)
 	}

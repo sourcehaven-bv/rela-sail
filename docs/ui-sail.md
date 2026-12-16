@@ -120,7 +120,27 @@ review:
 ```
 
 **An item screen** has `for: <entity type>`. Items of that type open there. The
-first tab shows the item's details. Each entry of `tabs` has an `id`, an optional
+built-in `details` tab opens by default. Change its label, prompt or
+position with `details`. The following screen opens on the task table,
+then takes the reader to the project details when they choose Next.
+
+```yaml
+project:
+  for: project
+  mode: steps
+  open: tasks
+  details:
+    after: tasks
+    label: Review
+    prompt: "Check the project owner and dates."
+  tabs:
+    - id: tasks
+      label: Tasks
+      show: {query: open_tasks, via: part_of, as: table}
+```
+
+Omit `after` to put Details first. Its URL still ends in `/details`.
+Each entry of `tabs` has an `id`, an optional
 `label` and one of:
 
 - `show` with `via`: the rows of a query that hang on the item over that anchor
@@ -190,8 +210,8 @@ and run `rela validate` afterwards.
 - Each page about one item becomes an item screen.
 - A list, board or page that a query or screen cannot express stays as it is. The
   command prints a note with the reason. Examples are a list with
-  `order: manual`, a board with `columns_from`, and a page with `mode: steps`.
+  `order: manual`, a board with `columns_from`, and a page with `done_when`.
 - The command also prints a note when a converted view changes: a sort that is no
-  longer possible, a details tab that is added or moved, icons that are left out,
+  longer possible, a details tab that is added, icons that are left out,
   or a badge that shows the label instead of the stored value.
 - It changes nothing when it cannot edit the file, and says why.

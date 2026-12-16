@@ -79,13 +79,15 @@ kanbans:
 pages:
   project:
     entity_type: project
+    mode: steps
+    header: Review
     badge: health
     tabs:
-      - {id: summary, dashboard: project, scope: root}
+      - {id: summary, prompt: Start, dashboard: project, scope: root}
       - {id: board, kanban: open, scope: {relation: contains, direction: outgoing}}
       - {id: rows, list: open, scope: {relation: contains, direction: outgoing}}
       - {id: plan, gantt: roadmap, scope: root}
-      - {id: about, label: Details, detail: true, scope: root}
+      - {id: about, label: About, prompt: Finish, detail: true, scope: root}
   team:
     entity_type: team
     tabs:
@@ -98,7 +100,6 @@ func TestConvert(t *testing.T) {
 	r := convert(t, app,
 		`list "open": it can no longer be sorted by modified, which a query allows only in its own sort`,
 		`kanban "by_project": its columns come from a relation, which a query cannot group by; left as it is`,
-		`page "project": its detail tab "about" is now the first tab; the page still opens on "summary"`,
 		`page "project": its badge now shows the label of "health" instead of the stored value`,
 		`page "team": tab "overview" has no scope: root; left as it is`)
 	l := r.Queries["open"]
@@ -113,7 +114,7 @@ func TestConvert(t *testing.T) {
 	if r.Screens["open"].Replaces != "list:open" || r.Screens["board_open"].Replaces != "kanban:open" {
 		t.Errorf("screens = %+v", r.Screens)
 	}
-	if it := r.Screens["item_project"]; it.For != "project" || it.Open != "summary" || it.Badge != "health" || len(it.Tabs) != 4 ||
+	if it := r.Screens["item_project"]; it.Details.After != "plan" || it.Details.Label != "About" || it.Details.Prompt != "Finish" || it.Header != "Review" || it.Mode != "steps" || it.Tabs[0].Prompt != "Start" || it.For != "project" || it.Open != "summary" || it.Badge != "health" || len(it.Tabs) != 4 ||
 		it.Tabs[0].Dashboard != "project" || it.Tabs[1].Show.Via != "contains" || it.Tabs[3].Gantt != "roadmap" ||
 		it.Tabs[1].Kanban != "open" || it.Tabs[1].Show.Query != "board_open" || it.Tabs[2].List != "open" || it.Tabs[2].Show.Query != "open" {
 		t.Errorf("item screen = %+v", it)
@@ -307,9 +308,9 @@ pages: {project: {entity_type: project, tabs: [{id: own, dashboard: project, sco
 // page as it is.
 func TestLostSettings(t *testing.T) {
 	for setting, want := range map[string]string{
-		"mode: steps":           "mode: steps",
+		"mode: steps":           "",
 		"mode: tabs":            "",
-		"header: Hi":            "header",
+		"header: Hi":            "",
 		"assign: {status: a}":   "assign",
 		"suggestions: false":    "suggestions",
 		"replaces_detail: true": "replaces_detail with another first tab",
@@ -317,13 +318,13 @@ func TestLostSettings(t *testing.T) {
 		checkLost(t, "{entity_type: project, "+setting+", tabs: [{id: a, gantt: g, scope: root}]}", want)
 	}
 	for setting, want := range map[string]string{
-		"permission: p": "permission", "prompt: Why": "prompt", "walk: true": "walk", "done_when: x": "done_when",
+		"permission: p": "permission", "walk: true": "walk", "done_when: x": "done_when",
 	} {
 		checkLost(t, "{entity_type: project, tabs: [{id: a, gantt: g, scope: root, "+setting+"}]}", want+` of tab "a"`)
 	}
 	checkLost(t, "{entity_type: project, replaces_detail: true, tabs: [{id: a, detail: true, scope: root}]}", "")
-	checkLost(t, "{entity_type: project, tabs: [{id: a, label: About, detail: true, scope: root}]}", `label of tab "a"`)
-	checkLost(t, "{entity_type: project, header: Hi, tabs: [{id: a, walk: true, gantt: g, scope: root}]}", `header, walk of tab "a"`)
+	checkLost(t, "{entity_type: project, tabs: [{id: a, label: About, detail: true, scope: root}]}", "")
+	checkLost(t, "{entity_type: project, header: Hi, tabs: [{id: a, walk: true, gantt: g, scope: root}]}", `walk of tab "a"`)
 }
 
 // Icons do not show on a page or tab, so they do not keep a page from

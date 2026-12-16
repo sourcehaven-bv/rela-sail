@@ -49,6 +49,7 @@ ui:
         facts: []
         badge: health
         open: overview
+        details: {label: About, after: tasks, prompt: Review}
         tabs:
           - {id: tasks, label: Tasks, show: {query: open, via: part_of, as: table}}
           - {id: all, list: all, show: {query: open, via: part_of, params: {status: a}}}
@@ -300,6 +301,18 @@ ui:
 	for _, want := range []string{`form "task" must edit project`, `unknown form "missing"`, "a form tab has no list or kanban", "after_save: use an existing tab id"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in %s", want, got)
+		}
+	}
+}
+
+func TestDetailsPosition(t *testing.T) {
+	for _, tc := range []struct{ screen, want string }{
+		{`{for: project, details: {after: missing}}`, "details.after"},
+		{`{details: {label: More}, show: {query: open}}`, "requires an item screen"},
+	} {
+		cfg, sec := parse(t, queries+"\nui:\n  sail:\n    version: 1\n    screens:\n      review: "+tc.screen+"\n")
+		if errs := validate(sec, cfg); !strings.Contains(strings.Join(errs, " "), tc.want) {
+			t.Errorf("%s: %v", tc.screen, errs)
 		}
 	}
 }

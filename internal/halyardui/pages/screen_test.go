@@ -226,7 +226,7 @@ func TestItemScreenTabLinksKeepTheRead(t *testing.T) {
 	show := sailconf.Show{Query: "open", As: sailconf.AsTable, Via: "parent"}
 	r.SetSail(func() *sailconf.Config {
 		return &sailconf.Config{
-			Screens: map[string]sailconf.Screen{"one": {For: "ticket", Tabs: []sailconf.Tab{{ID: "a", Show: show}, {ID: "b", Show: show}}}},
+			Screens: map[string]sailconf.Screen{"one": {For: "ticket", Mode: "steps", Details: sailconf.Details{After: "a", Label: "About"}, Tabs: []sailconf.Tab{{ID: "a", Show: show}, {ID: "b", Show: show}}}},
 			Queries: map[string]uiconf.Query{"open": {EntityType: "ticket", Anchors: []uiconf.QueryAnchor{{Relation: "parent"}}}},
 		}
 	})
@@ -242,7 +242,7 @@ func TestItemScreenTabLinksKeepTheRead(t *testing.T) {
 	for _, a := range b.Page.Actions {
 		got[a.ID] = a.To
 	}
-	if got["tab:details"] != "/screen/one/T-1/details?world=draft" || got["tab:b"] != "/screen/one/T-1/b?world=draft" {
+	if got["step:back"] != "" || got["step:next"] != got["tab:details"] || act(b.Page, "tab:details").Label != "About" || got["tab:details"] != "/screen/one/T-1/details?world=draft" || got["tab:b"] != "/screen/one/T-1/b?world=draft" {
 		t.Errorf("tab links = %v", got)
 	}
 }

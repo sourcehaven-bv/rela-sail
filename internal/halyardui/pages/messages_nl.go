@@ -4,6 +4,19 @@ package pages
 
 // nl maps the English text of a message to its Dutch text.
 var nl = map[string]string{
+	"Configure":       "Configureren",
+	"Data model":      "Gegevensmodel",
+	"Screens":         "Schermen",
+	"Automations":     "Automatiseringen",
+	"Preview changes": "Wijzigingen bekijken",
+	"Review changes":  "Wijzigingen controleren",
+	"Reload the configuration and try again.": "Laad de configuratie opnieuw en probeer het nog eens.",
+	"No editable fields":                      "Geen bewerkbare velden",
+	"Invalid value":                           "Ongeldige waarde",
+	"Invalid number":                          "Ongeldig getal",
+	"No changes":                              "Geen wijzigingen",
+	"Reload":                                  "Opnieuw laden",
+	"Configuration saved. Retry the unfinished data migration.": "Configuratie opgeslagen. Probeer de onvoltooide gegevensmigratie opnieuw.",
 	"Mentioned by":                       "Genoemd door",
 	"Some mentions may be missing.":      "Sommige vermeldingen ontbreken mogelijk.",
 	"First mentions":                     "Eerste vermeldingen",

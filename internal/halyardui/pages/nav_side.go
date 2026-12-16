@@ -738,6 +738,9 @@ func (b *sideBuild) addFooter() {
 	if me != nil {
 		b.watch("me", "/api/v1/_me")
 	}
+	if me != nil && me.CanConfigure && b.in.Target.Read.AsOf == "" {
+		b.item("configure", T(b.in, "Configure"), "settings", b.href("/configure"), -1, "")
+	}
 	b.item("settings", T(b.in, "Settings"), "settings", b.href("/settings"), -1, "")
 	if me != nil && me.CanRemoteSync {
 		b.item("remotes", T(b.in, "Remotes"), "folder", b.href("/remotes"), -1, "")

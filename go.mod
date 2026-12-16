@@ -1,6 +1,6 @@
 module github.com/Sourcehaven-BV/rela-sail
 
-go 1.26.10
+go 1.26.12
 
 require (
 	github.com/Sourcehaven-BV/rela v0.0.0-20261214153957-3cfa885182bc

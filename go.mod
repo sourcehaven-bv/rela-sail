@@ -3,7 +3,7 @@ module github.com/Sourcehaven-BV/rela-sail
 go 1.26.10
 
 require (
-	github.com/Sourcehaven-BV/rela v0.0.0-20261214153957-3cfa885182bc
+	github.com/Sourcehaven-BV/rela v0.0.0-20261216202652-54a57f865df7
 	github.com/vloothuis-lieuwes/halyard-components/go v0.1.3-0.20261210090412-fde9dcca7057
 	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261210075018-9aaa4a60e971
 	golang.org/x/text v0.45.0
@@ -75,7 +75,7 @@ require (
 	github.com/klauspost/cpuid/v2 v2.4.0 // indirect
 	github.com/klauspost/crc32 v1.3.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/mattn/go-runewidth v0.0.32 // indirect
+	github.com/mattn/go-runewidth v0.0.33 // indirect
 	github.com/microcosm-cc/bluemonday v1.0.27 // indirect
 	github.com/minio/crc64nvme v1.1.1 // indirect
 	github.com/minio/md5-simd v1.1.2 // indirect
@@ -113,7 +113,7 @@ require (
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	github.com/yuin/gopher-lua v1.1.2 // indirect
-	github.com/zalando/go-keyring v0.2.8 // indirect
+	github.com/zalando/go-keyring v0.2.9 // indirect
 	github.com/zeebo/xxh3 v1.1.0 // indirect
 	go.etcd.io/bbolt v1.4.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect

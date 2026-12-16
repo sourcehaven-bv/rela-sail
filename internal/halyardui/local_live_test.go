@@ -15,11 +15,7 @@ import (
 // An open entity stream of a local project gets a new frame when the
 // entity changes outside the UI: in its file on disk, or through rela's API
 // as another user.
-//
-// Skipped until rela's pkg/localbackend calls App.StartWatching: without
-// it the change feed never starts, so Host.Watch never wakes in local mode.
 func TestLocal_StreamFollowsOutsideChanges(t *testing.T) {
-	t.Skip("rela's local backend does not start the change feed")
 	for name, change := range map[string]func(t *testing.T, p *project, srv string){
 		"file": func(t *testing.T, p *project, _ string) {
 			t.Helper()

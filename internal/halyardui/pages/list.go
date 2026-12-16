@@ -178,6 +178,12 @@ func configuredList(ctx context.Context, in Input) (*listDef, error) {
 
 // colKey is the field key of column c: its property or relation.
 func colKey(c listColumn) string {
+	if c.Busy != "" {
+		return "busy:" + c.Busy
+	}
+	if c.Face {
+		return "_face"
+	}
 	if c.Relation != "" {
 		return c.Relation
 	}
@@ -186,6 +192,8 @@ func colKey(c listColumn) string {
 
 // listColumn is the element type of the config's columns.
 type listColumn = struct {
+	Busy      string
+	Face      bool
 	Property  string
 	Relation  string
 	Direction string
@@ -201,7 +209,7 @@ func (l *listDef) columns() []listColumn {
 	out := make([]listColumn, 0, len(l.cfg.Columns))
 	for _, c := range l.cfg.Columns {
 		out = append(out, listColumn{
-			Property: c.Property, Relation: c.Relation, Direction: string(c.Direction), Label: c.Label,
+			Busy: c.Busy, Face: c.Face, Property: c.Property, Relation: c.Relation, Direction: string(c.Direction), Label: c.Label,
 			Sortable: c.Sortable, Widget: c.Widget, On: c.On, Off: c.Off, Other: c.Other,
 		})
 	}
@@ -247,7 +255,7 @@ func (l *listDef) tableColumns() []listColumn {
 	var out []listColumn
 	g := l.groupProp()
 	for _, c := range l.columns() {
-		if c.Relation == "" && (c.Property == "title" || c.Property == l.def.Primary || (g != "" && c.Property == g)) {
+		if c.Relation == "" && (c.Property == "title" || (c.Property != "" && c.Property == l.def.Primary) || (g != "" && c.Property == g)) {
 			continue
 		}
 		if gb := l.cfg.GroupBy; gb != nil && gb.Relation != "" && c.Relation == gb.Relation {
@@ -297,6 +305,12 @@ func (l *listDef) restQuery(q url.Values, world string) url.Values {
 		(l.cfg.GroupBy != nil && l.cfg.GroupBy.Relation != "") {
 		// The titles of related rows, for relation columns and groups.
 		rq.Set("include", "*")
+	}
+	for _, c := range l.cfg.Columns {
+		if c.Busy != "" {
+			rq.Set("busy", c.Busy)
+			break
+		}
 	}
 	sort := l.sortParam(q)
 	if sort != "" {
@@ -532,6 +546,17 @@ func (lb *listBuild) selfPath(q url.Values) string {
 func (lb *listBuild) build() {
 	l, t := lb.l, lb.in.Target
 	cols := l.tableColumns()
+	for i, c := range cols {
+		if c.Label != "" {
+			continue
+		}
+		switch {
+		case c.Busy != "":
+			cols[i].Label = T(lb.in, "Busy")
+		case c.Face:
+			cols[i].Label = T(lb.in, "Face")
+		}
+	}
 	props := vocab.TableV1{Footer: l.cfg.Footer}
 	for _, c := range cols {
 		props.Columns = append(props.Columns, vocab.Column{Field: colKey(c), Label: l.label(c)})
@@ -630,6 +655,16 @@ func classFor(classes map[string]halyard.Class, acts, edit []string, drop bool, 
 
 // cell is the text of column c on row e.
 func (lb *listBuild) cell(e *v1.Entity, c listColumn) string {
+	if c.Busy != "" {
+		return busyText(e.Busy)
+	}
+	if c.Face {
+		if e.World == nil || e.World.Face == "" {
+			return ""
+		}
+		face := e.World.Face
+		return orStr(lb.l.def.Faces[face].Label, face)
+	}
 	if c.Relation != "" {
 		ids := e.Relations[lb.relKey(c)]
 		names := make([]string, 0, len(ids))

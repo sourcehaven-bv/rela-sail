@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -84,5 +85,31 @@ func TestTabs_StepBarOnDocument(t *testing.T) {
 	s, _, _ := vocab.DecodeStepsV1(p.Blocks[0].Props)
 	if s.Steps[1].State != vocab.StepStateCurrent || s.Steps[0].Path != "/p/up/cal" {
 		t.Errorf("steps = %+v", s)
+	}
+}
+
+func TestWalkResolvesVisiblePositionFirst(t *testing.T) {
+	f := newFakeAPI()
+	cfg := testConfig()
+	cfg.Pages = map[string]uiconf.Page{"work": {PageHeader: uiconf.PageHeader{Label: "Work"}}}
+	f.handlers["GET /api/v1/_sidebar"] = func(url.Values, map[string]any) (any, error) {
+		return v1.SidebarResponse{Pages: map[string]v1.SidebarPage{"work": {Mode: "steps", Tabs: []v1.SidebarPageTab{{ID: "review", View: "list", Label: "Review", Target: "open", Walk: true}}}}}, nil
+	}
+	f.handlers["GET /api/v1/tickets"] = func(url.Values, map[string]any) (any, error) {
+		return v1.ListResponse{Data: []v1.Entity{{ID: "TKT-1"}}}, nil
+	}
+	f.handlers["GET /api/v1/_position"] = func(q url.Values, _ map[string]any) (any, error) {
+		if q.Get("id") != "TKT-1" {
+			return position{}, nil
+		}
+		return position{Current: 1, Total: 2, Next: &positionRef{ID: "TKT-2", Address: "TKT-2@draft"}}, nil
+	}
+	b := entityBuild(t, f, cfg, t.Context(), "/p/work/review")
+	if a := actionByID(b.Page, "walk:next"); a == nil || a.To != "/p/work/review?item=TKT-2%40draft" {
+		t.Fatal(a)
+	}
+	b = entityBuild(t, f, cfg, t.Context(), "/p/work/review?item=hidden")
+	if actionByID(b.Page, "walk:first") == nil || f.last("GET", "/api/v1/tickets/hidden") != nil {
+		t.Fatal("out-of-scope item read")
 	}
 }

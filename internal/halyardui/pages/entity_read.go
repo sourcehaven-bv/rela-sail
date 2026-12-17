@@ -112,6 +112,9 @@ type positionRef struct {
 
 // scopeDescriptor is rela's description of a list scope for /_position.
 type scopeDescriptor struct {
+	ScopePage  string `json:"scope_page,omitempty"`
+	ScopeTab   string `json:"scope_tab,omitempty"`
+	Anchor     string `json:"anchor,omitempty"`
 	Source     string `json:"source"`
 	Type       string `json:"type,omitempty"`
 	Sort       string `json:"sort,omitempty"`

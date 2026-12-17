@@ -4,6 +4,13 @@ package pages
 
 // nl maps the English text of a message to its Dutch text.
 var nl = map[string]string{
+	"This item is unavailable in this step.": "Dit item is niet beschikbaar in deze stap.",
+	"First item":                             "Eerste item",
+	"Progress":                               "Voortgang",
+	"Item %d of %d":                          "Item %d van %d",
+	"Previous item":                          "Vorig item",
+	"Next item":                              "Volgend item",
+
 	"Rename property": "Eigenschap hernoemen", "Map removed option": "Verwijderde optie vervangen",
 	"New entity type":               "Nieuw entiteittype",
 	"New property":                  "Nieuwe eigenschap",

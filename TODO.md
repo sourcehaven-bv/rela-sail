@@ -18,18 +18,18 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
 
 ## 2. Halyard Components
 
-- [ ] C1. Reactive form and wizard presentation, requirements, skipped steps,
+- [x] C1. Reactive form and wizard presentation, requirements, skipped steps,
       retained values and explicit confirmation for clearing.
-- [ ] C2. Responsive layouts with nested sections, columns, spans, collapsible
+- [x] C2. Responsive layouts with nested sections, columns, spans, collapsible
       panels and several independently interactive views.
-- [ ] C3. Master and detail selection, accessible configurable actions and
+- [x] C3. Master and detail selection, accessible configurable actions and
       workflow progress with keyboard focus and screen-reader feedback.
-- [ ] C4. Searchable paginated picker, cross-page keyboard ordering and
+- [x] C4. Searchable paginated picker, cross-page keyboard ordering and
       reorderable embedded detail tables.
-- [ ] C5. Card-on-card grouping, joining and ungrouping with keyboard equivalents.
-- [ ] C6. Reusable editor controls, layout preview, visual and accessibility
+- [x] C5. Card-on-card grouping, joining and ungrouping with keyboard equivalents.
+- [x] C6. Reusable editor controls, layout preview, visual and accessibility
       checks on desktop and phone, in light and dark themes.
-- [ ] C7. Run checks and merge component PRs after CI passes. No review required.
+- [x] C7. Run checks and merge component PRs after CI passes. No review required.
 
 ## 3. rela
 
@@ -130,3 +130,7 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
   personal per list and pile order private to one owner and pile. Test
   cross-view priority, a reader without move access and private isolation.
   No global unanchored backlog.
+- C7. Components #132 and [#134](https://github.com/vloothuis-lieuwes/halyard-components/pull/134)
+  merged on green CI at f15dce4 and 891c974. Go race checks, Swift (171),
+  web (1,133), terminal and gallery checks passed. The host still owns
+  confirmation of clearing values and validation of placement targets.

@@ -460,6 +460,17 @@ func (kb *boardBuild) build() *halyard.Page {
 		kb.sub.last = map[string]string{}
 	}
 	groups := kb.groupOf()
+	if b.board.Layout == "wall" && b.rel != "" && kb.in.Target.Read.AsOf == "" {
+		kb.sub.partners = map[string]string{}
+		kb.sub.linked = map[string]bool{}
+		for _, g := range kb.res.Meta.Groups {
+			if group := g.Key[b.rel]; group != nil && *group != "" {
+				for _, id := range g.IDs {
+					kb.sub.linked[id] = true
+				}
+			}
+		}
+	}
 	cols := b.lanes(b.col, b.board.Columns)
 	if b.plainWall() {
 		cols = []laneCfg{{Value: "__wall__", Label: p.Title}}
@@ -505,6 +516,9 @@ func (kb *boardBuild) build() *halyard.Page {
 						continue
 					}
 					kb.sub.rows[rid] = e
+					if kb.sub.partners != nil && (c.Value != otherLane || b.createGroup && !kb.sub.linked[rid] && len(e.Relations[b.rel]) == 0 && allowed(e, "update")) {
+						kb.sub.partners[rid] = id
+					}
 					p.Blocks = append(p.Blocks, kb.card(e, c.Value, classes, cols, sw.Value))
 				}
 				if n := len(p.Blocks); n > first {
@@ -834,6 +848,18 @@ func (kb *boardBuild) actions(p *halyard.Page, truncated bool) {
 		if kb.sub.order != nil {
 			props = map[string]any{"order": "manual"}
 		}
+		if len(kb.sub.partners) > 0 {
+			if props == nil {
+				props = map[string]any{}
+			}
+			var onto []string
+			for _, block := range p.Blocks {
+				if kb.sub.partners[block.ID] != "" {
+					onto = append(onto, block.ID)
+				}
+			}
+			props["onto"] = onto
+		}
 		p.Actions = append(p.Actions, halyard.Action{
 			Props: props,
 			ID:    "move", Label: T(kb.in, "Move"), Kind: halyard.KindSubmit, Touches: touches, Many: !b.plainWall(),
@@ -955,6 +981,8 @@ func (kb *boardBuild) laneCreateActions(p *halyard.Page) {
 
 // boardSubmit performs the actions of one built board.
 type boardSubmit struct {
+	partners       map[string]string
+	linked         map[string]bool
 	order          *relationOrder
 	neighbors      map[string][2]string
 	cardLane, last map[string]string
@@ -981,6 +1009,9 @@ func (bs *boardSubmit) submit(ctx context.Context, a *halyard.Action, s *halyard
 		}
 		return unknownSubject(langOf(ctx), s.Subject), nil
 	case "move":
+		if _, present := s.Values["onto"]; present {
+			return bs.groupOnto(ctx, s)
+		}
 		if bs.b.plainWall() {
 			before, _ := s.Values["before"].(string)
 			return bs.dropAt(ctx, s, before)

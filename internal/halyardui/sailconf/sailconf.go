@@ -178,6 +178,12 @@ func (c *Config) Replacing(kind, id string) string {
 // configured list or board directly. With Show, that view supplies
 // presentation and the query supplies the rows.
 type Tab struct {
+	Document  string `yaml:"document"`
+	Tool      string `yaml:"tool"`
+	Item      string `yaml:"item"`
+	Calendar  string `yaml:"calendar"`
+	Grid      string `yaml:"grid"`
+	Sankey    string `yaml:"sankey"`
 	AfterSave string `yaml:"after_save"`
 	Prompt    string `yaml:"prompt"`
 	ID        string `yaml:"id"`
@@ -206,6 +212,18 @@ func (t Tab) Presents() (kind, id string) {
 // view the tab shows, or "", "" for a tab that shows a query.
 func (t Tab) Embedded() (kind, id string) {
 	switch {
+	case t.Calendar != "":
+		return "calendar", t.Calendar
+	case t.Grid != "":
+		return "grid", t.Grid
+	case t.Sankey != "":
+		return "sankey", t.Sankey
+	case t.Document != "":
+		return "document", t.Document
+	case t.Tool != "":
+		return "tool", t.Tool
+	case t.Item != "":
+		return "item", t.Item
 	case t.Form != "":
 		return "form", t.Form
 	case t.Dashboard != "":
@@ -334,6 +352,9 @@ var (
 	tones      = []string{"neutral", "info", "active", "waiting", "success", "warning", "danger"}
 )
 
+// These embedded views have their own route and accept a single view ID.
+var embeddedViews = []string{"calendar", "grid", "sankey", "document"}
+
 // Of decodes `ui.sail:` of cfg. The block passed validation when cfg
 // loaded, so an error here means cfg was built without validation.
 func Of(cfg *uiconf.Config) (*Config, error) {
@@ -365,11 +386,12 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	errs = append(errs, unknownIn(raw, "screens", screenKeys)...)
 	errs = append(errs, uiconf.UnknownKeysInList("menu", raw["menu"], menuKeys)...)
 	if screens, ok := raw["screens"].(map[string]any); ok {
+		keys := slices.Concat(tabKeys, embeddedViews, []string{"item", "tool"})
 		for id, s := range screens {
 			if m, ok := s.(map[string]any); ok {
 				errs = append(errs, uiconf.UnknownKeysIn("screens."+id+".details", asMap(m["details"]), []string{"after", "label", "prompt"})...)
 				errs = append(errs, uiconf.UnknownKeysIn("screens."+id+".show", asMap(m["show"]), showKeys)...)
-				errs = append(errs, uiconf.UnknownKeysInList("screens."+id+".tabs", m["tabs"], tabKeys)...)
+				errs = append(errs, uiconf.UnknownKeysInList("screens."+id+".tabs", m["tabs"], keys)...)
 				tabs, _ := m["tabs"].([]any)
 				for i, t := range tabs {
 					errs = append(errs, uiconf.UnknownKeysIn(fmt.Sprintf("screens.%s.tabs[%d].show", id, i),
@@ -587,7 +609,7 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []str
 		}
 		seen[t.ID] = true
 		set := 0
-		for _, ok := range []bool{t.Show.Query != "", t.Dashboard != "", t.Gantt != "", t.Form != ""} {
+		for _, ok := range []bool{t.Show.Query != "", t.Dashboard != "", t.Gantt != "", t.Form != "", t.Calendar != "", t.Grid != "", t.Sankey != "", t.Item != "", t.Document != "", t.Tool != ""} {
 			if ok {
 				set++
 			}
@@ -603,13 +625,34 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []str
 			continue
 		}
 		if kind, vid := t.Embedded(); kind != "" {
-			if (kind == "dashboard" || kind == "gantt" || kind == "form") && (t.List != "" || t.Kanban != "") {
+			if kind != "list" && kind != "kanban" && (t.List != "" || t.Kanban != "") {
 				errs = append(errs, fmt.Sprintf("%s: a %s tab has no list or kanban", tat, kind))
 			}
 			if t.Show.As != "" || t.Show.Via != "" || len(t.Show.Fields) > 0 || len(t.Show.Params) > 0 || t.Show.Group != "" {
 				errs = append(errs, fmt.Sprintf("%s.show: a %s tab has no show", tat, kind))
 			}
-			if kind == "form" {
+			if kind == "tool" {
+				if item || (vid != "search" && vid != "inbox") {
+					errs = append(errs, tat+".tool: use search or inbox on a standalone screen")
+				}
+				continue
+			}
+			if kind == "item" {
+				if !item || (vid != "comments" && vid != "history" && vid != "channels") {
+					errs = append(errs, tat+".item: use comments, channels or history on an item screen")
+				}
+				continue
+			}
+			// These views only exist in the reader's v1.Config. Their
+			// builders check the id when the tab opens.
+			if slices.Contains(embeddedViews, kind) {
+				if item && kind != "document" {
+					errs = append(errs, fmt.Sprintf("%s.%s: only standalone screens can show this view", tat, kind))
+				}
+				if strings.Contains(vid, "/") || vid == "." || vid == ".." {
+					errs = append(errs, fmt.Sprintf("%s.%s: use a single view id", tat, kind))
+				}
+			} else if kind == "form" {
 				typ, ok := cfg.FormEntityType(vid)
 				if !ok {
 					errs = append(errs, fmt.Sprintf("%s.form: unknown form %q", tat, vid))

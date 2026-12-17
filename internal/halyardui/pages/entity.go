@@ -242,7 +242,7 @@ func (ec *entityCtx) page(ctx context.Context) *pageBuild {
 	ec.sections(pb)
 	ec.mentionedBy(ctx, pb)
 	ec.changesSection(ctx, pb)
-	if commentable {
+	if commentable && !ec.in.separateComments {
 		ec.commentsTab(ctx, pb)
 	}
 	pb.layout()

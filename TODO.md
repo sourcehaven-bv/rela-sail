@@ -124,3 +124,9 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
 - R2. The Configure API already accepts schema, data_entry, flows, renames
   and value_mappings together at one base_version. Exercise preview, save
   and migration retry. Sail #22 edits one group at a time.
+- R3/S9. Priority belongs to the project or other parent through an ordered
+  relation. A filtered list and a Kanban anchored to it share the same order.
+  Honor relation_order.movable and face addresses. Keep manual list order
+  personal per list and pile order private to one owner and pile. Test
+  cross-view priority, a reader without move access and private isolation.
+  No global unanchored backlog.

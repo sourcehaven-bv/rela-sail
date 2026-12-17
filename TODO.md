@@ -39,11 +39,11 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
       across files, reference updates, value mappings, preview and recovery.
 - [x] R3. Support named query grouping, computed groups, ordering and richer
       filters. Verify scoped paging and face-aware relation writes.
-- [ ] R3a. Decide which item leaves a full personal pile after a manual
-      move. Finish and publish private pile placement for both stores.
+- [x] R3a. Publish private pile placement for both stores. Trim the bottom
+      of a full personal pile when its owner adds an item.
 - [x] R4. Verify public APIs for editor choices, rule and automation validation,
       ordered detail sections and group creation. Test access restrictions.
-- [ ] R5. Run repository gates, request tschmits and enable auto-merge. Record
+- [x] R5. Run repository gates, request tschmits and enable auto-merge. Record
       the published commit before changing the Sail pin.
 
 ## 4. rela-sail
@@ -61,12 +61,12 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
 - [x] S8. Visual screen designer, live preview and configuration diagnostics.
 - [x] S9. Wire richer named queries, paginated relation pickers, wall grouping,
       cross-page ordering and ordered detail tables.
-- [ ] S9a. Pin rela with personal pile placement and verify it end to end.
+- [x] S9a. Pin rela with personal pile placement and verify it end to end.
 - [x] S10. Extend sail-convert. Preserve unsupported settings and report them.
 - [x] S11. Repeatable comparison fixtures and browser journeys against Deck,
       including responsive screenshots, keyboard, permissions, live updates,
       conflicts and failure recovery. Document intentional differences.
-- [ ] S12. Run web checks, GOWORK=off builds including PostgreSQL, tests and
+- [x] S12. Run web checks, GOWORK=off builds including PostgreSQL, tests and
       vet. Request tschmits and enable auto-merge. Clean up task worktrees.
 
 ## Implementation notes
@@ -143,10 +143,11 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
 
 - R1–R5. [rela #560](https://github.com/sourcehaven-bv/rela/pull/560)
   publishes the condition evaluator, named query presentation and opt-in
-  layout editing. Sail pins bf41e287cd42. Requested tschmits and enabled
-  auto-merge. The new server wiring passes architecture checks. Private
-  pile placement is a separate change. The 500-item overflow decision
-  still needs a choice between the bottom row and the oldest added item.
+  layout editing. Sail pins c082ac88b67f. Requested tschmits and enabled
+  auto-merge. The new server wiring passes architecture checks. Personal
+  pile placement runs under the owner lock. Both KV and PostgreSQL passed
+  promotion at capacity. The 500-item cap drops the bottom item when its
+  owner adds another. Declared piles retain their automatic order.
 - S1–S2. Integrated #17, #18, #22 and #28. Tested conditional requirements,
   retention, clearing and explicit confirmation. In Chrome, selecting
   Enhancement exposed Planning and Enter advanced to the required field.
@@ -163,8 +164,9 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
   Tests cover stale cross-page destinations, denied moves, card grouping,
   pile capability checks and paginated choices. The converter fixture
   compares rows before and after named queries, including manual order,
-  computed groups and a relation parameter. Pile controls stay off until
-  the new server capability is available.
+  computed groups and a relation parameter. Pile controls require the
+  server capability. TestACL_PrivatePlacement exercises moving to the top
+  and bottom of a mixed pile and reading the saved order.
 - S11. [Comparison procedure](docs/parity-checks.md). Ran 16 Chrome
   checks against Deck 4a9cc8ed and Sail. Fixed phone overflow in list and
   Markdown tables. Also verified denial of Configure access, live updates

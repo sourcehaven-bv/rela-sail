@@ -356,8 +356,10 @@ of the previous page and the end of the next page when applicable.
 
 Manual order on a standalone list belongs to that reader and list.
 Moving an item on a personal pile affects only that pile. This action is
-available on servers that return `movable` for the pile. Declared piles
-keep their automatic order.
+available on servers that return `movable` for the pile. New items go
+to the top. At the 500-item limit, your next addition removes the
+bottom item from this pile only. Moving an older task to the top keeps
+it safe from that removal. Declared piles keep their automatic order.
 
 On a relation-backed wall, drop a card on another card to create or join
 a group. The move menu provides the same destinations using a keyboard.

@@ -47,10 +47,7 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 	if err != nil {
 		return Built{}, ReadError(err)
 	}
-	pile, err := getJSON[struct {
-		v1.Pile
-		Movable bool `json:"movable"`
-	}](ctx, in.API, apiPath(worldOnly(t.Read.World), "_piles", id))
+	pile, err := getJSON[v1.Pile](ctx, in.API, apiPath(worldOnly(t.Read.World), "_piles", id))
 	if err != nil {
 		return Built{}, ReadError(err)
 	}
@@ -125,9 +122,8 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 				return unknownSubject(langOf(ctx), s.Subject), nil
 			}
 			before, _ := s.Values["before"].(string)
-			placement := "before"
-			if before == "" {
-				placement = "after"
+			toEnd := before == ""
+			if toEnd {
 				before = p.Blocks[len(p.Blocks)-1].ID
 			}
 			if before == s.Subject {
@@ -138,7 +134,13 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 				return invalidPosition(ctx, s.Subject), nil
 			}
 			path = apiPath(nil, "_piles", id, "items", "_move")
-			body = map[string]string{"item": addr, placement: other}
+			move := v1.PileMoveRequest{Item: addr}
+			if toEnd {
+				move.After = other
+			} else {
+				move.Before = other
+			}
+			body = move
 		case "read-all":
 			path = apiPath(nil, "_piles", id, "_read_all")
 		case "remove", "read":

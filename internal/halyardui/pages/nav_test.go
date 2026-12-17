@@ -961,7 +961,7 @@ func TestPrivatePileMoveNeedsCapabilityAndFaces(t *testing.T) {
 	pile["movable"] = true
 	b := open()
 	out := submitOn(t, b, halyard.Submit{Action: "move", Subject: "ticket/T-1@b", Target: "rows", Values: map[string]any{"before": "ticket/T-1@a"}})
-	if out.Outcome != halyard.Stored || len(api.writes) != 1 || api.writes[0].path != "/api/v1/_piles/personal/items/_move" || api.writes[0].body != `{"before":"T-1@a","item":"T-1@b"}` {
+	if out.Outcome != halyard.Stored || len(api.writes) != 1 || api.writes[0].path != "/api/v1/_piles/personal/items/_move" || api.writes[0].body != `{"item":"T-1@b","before":"T-1@a"}` {
 		t.Fatal(out, api.writes)
 	}
 	pile["locked"] = true

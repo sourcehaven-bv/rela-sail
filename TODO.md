@@ -37,8 +37,10 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
       validation, permissions, workflow progress, assignments and suggestions.
 - [x] R2. Provide validated configuration editing and coordinated migrations
       across files, reference updates, value mappings, preview and recovery.
-- [ ] R3. Support named query grouping, computed groups, ordering and richer
+- [x] R3. Support named query grouping, computed groups, ordering and richer
       filters. Verify scoped paging and face-aware relation writes.
+- [ ] R3a. Decide which item leaves a full personal pile after a manual
+      move. Finish and publish private pile placement for both stores.
 - [x] R4. Verify public APIs for editor choices, rule and automation validation,
       ordered detail sections and group creation. Test access restrictions.
 - [ ] R5. Run repository gates, request tschmits and enable auto-merge. Record
@@ -57,8 +59,9 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
 - [x] S7. Compose multiple views with responsive layouts, shared selection,
       reusable fragments, configurable actions and after-save navigation.
 - [x] S8. Visual screen designer, live preview and configuration diagnostics.
-- [ ] S9. Wire richer named queries, paginated relation pickers, wall grouping,
+- [x] S9. Wire richer named queries, paginated relation pickers, wall grouping,
       cross-page ordering and ordered detail tables.
+- [ ] S9a. Pin rela with personal pile placement and verify it end to end.
 - [x] S10. Extend sail-convert. Preserve unsupported settings and report them.
 - [x] S11. Repeatable comparison fixtures and browser journeys against Deck,
       including responsive screenshots, keyboard, permissions, live updates,
@@ -129,7 +132,10 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
   Honor relation_order.movable and face addresses. Keep manual list order
   personal per list and pile order private to one owner and pile. Test
   cross-view priority, a reader without move access and private isolation.
-  No global unanchored backlog.
+  No global unanchored backlog. TestACL_ProjectPriority links the same
+  two tasks to two projects. A move in the first list changes the order
+  on a teammate's board, leaves the second project alone and cannot be
+  reversed by the read-only teammate.
 - C7. Components #132 and [#134](https://github.com/vloothuis-lieuwes/halyard-components/pull/134)
   merged on green CI at f15dce4 and 891c974. Go race checks, Swift (171),
   web (1,133), terminal and gallery checks passed. The host still owns
@@ -161,6 +167,9 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
   the new server capability is available.
 - S11. [Comparison procedure](docs/parity-checks.md). Ran 16 Chrome
   checks against Deck 4a9cc8ed and Sail. Fixed phone overflow in list and
-  Markdown tables. Go tests cover permission, live and stale-write cases.
+  Markdown tables. Also verified denial of Configure access, live updates
+  after an external edit and refusal of a stale save in a second tab.
 - S12. Web typecheck and 16 tests passed. GOWORK=off builds with and
   without PostgreSQL, tests and vet passed on the published rela pin.
+  Requested tschmits and enabled auto-merge on
+  [Sail #34](https://github.com/sourcehaven-bv/rela-sail/pull/34).

@@ -290,6 +290,16 @@ func SetSide(p *halyard.Page, t Target) {
 	}
 }
 
+// Carry the space policy only on the two entry points it governs. A
+// list task or a relation picker can open the same form with its own
+// return behaviour.
+func spaceCreatePath(path string, sb *v1.SidebarResponse) string {
+	if sb.AfterCreate == "stay" {
+		return path + "?after_create=stay"
+	}
+	return path + "?after_create=open"
+}
+
 // spaceCreateActions are the SPA's "Create" menu of a page in in's space:
 // one task action per type the space offers (`create:` in the space
 // config, as GET /_sidebar answers it for the user), to the type's create
@@ -311,7 +321,7 @@ func spaceCreateActions(ctx context.Context, in Input) []halyard.Action {
 			to = EntryPath("form", c.Form)
 		}
 		out = append(out, halyard.Action{Kind: halyard.KindOpen, ID: "create:" + c.Type, Label: orStr(c.Label, c.Type),
-			Scope: halyard.Scope{Level: halyard.LevelPage}, To: inSpace(in.Target.Space, to), Intent: "task",
+			Scope: halyard.Scope{Level: halyard.LevelPage}, To: inSpace(in.Target.Space, spaceCreatePath(to, sb)), Intent: "task",
 			Props: map[string]any{"menu": T(ctx, "Create")}})
 	}
 	return out

@@ -1,7 +1,9 @@
 package pages
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"unicode"
@@ -96,9 +98,15 @@ func (bs *boardSubmit) addColumn(ctx context.Context, s *halyard.Submit) (*halya
 	if value == "" {
 		return bad(T(l, "A column name needs a letter or digit.")), nil
 	}
-	var snap map[string]any
-	if err := bs.api.Do(ctx, http.MethodGet, configurePath, nil, &snap); err != nil {
+	var raw json.RawMessage
+	if err := bs.api.Do(ctx, http.MethodGet, configurePath, nil, &raw); err != nil {
 		return WriteOutcome(l, s.Subject, err)
+	}
+	var snap map[string]any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&snap); err != nil {
+		return nil, err
 	}
 	draft, exists, ok := addEnumColumn(snap, bs.b.typ, bs.b.col, bs.b.id, name, value)
 	if !ok {
@@ -129,24 +137,22 @@ func addEnumColumn(snap map[string]any, typ, prop, id, name, value string) (draf
 	schema := deepCopy(snap["schema"])
 	dataEntry := deepCopy(snap["data_entry"])
 	p, _ := mapPath(schema, "entities", typ, "properties", prop)
-	if p == nil || p["type"] != "enum" {
+	if p == nil || configGet(p, "type") != "enum" {
 		return nil, "", false
 	}
-	labels, _ := p["labels"].(map[string]any)
+	labels, _ := mapPath(p, "labels")
 	var values []option
-	for _, v := range anyStrings(p["values"]) {
-		lab, _ := labels[v].(string)
+	for _, v := range anyStrings(configGet(p, "values")) {
+		lab, _ := configGet(labels, v).(string)
 		values = append(values, option{value: v, label: cmpOr(lab, v)})
 	}
 	board, _ := mapPath(dataEntry, "kanbans", id)
-	_, listed := board["columns"]
+	list, listed := configGet(board, "columns").([]any)
 	var columns []option
 	if listed {
-		list, _ := board["columns"].([]any)
 		for _, c := range list {
-			m, _ := c.(map[string]any)
-			v, _ := m["value"].(string)
-			lab, _ := m["label"].(string)
+			v, _ := configGet(c, "value").(string)
+			lab, _ := configGet(c, "label").(string)
 			columns = append(columns, option{value: v, label: lab})
 		}
 		if o, found := matchOption(columns, value, name); found {
@@ -159,20 +165,20 @@ func addEnumColumn(snap map[string]any, typ, prop, id, name, value string) (draf
 	col, known := matchOption(values, value, name)
 	if !known {
 		col = option{value: value, label: name}
-		list, _ := p["values"].([]any)
-		p["values"] = append(list, value)
+		list, _ := configGet(p, "values").([]any)
+		configSet(p, "values", append(list, value))
 		if name != value {
 			if labels == nil {
-				labels = map[string]any{}
-				p["labels"] = labels
+				labels = map[string]any{"$m": []any{}}
+				configSet(p, "labels", labels)
 			}
-			labels[value] = name
+			configSet(labels, value, name)
 		}
 		draft["schema"] = schema
 	}
 	if listed {
-		list, _ := board["columns"].([]any)
-		board["columns"] = append(list, map[string]any{"value": col.value, "label": col.label})
+		column := map[string]any{"$m": []any{[]any{"value", col.value}, []any{"label", col.label}}}
+		configSet(board, "columns", append(list, column))
 		draft["data_entry"] = dataEntry
 	}
 	return draft, "", true
@@ -211,14 +217,31 @@ func machineName(label string) string {
 	return b.String()
 }
 
-// mapPath walks the maps of v along keys.
+// Configure maps are ordered pairs. Never rebuild them from Go map
+// iteration or discard the original index of a configured column.
+func configGet(node any, key string) any {
+	for _, c := range configChildren(node) {
+		if c.key == key {
+			return c.value()
+		}
+	}
+	return nil
+}
+
+func configSet(node map[string]any, key string, value any) {
+	for _, c := range configChildren(node) {
+		if c.key == key {
+			c.pair[c.index] = value
+			return
+		}
+	}
+	pairs, _ := node["$m"].([]any)
+	node["$m"] = append(pairs, []any{key, value})
+}
+
 func mapPath(v any, keys ...string) (map[string]any, bool) {
 	for _, k := range keys {
-		m, ok := v.(map[string]any)
-		if !ok {
-			return nil, false
-		}
-		v = m[k]
+		v = configGet(v, k)
 	}
 	m, ok := v.(map[string]any)
 	return m, ok

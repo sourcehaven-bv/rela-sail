@@ -32,6 +32,7 @@ func adminRoutes() []Route {
 		{Pattern: "conflicts/...", Build: buildConflict},
 		{Pattern: "remotes", Build: buildRemotes},
 		{Pattern: "remotes/{name}", Build: buildRemoteConflicts},
+		{Pattern: "configure", Build: buildConfigure},
 		{Pattern: "settings", Build: buildSettings},
 	}
 }

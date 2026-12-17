@@ -344,7 +344,7 @@ func (b *sideBuild) addGroups() error {
 			b.page.Actions = append(b.page.Actions, halyard.Action{Kind: halyard.KindOpen,
 				ID: "new:" + part, Label: Tf(b.in, "New %s", g.ItemsCreate.Label),
 				Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: part}},
-				To:    b.href(EntryPath("form", g.ItemsCreate.Form)), Intent: "task",
+				To:    b.href(spaceCreatePath(EntryPath("form", g.ItemsCreate.Form), b.sb)), Intent: "task",
 			})
 		}
 	}
@@ -737,6 +737,9 @@ func (b *sideBuild) addFooter() {
 	me, _ := getJSON[meResponse](b.ctx, b.in.API, "/api/v1/_me")
 	if me != nil {
 		b.watch("me", "/api/v1/_me")
+	}
+	if me != nil && me.CanConfigure && b.in.Target.Read.AsOf == "" {
+		b.item("configure", T(b.in, "Configure"), "settings", b.href("/configure"), -1, "")
 	}
 	b.item("settings", T(b.in, "Settings"), "settings", b.href("/settings"), -1, "")
 	if me != nil && me.CanRemoteSync {

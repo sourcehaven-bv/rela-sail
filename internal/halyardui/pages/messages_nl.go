@@ -4,11 +4,14 @@ package pages
 
 // nl maps the English text of a message to its Dutch text.
 var nl = map[string]string{
-	"Find a type, property or screen": "Zoek een type, eigenschap of scherm",
-	"No matching settings":            "Geen overeenkomende instellingen",
-	"Columns by":                      "Kolommen op basis van",
-	"Card title":                      "Kaarttitel",
-	"New board":                       "Nieuw bord",
+	"This field is required.":            "Dit veld is verplicht.",
+	"Clear %s if hidden":                 "%s wissen indien verborgen",
+	"Confirm clearing the hidden value.": "Bevestig het wissen van de verborgen waarde.",
+	"Find a type, property or screen":    "Zoek een type, eigenschap of scherm",
+	"No matching settings":               "Geen overeenkomende instellingen",
+	"Columns by":                         "Kolommen op basis van",
+	"Card title":                         "Kaarttitel",
+	"New board":                          "Nieuw bord",
 	"This type has no single-choice properties for board columns.": "Dit type heeft geen eigenschappen met één keuze voor de bordkolommen.",
 	"Placeholder":  "Voorbeeldtekst",
 	"Label":        "Label",

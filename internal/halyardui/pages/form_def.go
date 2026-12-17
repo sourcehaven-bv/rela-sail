@@ -32,6 +32,7 @@ type formStep struct {
 }
 
 type formField struct {
+	visible, requiredWhen, clear                    string
 	span                                            int
 	property, label, help, widget, def, placeholder string
 	required                                        *bool
@@ -43,6 +44,7 @@ type formField struct {
 }
 
 type formRelation struct {
+	visible                                string
 	help, emptyMessage                     string
 	relation, direction, targetType, label string
 	required                               bool
@@ -88,11 +90,11 @@ func configForm(cfg *v1.Config, id string) (formDef, bool) {
 	top := conv("", "",
 		fieldsOf(len(f.Fields), func(i int) formField {
 			x := f.Fields[i]
-			return formField{property: x.Property, label: x.Label, help: formGuidance(x.Help, x.Hint), placeholder: x.Placeholder, span: int(x.Span), widget: x.Widget, def: x.Default,
+			return formField{visible: x.VisibleWhen, requiredWhen: x.RequiredWhen, clear: x.ClearWhenHidden, property: x.Property, label: x.Label, help: formGuidance(x.Help, x.Hint), placeholder: x.Placeholder, span: int(x.Span), widget: x.Widget, def: x.Default,
 				required: x.Required, hidden: x.Hidden, transitions: x.Transitions, keep: x.KeepOnAddAnother}
 		}), nil)
 	for _, r := range f.Relations {
-		top.relations = append(top.relations, formRelation{relation: r.Relation, direction: string(r.Direction),
+		top.relations = append(top.relations, formRelation{visible: r.VisibleWhen, relation: r.Relation, direction: string(r.Direction),
 			targetType: r.TargetType, label: r.Label, help: formGuidance(r.Help, r.Hint), emptyMessage: r.EmptyMessage, required: r.Required, keep: r.KeepOnAddAnother})
 	}
 	if len(f.Steps) == 0 {
@@ -103,12 +105,18 @@ func configForm(cfg *v1.Config, id string) (formDef, bool) {
 		s := conv(st.Title, st.Description,
 			fieldsOf(len(st.Fields), func(i int) formField {
 				x := st.Fields[i]
-				return formField{property: x.Property, label: x.Label, help: formGuidance(x.Help, x.Hint), placeholder: x.Placeholder, span: int(x.Span), widget: x.Widget, def: x.Default,
+				return formField{visible: x.VisibleWhen, requiredWhen: x.RequiredWhen, clear: x.ClearWhenHidden, property: x.Property, label: x.Label, help: formGuidance(x.Help, x.Hint), placeholder: x.Placeholder, span: int(x.Span), widget: x.Widget, def: x.Default,
 					required: x.Required, hidden: x.Hidden, transitions: x.Transitions, keep: x.KeepOnAddAnother}
 			}), nil)
 		for _, r := range st.Relations {
-			s.relations = append(s.relations, formRelation{relation: r.Relation, direction: string(r.Direction),
+			s.relations = append(s.relations, formRelation{visible: r.VisibleWhen, relation: r.Relation, direction: string(r.Direction),
 				targetType: r.TargetType, label: r.Label, help: formGuidance(r.Help, r.Hint), emptyMessage: r.EmptyMessage, required: r.Required, keep: r.KeepOnAddAnother})
+		}
+		for i := range s.fields {
+			s.fields[i].visible = bothConditions(st.VisibleWhen, s.fields[i].visible)
+		}
+		for i := range s.relations {
+			s.relations[i].visible = bothConditions(st.VisibleWhen, s.relations[i].visible)
 		}
 		d.steps = append(d.steps, s)
 	}

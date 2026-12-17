@@ -12,7 +12,8 @@
   "dependencies": {
     "@sourcehaven/halyard": "github:vloothuis-lieuwes/halyard#53db6bd99c51fba9f14c9bda6f7735dee41a960c",
     "@sourcehaven/halyard-components": "github:vloothuis-lieuwes/halyard-components#891c9743693af358cbc6640af4cec04a93663cc3",
-    "lit": "^3.3.3"
+    "lit": "^3.3.3",
+    "re2js": "^2.11.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

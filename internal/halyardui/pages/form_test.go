@@ -476,3 +476,48 @@ func TestFormPlaceholder(t *testing.T) {
 	}
 	t.Fatal("missing title")
 }
+
+func TestConditionalSubmit(t *testing.T) {
+	for _, policy := range []string{"no", "yes", "confirm", "unavailable", "required"} {
+		t.Run(policy, func(t *testing.T) {
+			ctx := context.Background()
+			f := newFakeAPI()
+			cfg := testConfig()
+			field := &cfg.Forms["edit_ticket"].Fields[0]
+			field.VisibleWhen = bothConditions("form.status == 'open'", "form.status != 'closed'")
+			field.ClearWhenHidden = policy
+			values := map[string]any{"p:title": "edited", "p:status": "closed"}
+			if policy == "unavailable" {
+				field.VisibleWhen = "form.secret == 'yes'"
+				field.ClearWhenHidden = "yes"
+			}
+			if policy == "required" {
+				field.RequiredWhen = "form.status == 'open'"
+				values["p:title"] = ""
+				values["p:status"] = "open"
+			}
+			b := formBuild(t, f, cfg, ctx, "/form/edit_ticket/TKT-1")
+			send := func() *halyard.Outcome {
+				return submit(t, ctx, b, halyard.Submit{Action: "save", Subject: formID("save"), Values: values})
+			}
+			out := send()
+			if policy == "confirm" || policy == "required" {
+				if out.Outcome == halyard.Stored || f.last("PATCH", "/api/v1/tickets/TKT-1") != nil {
+					t.Fatalf("missing refusal %+v", out)
+				}
+				if policy == "required" {
+					return
+				}
+				values["clear:title"] = true
+				out = send()
+			}
+			if out.Outcome != halyard.Stored {
+				t.Fatalf("save %+v", out)
+			}
+			body := json0(f.last("PATCH", "/api/v1/tickets/TKT-1").body)
+			if strings.Contains(body, "edited") != (policy == "unavailable") || strings.Contains(body, `"properties_unset":["title"]`) != (policy == "yes" || policy == "confirm") {
+				t.Errorf("patch %s", body)
+			}
+		})
+	}
+}

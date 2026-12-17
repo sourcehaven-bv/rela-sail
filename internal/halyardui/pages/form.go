@@ -54,10 +54,11 @@ func parseRelValue(v string) (relTarget, bool) {
 
 // formCtx is one build of a form page.
 type formCtx struct {
-	in     Input
-	schema *v1.Schema
-	d      formDef
-	def    v1.EntityType
+	conditions draftRules
+	in         Input
+	schema     *v1.Schema
+	d          formDef
+	def        v1.EntityType
 	// addr is the entity an edit form edits.
 	addr string
 	e    *v1.Entity
@@ -139,6 +140,7 @@ func buildFormDef(ctx context.Context, in Input, schema *v1.Schema, d formDef, a
 		fc.creates = sb.InlineCreate
 	}
 	fc.buildInputs()
+	fc.prepareConditions()
 	return Built{Page: fc.page(ctx), Submit: fc.submit}, nil
 }
 
@@ -357,6 +359,7 @@ func (fc *formCtx) buildInputs() {
 			group := cmp.Or(st.title, Tf(fc.in, "Step %d", i+1))
 			for j := first; j < len(fc.inputs); j++ {
 				fc.inputs[j].Group = group
+				fc.inputs[j].WizardStep = i + 1
 			}
 			if first < len(fc.inputs) {
 				fc.inputs[first].GroupText = st.description
@@ -569,6 +572,10 @@ func (fc *formCtx) page(ctx context.Context) *halyard.Page {
 	p.Blocks, p.Markup = append(p.Blocks, panel...), panelMarkup
 	save := halyard.Action{ID: "save", Label: label, Weight: "main", Key: "Enter",
 		Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit}
+	save.Props = halyard.Props{"halyard.saveBeforeLeave": true}
+	if len(fc.conditions.Rules) > 0 {
+		save.Props["rela.conditions"] = fc.conditions
+	}
 	v := fc.versions()
 	for name := range v {
 		save.Touches = append(save.Touches, name)
@@ -675,7 +682,12 @@ func (fc *formCtx) submit(ctx context.Context, a *halyard.Action, s *halyard.Sub
 			Detail: T(ctx, "This action is not available.")}), nil
 	}
 	values := maps.Clone(s.Values)
+	clear, refusal := fc.applyConditions(ctx, s.Subject, values)
+	if refusal != nil {
+		return refusal, nil
+	}
 	w, refusal := fc.collect(s.Subject, values)
+	w.unset = append(w.unset, clear...)
 	if refusal != nil {
 		return refusal, nil
 	}

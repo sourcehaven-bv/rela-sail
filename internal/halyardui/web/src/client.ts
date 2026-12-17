@@ -1,3 +1,4 @@
+import { formPresentation } from "./conditions";
 import { recurrence } from "./recurrence";
 import { HalyardClient } from "@sourcehaven/halyard";
 import { Renderers } from "@sourcehaven/halyard/lit";
@@ -57,6 +58,7 @@ export function createClient(loc: Pick<Location, "href" | "origin">, inner: type
 function renderers(): Renderers {
   const r = registerComponents(new Renderers());
   registerMarkdownEditor(r);
+  r.formPresentation("rela.conditions", formPresentation);
   r.input("longtext", recurrence, { format: "x-rrule" });
   return r;
 }

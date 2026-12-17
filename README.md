@@ -36,6 +36,7 @@ The flags and environment are those of `rela-server`, for example
 The `ui.sail:` block of a project's `app.yaml` defines screens over rela's named
 queries. See [docs/ui-sail.md](docs/ui-sail.md), also for converting an existing
 project with `sail-convert`.
+See [Editing project configuration](docs/configure.md) for the Configure page.
 
 ## Working across repositories
 

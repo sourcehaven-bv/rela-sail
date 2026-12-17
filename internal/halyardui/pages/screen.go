@@ -71,21 +71,8 @@ func (n *namedRead) filters(prop string) bool {
 	return ok && !preset
 }
 
-// readBy makes the list read its rows through n. A query read has no order
-// of the reader's own (order: manual) and no computed groups: rela stamps
-// those on a configured list's read only. Nil n keeps the configured read.
-func (l *listDef) readBy(n *namedRead) {
-	if n == nil {
-		return
-	}
-	l.named = n
-	if l.cfg.Order == "manual" {
-		l.cfg.Order = ""
-	}
-	if l.cfg.GroupBy.Computed() {
-		l.cfg.GroupBy = nil
-	}
-}
+// readBy changes membership while retaining the configured presentation.
+func (l *listDef) readBy(n *namedRead) { l.named = n }
 
 // readBy makes the board read its cards through n; nil keeps the configured
 // read.
@@ -142,7 +129,7 @@ func replacingRead(in Input, kind, id string) *namedRead {
 // namedPassThrough are the list and board read params a query read keeps.
 var namedPassThrough = []string{
 	"page", "per_page", "per_group", "include", "field_verdicts", "comment_counts", "busy", "world", "group_by", "sort", "q",
-	"summary", "scope_page", "scope_tab", "anchor",
+	"summary", "manual_order", "presentation_list", "scope_page", "scope_tab", "anchor",
 }
 
 // apply rewrites a list or board read rq into a query read. A filter on a

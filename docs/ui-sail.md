@@ -221,7 +221,7 @@ cannot be in the menu, because it needs an item.
 
 ## Limits
 
-- A list that reads a query has no manual order and no computed groups.
+- Query lists keep computed groups and personal manual order. An ordered relation takes precedence in an anchored view.
 - Tables and boards built directly from a query offer filters for its
   property parameters, except those fixed by the screen. A configured
   presentation keeps only its eligible controls. Relation filters on

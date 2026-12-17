@@ -156,8 +156,8 @@ func TestReplacedListReadsByQuery(t *testing.T) {
 }
 
 // A query read offers only the filter controls its query has a free param
-// for, and neither an order of the reader's own nor computed groups.
-func TestQueryReadDropsWhatRelaIgnores(t *testing.T) {
+// for, retaining the configured groups and manual order.
+func TestQueryReadKeepsListPresentation(t *testing.T) {
 	n := queryRead()
 	n.props = map[string]string{"status": "state", "kind": "kind"}
 	n.params = map[string][]string{"kind": {"a"}}
@@ -174,8 +174,13 @@ filter_controls: [{property: status}, {property: kind}, {property: size}]
 	}
 	fcs := l.filterControls()
 	l.readBy(n)
-	if l.cfg.Order != "" || l.cfg.GroupBy != nil {
-		t.Errorf("order %q, groups %+v stay on a query read", l.cfg.Order, l.cfg.GroupBy)
+	l.id = "tasks"
+	rq := l.restQuery(nil, "")
+	if rq.Get("presentation_list") != "tasks" || rq.Get("manual_order") != "1" || rq.Has("list_id") {
+		t.Errorf("presentation: %v", rq)
+	}
+	if l.cfg.Order != "manual" || !l.cfg.GroupBy.Computed() {
+		t.Errorf("order %q, groups %+v lost on a query read", l.cfg.Order, l.cfg.GroupBy)
 	}
 	b := &boardDef{board: kanbanCfg{Filters: fcs}}
 	b.readBy(n)

@@ -315,7 +315,11 @@ func (l *listDef) restQuery(q url.Values, world string) url.Values {
 	sort := l.sortParam(q)
 	if sort != "" {
 		rq.Set("sort", sort)
-	} else if l.cfg.Order == "manual" {
+	}
+	if l.named != nil && (l.cfg.Order == "manual" || l.cfg.GroupBy.Computed()) {
+		rq.Set("presentation_list", l.id)
+	}
+	if l.cfg.Order == "manual" && q.Get("sort") == "" {
 		rq.Set("manual_order", "1")
 	}
 	if s := strings.TrimSpace(q.Get("q")); s != "" {
@@ -476,6 +480,7 @@ func makeListOf(ctx context.Context, in Input, l *listDef) (*listBuild, string, 
 	l.loadRelationOptions(ctx, in, l.filterControls())
 	lb.loadPiles(ctx)
 	lb.build()
+	lb.sub.restQuery = rq
 	lb.page.Actions = append(lb.page.Actions, spaceCreateActions(ctx, in)...)
 	return lb, path, nil
 }
@@ -571,7 +576,7 @@ func (lb *listBuild) build() {
 		lang: lb.in.Lang, api: lb.in.API, l: l, rows: map[string]*rowEntity{}, restQuery: l.restQuery(t.Query, t.Read.World),
 		world: t.Read.World, self: lb.selfPath, query: t.Query, pileIn: lb.pileIn,
 	}
-	manual := l.cfg.Order == "manual" && t.Query.Get("sort") == "" && t.Query.Get("q") == ""
+	manual := lb.res.Meta.ManualOrder && l.cfg.Order == "manual" && t.Query.Get("sort") == "" && t.Query.Get("q") == ""
 	if meta := lb.res.Meta.RelationOrder; meta != nil {
 		lb.sub.orderByRelation = movableOrder(l.schema, meta, t)
 		manual = lb.sub.orderByRelation != nil && !l.grouped()

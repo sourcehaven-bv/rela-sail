@@ -340,7 +340,7 @@ func TestListManualOrderAndBulk(t *testing.T) {
 	// A manual list with no reader sort still sends the config sort; rela
 	// applies the stored order on top when manual_order is set.
 	api := &fakeAPI{schema: navSchema(), gets: map[string]any{
-		strings.Replace(rest, "&manual_order=1", "", 1): v1.ListResponse{Data: []v1.Entity{ticketRow("T-1", "open", true), ticketRow("T-2", "doing", false)}},
+		rest: v1.ListResponse{Meta: v1.ListMeta{ManualOrder: true}, Data: []v1.Entity{ticketRow("T-1", "open", true), ticketRow("T-2", "doing", false)}},
 	}}
 	b := build(t, api, cfg, "/list/t")
 	if act(b.Page, "move") == nil || len(contentMarkup(b.Page)) != 1 {

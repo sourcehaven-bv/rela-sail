@@ -43,8 +43,7 @@
 // A tab that names a list or board takes its presentation from there:
 // columns or card fields, lanes, groups, colors, filter controls, page size
 // and create form. Nothing is copied into this block, so a change to the view
-// also changes the tab, except order: manual and computed groups, which a
-// query read does not have. Its rows do not come from the view: they are read
+// also changes the tab, including computed groups and private order. Rows are read
 // through the tab's query and anchor, as the signed-in user, so the tab gives
 // no access the query does not. Checked at load: the view exists, the query
 // reads its entity type, via is an anchor of the query, and show has no as,

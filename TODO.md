@@ -7,14 +7,14 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
 
 ## 1. Halyard
 
-- [ ] H1. Check the protocol and reference clients for reactive form values,
+- [x] H1. Check the protocol and reference clients for reactive form values,
       conditional fields and steps, dynamic requirements and safe confirmation.
-- [ ] H2. Verify independent views on one page, selection as shared context,
+- [x] H2. Verify independent views on one page, selection as shared context,
       dependent refresh, form isolation and preservation of unsaved edits.
-- [ ] H3. Verify action scopes, drag targets, keyboard equivalents, paging and
+- [x] H3. Verify action scopes, drag targets, keyboard equivalents, paging and
       focus restoration. Implement missing generic capabilities with protocol,
       compatibility and client tests where needed.
-- [ ] H4. Run checks and merge Halyard PRs after CI passes. No review required.
+- [x] H4. Run checks and merge Halyard PRs after CI passes. No review required.
 
 ## 2. Halyard Components
 
@@ -109,3 +109,18 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
   extends the optional presentation hook to autosave. Keep unsent changes
   and validation errors visible. Check dynamic requirements on the edited
   field only.
+- H4. Halyard #162 through #169 merged after CI passed. Verified 318 tests
+  and TypeScript builds on the combined tree at 53db6bd99c51.
+- C1–C6. [Components #132](https://github.com/vloothuis-lieuwes/halyard-components/pull/132)
+  adds proportional grid spans and explicit area presentation by available
+  width. Checked 375, 839, 840 and 1200 px groups inside a 1600 px window.
+  The wizard keeps one form, skips hidden sections, and reveals errors.
+  Chrome checks at 320 and 1280 px in both themes covered the editor,
+  focus after a conditional step appears, and keyboard grouping. Grouping
+  and off-page ordering still need server checks in R3 and S9.
+- R1. Use GET /api/v1/_page_status for visible done_when results and
+  _sidebar for tab walk metadata. No evaluation of workflow predicates in
+  the browser.
+- R2. The Configure API already accepts schema, data_entry, flows, renames
+  and value_mappings together at one base_version. Exercise preview, save
+  and migration retry. Sail #22 edits one group at a time.

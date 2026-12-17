@@ -33,34 +33,34 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
 
 ## 3. rela
 
-- [ ] R1. Verify and expose public condition semantics and authoritative
+- [x] R1. Verify and expose public condition semantics and authoritative
       validation, permissions, workflow progress, assignments and suggestions.
-- [ ] R2. Provide validated configuration editing and coordinated migrations
+- [x] R2. Provide validated configuration editing and coordinated migrations
       across files, reference updates, value mappings, preview and recovery.
 - [ ] R3. Support named query grouping, computed groups, ordering and richer
       filters. Verify scoped paging and face-aware relation writes.
-- [ ] R4. Verify public APIs for editor choices, rule and automation validation,
+- [x] R4. Verify public APIs for editor choices, rule and automation validation,
       ordered detail sections and group creation. Test access restrictions.
 - [ ] R5. Run repository gates, request tschmits and enable auto-merge. Record
       the published commit before changing the Sail pin.
 
 ## 4. rela-sail
 
-- [ ] S1. Integrate dependencies and pending PRs #17, #18, #22 and #28.
-- [ ] S2. Map conditional fields, requirements, clear policies and step
+- [x] S1. Integrate dependencies and pending PRs #17, #18, #22 and #28.
+- [x] S2. Map conditional fields, requirements, clear policies and step
       visibility into create and edit forms. Test data retention and errors.
-- [ ] S3. Guided editors for entity types, properties, relations and choice lists.
-- [ ] S4. Guided dashboard, navigation, rule and automation editors.
-- [ ] S5. Coordinated renames and mapping previews, migration save and retry.
-- [ ] S6. Guided workflows with walk, done_when, assignments, suggestions and
+- [x] S3. Guided editors for entity types, properties, relations and choice lists.
+- [x] S4. Guided dashboard, navigation, rule and automation editors.
+- [x] S5. Coordinated renames and mapping previews, migration save and retry.
+- [x] S6. Guided workflows with walk, done_when, assignments, suggestions and
       permission-aware tabs including direct links.
-- [ ] S7. Compose multiple views with responsive layouts, shared selection,
+- [x] S7. Compose multiple views with responsive layouts, shared selection,
       reusable fragments, configurable actions and after-save navigation.
-- [ ] S8. Visual screen designer, live preview and configuration diagnostics.
+- [x] S8. Visual screen designer, live preview and configuration diagnostics.
 - [ ] S9. Wire richer named queries, paginated relation pickers, wall grouping,
       cross-page ordering and ordered detail tables.
-- [ ] S10. Extend sail-convert. Preserve unsupported settings and report them.
-- [ ] S11. Repeatable comparison fixtures and browser journeys against Deck,
+- [x] S10. Extend sail-convert. Preserve unsupported settings and report them.
+- [x] S11. Repeatable comparison fixtures and browser journeys against Deck,
       including responsive screenshots, keyboard, permissions, live updates,
       conflicts and failure recovery. Document intentional differences.
 - [ ] S12. Run web checks, GOWORK=off builds including PostgreSQL, tests and
@@ -134,3 +134,33 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
   merged on green CI at f15dce4 and 891c974. Go race checks, Swift (171),
   web (1,133), terminal and gallery checks passed. The host still owns
   confirmation of clearing values and validation of placement targets.
+
+- R1–R5. [rela #560](https://github.com/sourcehaven-bv/rela/pull/560)
+  publishes the condition evaluator, named query presentation and opt-in
+  layout editing. Sail pins bf41e287cd42. Requested tschmits and enabled
+  auto-merge. The new server wiring passes architecture checks. Private
+  pile placement is a separate change. The 500-item overflow decision
+  still needs a choice between the bottom row and the oldest added item.
+- S1–S2. Integrated #17, #18, #22 and #28. Tested conditional requirements,
+  retention, clearing and explicit confirmation. In Chrome, selecting
+  Enhancement exposed Planning and Enter advanced to the required field.
+- S3–S5 and S8. Guided creation and layout edits share Configure review.
+  Preview caught a missed validation and a feature traversal. After fixing
+  both, renamed effort to estimate in a temporary project and verified
+  three migrated records. Changed a wide span and verified both group
+  references survived the save. See [Configure](docs/configure.md).
+- S6–S7. Walk checks a visible step and scoped position before the item
+  read. Tested missing items, direct links, ordered sections, existing
+  bulk assignment and step completion. Form tabs support after_save.
+  Checked simultaneous task groups and a direct mobile selection.
+- S9–S10. List and board order use rela's parent and face addresses.
+  Tests cover stale cross-page destinations, denied moves, card grouping,
+  pile capability checks and paginated choices. The converter fixture
+  compares rows before and after named queries, including manual order,
+  computed groups and a relation parameter. Pile controls stay off until
+  the new server capability is available.
+- S11. [Comparison procedure](docs/parity-checks.md). Ran 16 Chrome
+  checks against Deck 4a9cc8ed and Sail. Fixed phone overflow in list and
+  Markdown tables. Go tests cover permission, live and stale-write cases.
+- S12. Web typecheck and 16 tests passed. GOWORK=off builds with and
+  without PostgreSQL, tests and vet passed on the published rela pin.

@@ -196,6 +196,9 @@ func buildScreen(ctx context.Context, in Input) (Built, error) {
 	if rest != "" || sc.Replaces != "" { // a replaced view has its own address
 		return Built{}, server.ErrNotFound
 	}
+	if sc.Layout != nil {
+		return buildAreas(ctx, in, id, sc)
+	}
 	b, err := buildShow(ctx, in, sc.Show, orStr(sc.Title, id),
 		newNamedRead(in, sc.Show, EntryPath("screen", id)))
 	if err == nil {

@@ -258,3 +258,49 @@ and run `rela validate` afterwards.
   longer possible, a details tab that is added, icons that are left out,
   or a badge that shows the label instead of the stored value.
 - It changes nothing when it cannot edit the file, and says why.
+
+## Several views on one screen
+
+Use a layout for views that should stay live together. Each group instance
+has its own names. For a project with an `all_tickets` list, try this in
+`app.yaml`.
+
+```yaml
+ui:
+  sail:
+    version: 1
+    groups:
+      browse:
+        - id: rows
+          view: list:all_tickets
+          select: detail
+          span: {slim: 12, expanded: 5}
+        - id: detail
+          label: Ticket details
+          entity: ticket
+          span: {slim: 12, expanded: 7}
+          presentation: {slim: drill, expanded: inline}
+    screens:
+      work:
+        title: Project work
+        layout:
+          - {id: first, use: browse}
+          - {id: second, use: browse}
+    menu:
+      - {screen: work, label: Project work}
+```
+
+Opening a row in the second list targets `second.detail`. To route another
+list to the same destination, set `select: second.detail`. A detail without
+a view starts empty. Set `view: dashboard:summary` on it to give it a default
+page. With drill presentation that default stays behind a button. Open a
+specific ticket directly with
+`/screen/work?area=second.detail&selected=TKT-1`. Without `area`, the first
+entity area receives the selection.
+
+A group and each child take 1 to 12 units. The available width of the
+containing group determines the class. The classes in increasing size are
+`slim`, `compact`, `medium`, `expanded` and `wide`. Omit a span to use a full
+row. Set a group instance's own span to put two groups side by side.
+Use `view: screen:worklist` to embed a named query screen. A layout cannot
+contain another layout. A screen can have up to 30 individual areas.

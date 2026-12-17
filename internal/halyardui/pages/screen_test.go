@@ -422,3 +422,47 @@ func TestScreenDocumentsAndTools(t *testing.T) {
 		}
 	}
 }
+
+func TestLayoutRoutesLocalSelectionAndDirectLink(t *testing.T) {
+	c := &sailconf.Config{Groups: map[string][]sailconf.Area{"browse": {
+		{ID: "rows", View: "list:t", Select: "detail"},
+		{ID: "detail", Entity: "ticket", Presentation: map[string]string{"slim": "drill", "expanded": "inline"}},
+	}}, Screens: map[string]sailconf.Screen{"work": {Layout: []sailconf.Area{{ID: "first", Use: "browse"}, {ID: "second", Use: "browse"}}}}}
+	sc := c.Screens["work"]
+	target, _ := ParseTarget("/s/team/screen/work?area=second.detail&selected=T-1&world=published")
+	b, err := buildAreas(t.Context(), Input{Sail: c, Target: target}, "work", sc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := b.Page
+	if problems := halyard.RegionProblems(p.Regions); len(problems) != 0 {
+		t.Fatal(problems)
+	}
+	if len(p.Markup) != 3 || len(p.Blocks) != 4 {
+		t.Fatalf("layout %+v", p.Markup)
+	}
+	second := sailconf.RegionID("second.detail")
+	initial := act(p, "selected-"+second)
+	if initial == nil || initial.Region != second || initial.To != "/s/team/entity/ticket/T-1?world=published&panel=1" {
+		t.Fatalf("selection: %+v", initial)
+	}
+	for _, instance := range []string{"first", "second"} {
+		name := instance + ".rows"
+		src := act(p, "visit-"+sailconf.RegionID(name))
+		child, err := ParseTarget(src.To)
+		if err != nil {
+			t.Fatal(err)
+		}
+		list := &halyard.Page{Actions: []halyard.Action{inPanel(halyard.Action{Kind: halyard.KindOpen, To: viewEntityPattern(child, "ticket")}), {Kind: halyard.KindOpen, To: "/s/team/list/t?page=2"}}}
+		routeArea(c, child, list)
+		if list.Actions[0].Region != sailconf.RegionID(instance+".detail") || !strings.Contains(list.Actions[1].To, "layout_area="+name) {
+			t.Errorf("actions %+v", list.Actions)
+		}
+		child.Segs[1] = "unrelated"
+		list.Actions[0].Region = InspectorRegion
+		routeArea(c, child, list)
+		if list.Actions[0].Region != InspectorRegion {
+			t.Fatal("routed another list")
+		}
+	}
+}

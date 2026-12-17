@@ -93,6 +93,7 @@ func init() {
 // Config is `ui.sail:`. Its zero value is an absent block, which keeps
 // today's pages.
 type Config struct {
+	Groups  map[string][]Area    `yaml:"groups"`
 	Version int                  `yaml:"version"`
 	Types   map[string]TypeStyle `yaml:"types"`
 	Screens map[string]Screen    `yaml:"screens"`
@@ -140,6 +141,7 @@ func (c *Config) Tone(typ, prop, value string) string {
 // the tab that opens when the screen's address names none; empty is the
 // details tab.
 type Screen struct {
+	Layout  []Area  `yaml:"layout"`
 	Details Details `yaml:"details"`
 	Header  string  `yaml:"header"`
 	Mode    string  `yaml:"mode"`
@@ -342,9 +344,9 @@ const (
 )
 
 var (
-	topKeys    = []string{"version", "types", "screens", "menu"}
+	topKeys    = []string{"version", "types", "screens", "menu", "groups"}
 	typeKeys   = []string{"tones", "facts"}
-	screenKeys = []string{"title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
+	screenKeys = []string{"layout", "title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
 	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
@@ -419,6 +421,7 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	for _, typ := range slices.Sorted(maps.Keys(c.Types)) {
 		errs = append(errs, checkFacts("types."+typ, asMap(asMap(raw["types"])[typ])["facts"])...)
 	}
+	errs = append(errs, c.validateLayouts(raw, cfg)...)
 	queries := cfg.Queries()
 	fors, replaced := map[string]string{}, map[string]string{}
 	for _, id := range slices.Sorted(maps.Keys(c.Screens)) {
@@ -448,6 +451,9 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 			if sc.Badge != "" {
 				errs = append(errs, "screens."+id+".badge: only an item screen (for:) has a badge")
 			}
+		}
+		if sc.Layout != nil {
+			continue
 		}
 		if sc.Replaces != "" {
 			errs = append(errs, checkReplaces("screens."+id, sc, cfg, replaced)...)

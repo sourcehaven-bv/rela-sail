@@ -48,3 +48,9 @@
   align-content: start;
   gap: var(--rl-space-3);
 }
+
+/* Table gutters extend to a page edge. In a split layout that edge
+   belongs to the next area, so scroll within the allotted columns. */
+hy-area .hy-table-wrap { margin-inline: 0; max-width: 100%; }
+hy-area .hy-table :is(td, th):first-child { padding-left: var(--rl-space-2); }
+.hy-app.hy-narrow:has(hy-area) { overflow-x: clip; }

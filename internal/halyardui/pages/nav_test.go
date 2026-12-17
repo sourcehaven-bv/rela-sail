@@ -950,3 +950,22 @@ func TestListBusyAndFace(t *testing.T) {
 		t.Fatal(text, b.Live)
 	}
 }
+
+func TestPrivatePileMoveNeedsCapabilityAndFaces(t *testing.T) {
+	pile := map[string]any{"id": "personal", "name": "Work", "items": []v1.PileItem{{ID: "T-1", Face: "a", Type: "ticket", Address: "T-1@a"}, {ID: "T-1", Face: "b", Type: "ticket", Address: "T-1@b"}}}
+	api := &fakeAPI{schema: navSchema(), gets: map[string]any{"/api/v1/_piles": v1.PileList{}, "/api/v1/_piles/personal": pile}}
+	open := func() Built { return build(t, api, &v1.Config{}, "/pile/personal") }
+	if act(open().Page, "move") != nil {
+		t.Fatal("old server offered move")
+	}
+	pile["movable"] = true
+	b := open()
+	out := submitOn(t, b, halyard.Submit{Action: "move", Subject: "ticket/T-1@b", Target: "rows", Values: map[string]any{"before": "ticket/T-1@a"}})
+	if out.Outcome != halyard.Stored || len(api.writes) != 1 || api.writes[0].path != "/api/v1/_piles/personal/items/_move" || api.writes[0].body != `{"before":"T-1@a","item":"T-1@b"}` {
+		t.Fatal(out, api.writes)
+	}
+	pile["locked"] = true
+	if act(open().Page, "move") != nil {
+		t.Fatal("locked pile offered move")
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
@@ -218,4 +219,50 @@ func (bs *boardSubmit) dropAt(ctx context.Context, s *halyard.Submit, before str
 		out.Warnings = append(out.Warnings, halyard.Problem{Subject: id, Code: "order_failed", Detail: T(ctx, "The card moved to the lane, but its position could not be saved.")})
 	}
 	return out, nil
+}
+
+type sectionPosition struct {
+	order          *relationOrder
+	id, prev, next string
+}
+
+// Detail sections use the same parent and face addresses as collection views.
+// Keep the original open and unlink actions when specializing the row class.
+func (ec *entityCtx) sectionOrder(pb *pageBuild, index int, section v1.ViewSection, blocks []halyard.Block) {
+	order := movableOrder(ec.schema, section.RelationOrder, ec.in.Target)
+	if order == nil || ec.past || len(blocks) < 2 || section.IsGrouped || section.Incomplete || section.Truncated {
+		return
+	}
+	prefix := "r:" + ec.sectionKey(index) + ":"
+	ids := make([]string, len(blocks))
+	for i, b := range blocks {
+		if b.Type != vocab.TypeRecordV1 || b.Class == "" || !strings.HasPrefix(b.ID, prefix) {
+			return
+		}
+		ids[i] = strings.TrimPrefix(b.ID, prefix)
+	}
+	if pb.ordered == nil {
+		pb.ordered = map[string]sectionPosition{}
+		for _, a := range []struct{ id, label string }{{cardEarlier, "Move earlier"}, {cardLater, "Move later"}} {
+			pb.page.Actions = append(pb.page.Actions, halyard.Action{ID: a.id, Label: T(ec.in, a.label), Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock}})
+		}
+	}
+	for i := range blocks {
+		b := &blocks[i]
+		pos := sectionPosition{order: order, id: ids[i]}
+		cls := pb.page.Classes[b.Class]
+		cls.Actions = slices.Clone(cls.Actions)
+		if i > 0 {
+			pos.prev = ids[i-1]
+			b.Class += ":prev"
+			cls.Actions = append(cls.Actions, cardEarlier)
+		}
+		if i+1 < len(blocks) {
+			pos.next = ids[i+1]
+			b.Class += ":next"
+			cls.Actions = append(cls.Actions, cardLater)
+		}
+		pb.page.Classes[b.Class] = cls
+		pb.ordered[b.ID] = pos
+	}
 }

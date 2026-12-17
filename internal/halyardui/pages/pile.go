@@ -102,7 +102,7 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 				Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"class": "unread"}}}})
 		}
 	}
-	canMove := pile.Movable && !pile.Locked && pile.Key == "" && len(pile.Items) > 1 && t.Read.AsOf == ""
+	canMove := pile.Movable && !pile.Locked && pile.Key == "" && len(pile.Items) > 1 && t.Read.AsOf == "" && t.Read.World == ""
 	if canMove {
 		for id, c := range p.Classes {
 			c.Drop = []string{"rows"}
@@ -137,7 +137,7 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 			if !ok {
 				return invalidPosition(ctx, s.Subject), nil
 			}
-			path = apiPath(worldOnly(t.Read.World), "_piles", id, "items", "_move")
+			path = apiPath(nil, "_piles", id, "items", "_move")
 			body = map[string]string{"item": addr, placement: other}
 		case "read-all":
 			path = apiPath(nil, "_piles", id, "_read_all")

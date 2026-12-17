@@ -100,10 +100,13 @@ func (m schemaChange) draft(snap configSnapshot, schema any) (map[string]any, []
 			p.pair[0] = m.To
 		}
 	}
-	for _, k := range []string{"display_property"} {
-		if configGet(entity, k) == m.From {
-			configSet(entity, k, m.To)
-			changes = append(changes, "schema."+k)
+	if configGet(entity, "display_property") == m.From {
+		configSet(entity, "display_property", m.To)
+		changes = append(changes, "schema.display_property")
+	}
+	for _, rule := range configChildren(configGet(schema, "validations")) {
+		if configGet(rule.value(), "entity_type") == m.Owner {
+			m.references(rule.value(), "validations."+rule.key, &changes, false)
 		}
 	}
 	m.references(configGet(entity, "default_sort"), "default_sort", &changes, false)
@@ -141,10 +144,17 @@ func names(v any) []string {
 }
 
 func (m schemaChange) views(schema, tree any, changes *[]string) {
+	for _, v := range configChildren(configGet(tree, "views")) {
+		entry, _ := configGet(configGet(v.value(), "entry"), "type").(string)
+		m.sections(schema, v.value(), entry, "views."+v.key, changes)
+	}
 	for _, section := range []string{"lists", "forms", "kanbans", "queries"} {
 		for _, view := range configChildren(configGet(tree, section)) {
 			owners := names(configGet(view.value(), "entity_type"))
 			base := section + "." + view.key
+			if section == "forms" && len(owners) == 1 {
+				m.sections(schema, configGet(view.value(), "side_panel"), owners[0], base+".side_panel", changes)
+			}
 			if slices.Contains(owners, m.Owner) {
 				m.references(view.value(), base, changes, false)
 			}
@@ -208,6 +218,9 @@ func (m schemaChange) references(root any, base string, changes *[]string, trigg
 	visit = func(node any, path, parent string) {
 		for _, child := range configChildren(node) {
 			key := child.key
+			if key == "side_panel" {
+				continue
+			}
 			if child.pathKey == "[]" {
 				key = parent
 			}
@@ -224,7 +237,7 @@ func (m schemaChange) references(root any, base string, changes *[]string, trigg
 					return prefix + "." + m.To + strings.TrimPrefix(rest, m.From)
 				})
 			}
-			if trigger && key == "where" && strings.HasPrefix(text, m.From) && len(text) > len(m.From) && strings.ContainsRune("=<>!", rune(text[len(m.From)])) {
+			if (key == "when" || key == "then" || key == "where") && strings.HasPrefix(text, m.From) && len(text) > len(m.From) && strings.ContainsRune("=<>!", rune(text[len(m.From)])) {
 				updated = m.To + text[len(m.From):]
 			}
 			if text == m.From && parent != "properties" && configGet(node, "relation") == nil {
@@ -244,4 +257,30 @@ func (m schemaChange) references(root any, base string, changes *[]string, trigg
 		}
 	}
 	visit(root, base, "")
+}
+
+// A section's fields refer to its traversal result, which may have a
+// different type from the entry itself.
+func (m schemaChange) sections(schema, view any, entry, path string, changes *[]string) {
+	targets := map[string][]string{"entry": {entry}}
+	for _, step := range configChildren(configGet(view, "traverse")) {
+		name, _ := configGet(step.value(), "collect_as").(string)
+		if name == "" {
+			continue
+		}
+		for key, side := range map[string]string{"follow": "to", "follow_incoming": "from"} {
+			rel, _ := configGet(step.value(), key).(string)
+			if rel == "" {
+				continue
+			}
+			def, _ := mapPath(schema, "relations", rel)
+			targets[name] = names(configGet(def, side))
+		}
+	}
+	for _, sec := range configChildren(configGet(view, "sections")) {
+		source, _ := configGet(sec.value(), "source").(string)
+		if slices.Contains(targets[source], m.Owner) {
+			m.references(sec.value(), path+".sections."+sec.key, changes, false)
+		}
+	}
 }

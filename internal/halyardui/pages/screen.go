@@ -258,12 +258,17 @@ func buildShow(ctx context.Context, in Input, show sailconf.Show, title string, 
 	}
 	id := show.Query
 	base := listDef{id: id, typ: q.EntityType, plural: def.Plural, def: def, schema: schema, named: n}
-	// Offer each unpinned property parameter once, in stable order. The
+	// Offer each unpinned property or relation once, in stable order. The
 	// query owns the parameter names, while forms use property names.
 	var controls []uiconf.FilterControl
 	for _, prop := range slices.Sorted(maps.Keys(n.props)) {
 		if n.filters(prop) {
-			controls = append(controls, uiconf.FilterControl{Property: prop})
+			param := q.Params[n.props[prop]]
+			if param.Relation != "" {
+				controls = append(controls, uiconf.FilterControl{Relation: param.Relation, Direction: param.Direction})
+			} else {
+				controls = append(controls, uiconf.FilterControl{Property: prop})
+			}
 		}
 	}
 	base.cfg.FilterControls = controls

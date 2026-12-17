@@ -2,6 +2,7 @@ package pages
 
 import (
 	"encoding/json"
+	"net/url"
 	"slices"
 	"testing"
 
@@ -135,5 +136,27 @@ func TestMoveAcrossPageRechecksParent(t *testing.T) {
 	next.Anchor = "T-9"
 	if move("next").Outcome != halyard.Refused || move("prev").Outcome != halyard.Refused || len(api.writes) != 1 {
 		t.Fatal(api.writes)
+	}
+}
+
+func TestOrderedDetailSection(t *testing.T) {
+	f := newFakeAPI()
+	meta := &v1.RelationOrder{Anchor: "TKT-1", AnchorType: "ticket", Relation: "affects", Movable: true, Addresses: map[string]string{"c2": "c2@draft"}}
+	f.handlers["GET /api/v1/_views/ticket/TKT-1"] = func(url.Values, map[string]any) (any, error) {
+		v := testView(testEntity())
+		v.Sections[2] = v1.ViewSection{SectionID: "affects", Display: "table", Heading: "Affected", RelationOrder: meta, Rows: []v1.ViewRow{{EntityID: "c1", EntityType: "concept"}, {EntityID: "c2", EntityType: "concept"}}}
+		return v, nil
+	}
+	const move = "PATCH /api/v1/tickets/TKT-1/relations/affects/c2@draft"
+	f.handlers[move] = func(url.Values, map[string]any) (any, error) { return nil, nil }
+	open := func() Built { return entityBuild(t, f, testConfig(), t.Context(), "/entity/ticket/TKT-1") }
+	b := open()
+	out := submit(t, t.Context(), b, halyard.Submit{Action: cardEarlier, Subject: "r:affects:c2"})
+	if out.Outcome != halyard.Stored || json0(f.last("PATCH", "/api/v1/tickets/TKT-1/relations").body) != `{"position":{"before":"c1"}}` {
+		t.Fatal(out)
+	}
+	meta.Movable = false
+	if actionByID(open().Page, cardEarlier) != nil {
+		t.Fatal("reader offered a move")
 	}
 }

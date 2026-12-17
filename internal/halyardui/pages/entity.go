@@ -129,7 +129,7 @@ func buildEntity(ctx context.Context, in Input) (Built, error) {
 	pg := ec.page(ctx)
 	pg.page.Facts = itemFacts(in, ec.schema, ec.typ, ec.e, in.Sail.Facts(ec.typ, ""))
 	b := Built{Page: pg.page, Submit: (&entitySubmit{ec: ec, fields: pg.fields, edges: pg.edges, links: pg.links, files: pg.files,
-		autos: pg.autos}).submit}
+		ordered: pg.ordered, autos: pg.autos}).submit}
 	if !ec.past {
 		b.Live = []uihost.LiveSub{
 			{Key: "view", Path: entityViewPath(ec.typ, ec.addr, in.Target.Read)},
@@ -150,8 +150,9 @@ type fieldRef struct {
 
 // pageBuild collects the parts of an entity page.
 type pageBuild struct {
-	page   *halyard.Page
-	fields map[string]fieldRef
+	ordered map[string]sectionPosition
+	page    *halyard.Page
+	fields  map[string]fieldRef
 	// tabs in display order, each with its blocks.
 	tabs []tabBuild
 	// edges are the unlinkable rows by block id; links the linkable
@@ -250,7 +251,7 @@ func (ec *entityCtx) page(ctx context.Context) *pageBuild {
 	ec.fieldActions(pb)
 	for _, c := range ec.rowClasses(pb) {
 		id := "open:" + strings.TrimPrefix(c, "t:")
-		t := c[2:]
+		t, _, _ := strings.Cut(c[2:], ":")
 		pb.page.Actions = append(pb.page.Actions, halyard.Action{Kind: halyard.KindOpen,
 			ID: id, Label: T(ctx, "Open"),
 			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{
@@ -378,6 +379,7 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 				section = "tab:" + ec.sectionKey(i)
 			}
 			ec.relationActions(pb, i, section, blocks)
+			ec.sectionOrder(pb, i, s, blocks)
 		}
 		if s.Heading == "" {
 			props.blocks = append(props.blocks, blocks...)

@@ -19,11 +19,12 @@ import (
 // entitySubmit performs the actions of one built entity page with what the
 // build read.
 type entitySubmit struct {
-	ec     *entityCtx
-	fields map[string]fieldRef
-	edges  map[string]relEdge
-	links  map[string]sectionRel
-	files  map[string]fileRef
+	ordered map[string]sectionPosition
+	ec      *entityCtx
+	fields  map[string]fieldRef
+	edges   map[string]relEdge
+	links   map[string]sectionRel
+	files   map[string]fileRef
 	// autos are the autosave forms of the properties sections by action id.
 	autos map[string]autoForm
 }
@@ -35,6 +36,19 @@ func (es *entitySubmit) submit(ctx context.Context, a *halyard.Action, s *halyar
 			Detail: T(ctx, "An earlier state cannot be changed.")}), nil
 	}
 	id := a.ID
+	if id == cardEarlier || id == cardLater {
+		pos, ok := es.ordered[s.Subject]
+		if !ok {
+			return unknownSubject(langOf(ctx), s.Subject), nil
+		}
+		if id == cardEarlier && pos.prev != "" {
+			return pos.order.move(ctx, ec.in.API, pos.id, pos.prev, "")
+		}
+		if id == cardLater && pos.next != "" {
+			return pos.order.move(ctx, ec.in.API, pos.id, "", pos.next)
+		}
+		return invalidPosition(ctx, s.Subject), nil
+	}
 	switch {
 	case strings.HasPrefix(id, "set:"):
 		return es.setField(ctx, a, s)

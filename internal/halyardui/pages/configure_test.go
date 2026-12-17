@@ -136,3 +136,24 @@ func TestCoordinatedMigration(t *testing.T) {
 		t.Fatal(json0(body))
 	}
 }
+
+func TestRenameFollowsTraversalAndValidationOwner(t *testing.T) {
+	schema, _ := configValue(`entities: {ticket: {properties: {effort: {type: string}}}}
+relations: {implements: {from: [ticket], to: [feature]}}
+validations:
+  - {entity_type: ticket, then: ["effort!=", "effort_other!="]}
+  - {entity_type: feature, then: ["effort!="]}`)
+	app, _ := configValue(`views:
+  feature:
+    entry: {type: feature}
+    traverse: [{follow_incoming: implements, collect_as: tickets}]
+    sections:
+      - {source: entry, fields: [{property: effort}]}
+      - {source: tickets, columns: [{property: effort}]}`)
+	raw, _ := json.Marshal(app)
+	change := schemaChange{Owner: "ticket", From: "effort", To: "estimate"}
+	body, _, ok := change.draft(configSnapshot{DataEntry: raw}, schema)
+	if !ok || strings.Count(json0(body["data_entry"]), `"estimate"`) != 1 || strings.Count(json0(schema), "estimate!=") != 1 || !strings.Contains(json0(schema), "effort_other!=") {
+		t.Fatal(json0(body))
+	}
+}

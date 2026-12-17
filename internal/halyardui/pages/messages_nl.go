@@ -4,6 +4,7 @@ package pages
 
 // nl maps the English text of a message to its Dutch text.
 var nl = map[string]string{
+	"Rename property": "Eigenschap hernoemen", "Map removed option": "Verwijderde optie vervangen",
 	"New entity type":               "Nieuw entiteittype",
 	"New property":                  "Nieuwe eigenschap",
 	"New relation":                  "Nieuwe relatie",

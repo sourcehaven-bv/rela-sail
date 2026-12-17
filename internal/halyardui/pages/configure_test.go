@@ -112,3 +112,27 @@ func TestLayoutPreservesBindingsAndIdentity(t *testing.T) {
 		}
 	}
 }
+
+func TestCoordinatedMigration(t *testing.T) {
+	tree := func(raw string) any {
+		v, ok := configValue(raw)
+		if !ok {
+			t.Fatal(raw)
+		}
+		return v
+	}
+	wire := func(raw string) json.RawMessage { b, _ := json.Marshal(tree(raw)); return b }
+	schema := tree("entities: {task: {properties: {priority: {type: rank}}, display_property: priority}}")
+	snap := configSnapshot{Version: "v1", DataEntry: wire("forms: {new: {entity_type: task, fields: [{property: priority}]}, other: {entity_type: user, fields: [{property: priority}]}}"), Flows: wire("triggers: {change: {on: {entity: [task], property: priority}, outputs: [{set: {properties: {priority: '{{new.priority}}'}}}]}}")}
+	m := schemaChange{Owner: "task", From: "priority", To: "rank"}
+	body, _, ok := m.draft(snap, schema)
+	if !ok || body["renames"] == nil || body["base_version"] != "v1" || !strings.Contains(json0(body["flows"]), "{{new.rank}}") || strings.Count(json0(body["data_entry"]), `"priority"`) != 1 {
+		t.Fatal(json0(body))
+	}
+	choices := tree("types: {rank: {values: [low, high], default: low}}\nentities: {task: {properties: {priority: {type: rank}}}, user: {properties: {rank: {type: rank}}}}")
+	m = schemaChange{Owner: "rank", From: "low", To: "high", Option: true}
+	body, _, ok = m.draft(snap, choices)
+	if !ok || strings.Contains(json0(body["schema"]), "low") || strings.Count(json0(body["value_mappings"]), "entity_type") != 2 {
+		t.Fatal(json0(body))
+	}
+}

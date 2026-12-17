@@ -86,8 +86,26 @@ Halyard and Halyard Components. Use only public rela packages from Sail.
   compact child in a wide parent, wrapping, keyboard order and resizing.
   Deck uses a 12-unit grid on forms and detail properties, and normal, wide
   and full dashboard cards. Keep task selection separate from layout.
-- Open design question for H2/C2/S7. A single server-directed detail region
-  could hold the task editor and blockers. Present it beside the list or
-  full-screen according to space. Keep the chart scoped to the team. Decide
-  how Back, direct selection links and refresh should behave. The existing
-  web inspector hides a sheet on Close and keeps its stack.
+- H2/C2/S7. Use a named region for a selected task with editor and blockers.
+  The server names the destination once. Its parent group's available width
+  decides whether it fits inline or opens full-screen. Back leaves the task
+  with save protection. Resizing keeps the live session. A default page is
+  optional and appears behind a button in drill mode. A direct selection
+  opens on entry. Independent selections share at most one full-screen
+  detail. Scope instance names in reusable groups, resolve local references
+  first, validate cross-group references, reject collisions and compile
+  qualified names to unique Halyard region IDs.
+- H2/H3. [Halyard #165](https://github.com/vloothuis-lieuwes/halyard/pull/165),
+  [#166](https://github.com/vloothuis-lieuwes/halyard/pull/166) and
+  [#167](https://github.com/vloothuis-lieuwes/halyard/pull/167) merged.
+  Tested the saved and refused transitions, selecting terminal result 14,
+  default page restoration and identical allowed drop targets by menu or drag.
+- [Halyard #168](https://github.com/vloothuis-lieuwes/halyard/pull/168)
+  includes planner, dashboard, embedded and direct-selection examples.
+  Checked Chrome at 12 widths from 320 to 1800 px in light and dark themes.
+  Tested 30 rapid selections, a refusal, saving on Back, focus return,
+  resizing dirty forms and shrinking with two live selections.
+- [Halyard #169](https://github.com/vloothuis-lieuwes/halyard/pull/169)
+  extends the optional presentation hook to autosave. Keep unsent changes
+  and validation errors visible. Check dynamic requirements on the edited
+  field only.

@@ -11,7 +11,7 @@ import (
 
 const (
 	schema  = "entities: {task: {}}\n"
-	app     = "# ours\nlists:\n  open: {entity_type: task, title: Open}\n  \"b\\e[31m\": {entity_type: task, order: manual}\n"
+	app     = "# ours\nlists:\n  open: {entity_type: task, title: Open}\n  \"b\\e[31m\": {entity_types: [task, project]}\n"
 	refused = "lists: {open: {entity_type: task}}\nui: {deck: {a: 1}}\n"
 )
 
@@ -60,7 +60,7 @@ func TestDryRun(t *testing.T) {
 		t.Errorf("stdout = %s", &stdout)
 	}
 	want := "1 queries, 1 screens (0 item screens)\n" +
-		`note: list "b\x1b[31m": it has order: manual, which a query read ignores; left as it is` + "\n"
+		`note: list "b\x1b[31m": it has entity_types, and a query reads one entity_type; left as it is` + "\n"
 	if stderr.String() != want {
 		t.Errorf("stderr = %q, want %q", &stderr, want)
 	}

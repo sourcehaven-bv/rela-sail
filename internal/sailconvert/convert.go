@@ -222,10 +222,7 @@ func listReason(l uiconf.List) string {
 	switch {
 	case len(l.EntityTypes) > 0:
 		return "it has entity_types, and a query reads one entity_type"
-	case l.Order == "manual":
-		return "it has order: manual, which a query read ignores"
-	case l.GroupBy.Computed():
-		return "its groups have conditions, which rela computes only for a configured list"
+
 	}
 	return ""
 }
@@ -395,6 +392,18 @@ func (r *Result) addAnchors(q *uiconf.Query, what string, fcs []uiconf.FilterCon
 		}
 		if a := (uiconf.QueryAnchor{Relation: fc.Relation, Direction: dir}); !slices.Contains(q.Anchors, a) {
 			q.Anchors = append(q.Anchors, a)
+			if q.Params == nil {
+				q.Params = map[string]uiconf.QueryParam{}
+			}
+			base := paramName(fc.Relation)
+			name := base
+			for i := 2; ; i++ {
+				if _, taken := q.Params[name]; !taken {
+					break
+				}
+				name = fmt.Sprintf("%s_%d", base, i)
+			}
+			q.Params[name] = uiconf.QueryParam{Relation: fc.Relation, Direction: dir}
 		}
 	}
 }

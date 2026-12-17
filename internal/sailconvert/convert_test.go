@@ -202,9 +202,8 @@ lists:
   alias: {entity_type: todo}
   blank: {entity_type: task, filters: [{property: status, operator: "=", value: " "}]}
   ids: {entity_type: task, filters: [{property: id, operator: "=", value: T-1}]}
-  mine: {entity_type: task, order: manual}
-  nested: {entity_type: task, group_by: {groups: [{id: late, condition: "entity.due ~= nil"}, {id: rest}]}}
-  "bad\e[31m": {entity_type: task, order: manual}
+  mine: {entity_types: [task, project]}
+  "bad\e[31m": {entity_types: [task, project]}
   whole: {entity_type: task, query_scope: all}
 kanbans:
   wall: {entity_type: task, layout: wall}
@@ -215,11 +214,10 @@ pages:
   person: {entity_type: person, tabs: [{id: details, dashboard: person, scope: root}]}
 `,
 		`list "alias": its entity type "todo" is an alias or is not in the schema, and only the type's own name works; left as it is`,
-		`list "bad\x1b[31m": it has order: manual, which a query read ignores; left as it is`,
+		`list "bad\x1b[31m": it has entity_types, and a query reads one entity_type; left as it is`,
 		`list "blank": its filter on "status" has a blank value, which a query refuses; left as it is`,
 		`list "ids": it filters on id, which is not a property, and a query filters only on properties; left as it is`,
-		`list "mine": it has order: manual, which a query read ignores; left as it is`,
-		`list "nested": its groups have conditions, which rela computes only for a configured list; left as it is`,
+		`list "mine": it has entity_types, and a query reads one entity_type; left as it is`,
 		`list "whole": it has query_scope: all, which a query refuses; left as it is`,
 		`kanban "wall": it has no column_property to group by; left as it is`,
 		`page "list": it is not about one item, and only such a page becomes an item screen; left as it is`,
@@ -441,5 +439,17 @@ func TestLoadSchemaSlashInclude(t *testing.T) {
 	})
 	if err != nil || s.typeName("task") != "task" {
 		t.Errorf("types = %v, %v", s.types, err)
+	}
+}
+
+func TestPreserveListPresentation(t *testing.T) {
+	raw := `lists:
+  mine: {entity_type: task, order: manual}
+  nested: {entity_type: task, group_by: {groups: [{id: late, condition: "entity.due ~= nil"}, {id: rest}]}}
+`
+	result := convert(t, raw)
+	out, err := result.Apply([]byte(raw))
+	if err != nil || len(result.Queries) != 2 || !strings.Contains(string(out), raw) {
+		t.Fatalf("%v %s", err, out)
 	}
 }

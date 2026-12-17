@@ -112,10 +112,13 @@ ui: # the interface
 // localPages are the pages whose rows must stay the same: the address
 // before and after, and the rows in order.
 var localPages = [][3]string{
+	{"/list/mine", "/list/mine", "TSK-1,TSK-2,TSK-3,TSK-5"},
+	{"/list/nested", "/list/nested", "TSK-3,TSK-5,TSK-1,TSK-2"},
 	{"/list/open", "/list/open", "TSK-2,TSK-1"},
 	{"/list/open?sort=dueDate", "/list/open?sort=dueDate", "TSK-1,TSK-2"},
 	{"/list/open?filter_dueDate=2026-01-02", "/list/open?filter_dueDate=2026-01-02", "TSK-2"},
 	{"/list/open?filter_page=1", "/list/open?filter_page=1", "TSK-1"},
+	{"/list/open?filter_blocks=TSK-2", "/list/open?filter_blocks=TSK-2", "TSK-1"},
 	{"/list/late", "/list/late", "TSK-1,TSK-2,TSK-3"},
 	{"/list/whole", "/list/whole", "TSK-1,TSK-2,TSK-3,TSK-4,TSK-5"},
 	{"/kanban/open", "/kanban/open", "TSK-1,TSK-2,TSK-3,TSK-5"},
@@ -238,7 +241,7 @@ func TestLocal_ConvertedProjectShowsTheSameRows(t *testing.T) {
 		}
 	}
 	r := convertFiles(t, files)
-	if len(r.Queries) != 5 || len(r.Screens) != 7 {
+	if len(r.Queries) != 7 || len(r.Screens) != 9 {
 		t.Errorf("%d queries and %d screens; notes:\n%s", len(r.Queries), len(r.Screens), strings.Join(r.Notes, "\n"))
 	}
 	after, err := open(t, files)

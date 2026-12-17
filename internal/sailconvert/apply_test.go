@@ -86,8 +86,8 @@ func TestApplyRefuses(t *testing.T) {
 }
 
 func TestApplyNothing(t *testing.T) {
-	in := "lists: {mine: {entity_type: task, order: manual}}"
-	out, err := convert(t, in, `list "mine": it has order: manual, which a query read ignores; left as it is`).Apply([]byte(in))
+	in := "lists: {mine: {entity_types: [task, project]}}"
+	out, err := convert(t, in, `list "mine": it has entity_types, and a query reads one entity_type; left as it is`).Apply([]byte(in))
 	if err != nil || string(out) != in {
 		t.Errorf("out = %q, %v; want the file unchanged", out, err)
 	}

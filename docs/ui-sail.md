@@ -253,7 +253,7 @@ and run `rela validate` afterwards.
 - Each page about one item becomes an item screen.
 - A list, board or page that a query or screen cannot express stays as it is. The
   command prints a note with the reason. Examples are a list with
-  `order: manual`, a board with `columns_from`, and a page with `done_when`.
+  `entity_types`, a board with `columns_from`, and a page with `done_when`.
 - The command also prints a note when a converted view changes: a sort that is no
   longer possible, a details tab that is added, icons that are left out,
   or a badge that shows the label instead of the stored value.

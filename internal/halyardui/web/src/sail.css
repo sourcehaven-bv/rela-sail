@@ -53,4 +53,49 @@
    belongs to the next area, so scroll within the allotted columns. */
 hy-area .hy-table-wrap { margin-inline: 0; max-width: 100%; }
 hy-area .hy-table :is(td, th):first-child { padding-left: var(--rl-space-2); }
-.hy-app.hy-narrow:has(hy-area) { overflow-x: clip; }
+.hy-app.hy-narrow { overflow-x: clip; }
+
+/* Wide Markdown tables should pan locally, without moving the toolbar. */
+.hy-markdown table { display: block; max-width: 100%; overflow-x: auto; }
+
+/* A project can offer dozens of views. Let their buttons wrap within
+   the form column instead of sizing the preview to the whole catalogue. */
+.hyc-layout { grid-template-columns: minmax(0, 1fr); }
+.hyc-layout > .hy-buttons { min-width: 0; flex-wrap: wrap; }
+.hyc-layout :is(label, select) { min-width: 0; }
+.hyc-layout .hy-buttons button { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+
+/* Compact tag lists keep the title, selection and actions in reach.
+   Tables with editable cells or free text retain their column alignment. */
+.hy-table-wrap { container-type: inline-size; }
+@container (max-width: 35rem) {
+  .hy-table:has(tbody .hy-tag):not(:has(td[data-field] > :not(.hy-tag, .hy-field-value:empty), .hy-table-group)) {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    & :is(thead, tbody) { display: block; width: 100%; }
+    & tr {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .45rem;
+      padding: .65rem 1rem;
+      border-bottom: 1px solid var(--rl-color-border);
+    }
+    & tr > :is(td, th) {
+      position: static;
+      display: block;
+      width: auto;
+      max-width: 100%;
+      min-width: 0;
+      border: 0;
+      padding: 0;
+      white-space: normal;
+    }
+    & tbody .hy-col-title { flex: 1 1 80%; overflow-wrap: anywhere; }
+    & .hy-row-actions { margin-inline-start: auto; }
+    & thead tr { flex-wrap: nowrap; overflow-x: auto; }
+    & thead tr > th { flex: none; }
+    & td:has(> .hy-field-value:empty) { display: none; }
+  }
+}

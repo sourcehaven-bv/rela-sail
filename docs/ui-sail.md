@@ -225,7 +225,7 @@ cannot be in the menu, because it needs an item.
 - Tables and boards built directly from a query offer filters for its
   property parameters, except those fixed by the screen. A configured
   presentation keeps only its eligible controls. Relation filters on
-  ordinary lists and boards read the first 100 candidates per target type.
+  lists and boards read up to 1,000 candidates per target type.
   Named queries require their own declared parameters.
 - Only sorts that the query allows are offered.
 - A board with `columns_from`, or with a column property that is not a facet of
@@ -304,3 +304,63 @@ containing group determines the class. The classes in increasing size are
 row. Set a group instance's own span to put two groups side by side.
 Use `view: screen:worklist` to embed a named query screen. A layout cannot
 contain another layout. A screen can have up to 30 individual areas.
+
+## Forms and steps
+
+Keep the form in `app.yaml`. For example, on a project with an enhancement
+kind, only show planning for an enhancement.
+
+```yaml
+forms:
+  guided_ticket:
+    entity_type: ticket
+    title: Guided ticket
+    body: false
+    steps:
+      - title: Summary
+        fields:
+          - property: title
+          - property: kind
+      - title: Planning
+        visible_when: "form.kind == 'enhancement'"
+        fields:
+          - property: priority
+            required_when: "form.title != ''"
+      - title: Estimate
+        fields:
+          - property: effort
+```
+
+The optional web presentation evaluates a parsed expression against the
+current draft. Other clients can show all the fields. Sail evaluates the
+rules again before submitting to rela. Conditions may only reference
+properties available on the form. A hidden input normally leaves the
+stored value alone. Use `clear_when_hidden: "yes"` to remove it or
+`clear_when_hidden: confirm` to require confirmation. If the condition
+cannot be evaluated, the input stays available and the policy cannot
+clear the stored value.
+
+An ordinary configured page with `mode: steps` can set `walk: true` on
+a list tab. The URL takes `?item=<address>`. Navigation follows the list
+scope and checks the item's position before reading it. A missing or
+inaccessible item offers a return to the first row.
+
+## Shared priority and private order
+
+For team priority, define an orderable relation on the parent and scope
+the list and board tabs to that same parent and relation. Leave the sort
+unset for relation order. A sort can replace priority in a view. Only
+edges that rela marks movable have order controls. Ordered detail sections
+offer **Move earlier** and **Move later**. The list also offers the start
+of the previous page and the end of the next page when applicable.
+
+Manual order on a standalone list belongs to that reader and list.
+Moving an item on a personal pile affects only that pile. This action is
+available on servers that return `movable` for the pile. Declared piles
+keep their automatic order.
+
+On a relation-backed wall, drop a card on another card to create or join
+a group. The move menu provides the same destinations using a keyboard.
+Move a card to the ungrouped lane to remove the link. Creating a group
+and moving the two cards are separate writes. If a move fails, check
+the new group before retrying.

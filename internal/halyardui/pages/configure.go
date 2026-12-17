@@ -230,6 +230,14 @@ func configureFile(ctx context.Context, in Input, snap configSnapshot, f configF
 		return reviewConfiguration(ctx, in, tok, location, title, snap.Version, file, tree, fields, ref)
 	}
 	if _, isMap := node.(map[string]any); isMap || ref.pathKey != "" && isConfigList(node) {
+		if file == "data_entry" && configEditable(snap.Editable[f.file], []string{"ui", "sail", "screens", "work", "layout", "[]", "id"}) && layoutLocation(keys) {
+			if q.Get("op") == "layout" {
+				return designLayout(in, tree, ref, loc, snap.Version, keys), nil
+			}
+			dest := maps.Clone(loc)
+			dest.Set("op", "layout")
+			p.Actions = append(p.Actions, admNav("config:layout", T(in, "Design layout"), path(dest)))
+		}
 		if op := authorShortcut(file, keys); op != "" {
 			if q.Get("op") == op {
 				inputs, err := authorInputs(ctx, in, tree, op, isMap)

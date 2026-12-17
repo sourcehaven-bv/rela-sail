@@ -92,3 +92,23 @@ func TestAuthoringShortcuts(t *testing.T) {
 		}
 	}
 }
+
+func TestLayoutPreservesBindingsAndIdentity(t *testing.T) {
+	original, _ := configValue(`[{id: tasks, view: "list:tasks", select: detail, span: {slim: 12}}, {id: detail, entity: task}]`)
+	original.([]any)[0].(map[string]any)["$i"] = 0
+	ref := configChild{pair: []any{original}}
+	sources := map[string]string{"tasks": "", "detail": "", "more": "group:related"}
+	edit, ok := layoutChange(`[{"id":"detail","presentation":{"slim":"drill"}},{"id":"tasks","span":{"expanded":8}},{"id":"more"}]`, sources)
+	if !ok || !edit.apply(ref) {
+		t.Fatal(edit)
+	}
+	seq := ref.value().([]any)
+	if configGet(seq[0], "entity") != "task" || configGet(seq[1], "select") != "detail" || seq[1].(map[string]any)["$i"] != 0 || configGet(seq[2], "use") != "related" {
+		t.Fatal(seq)
+	}
+	for _, raw := range []string{`[]`, `[{"id":"tasks"},{"id":"tasks"}]`, `[{"id":"secret"}]`} {
+		if _, ok := layoutChange(raw, sources); ok {
+			t.Fatal(raw)
+		}
+	}
+}

@@ -87,7 +87,7 @@ const UIName = "sail"
 const Version = 1
 
 func init() {
-	uiconf.RegisterUI(UIName, validate)
+	uiconf.RegisterLayoutUI(UIName, validate)
 }
 
 // Config is `ui.sail:`. Its zero value is an absent block, which keeps

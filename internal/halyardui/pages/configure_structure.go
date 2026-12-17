@@ -50,6 +50,8 @@ func (edit configEdit) apply(ref configChild) bool {
 	}
 	var item any
 	switch edit.Op {
+	case "Layout":
+		return edit.applyLayout(ref)
 	case "Add":
 		value, ok := configValue(edit.Raw)
 		if !ok {

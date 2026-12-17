@@ -77,3 +77,18 @@ func TestConfigureSearchKeepsOriginalPositions(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthoringShortcuts(t *testing.T) {
+	for path, field := range map[string]string{
+		"schema.entities": "properties", "schema.entities.task.properties": "type", "schema.types": "values", "schema.relations": "from", "schema.validations": "then",
+		"flows.triggers": "outputs", "data_entry.dashboards": "cards", "data_entry.dashboard.cards": "query", "data_entry.spaces.[].navigation.[].items": "list",
+	} {
+		parts := strings.Split(path, ".")
+		op := authorShortcut(parts[0], parts[1:])
+		raw := guidedValue(op, "", &halyard.Submit{Values: map[string]any{"set": "owner", "value": "ann", "property": "status", "becomes": "ready", "entity": "task", "title": "Today", "type": "string", "query": "type:task", "then": "title!=", "values": "a\nb", "from": []any{"task"}, "destination": "list:tasks"}})
+		value, ok := configValue(raw)
+		if !ok || configGet(value, field) == nil {
+			t.Errorf("%s %q: %s", path, op, raw)
+		}
+	}
+}

@@ -137,7 +137,10 @@ func guidedValue(op, typ string, s *halyard.Submit) string {
 		}
 		value = field
 	default:
-		return ""
+		value = authorValue(op, s)
+		if value == nil {
+			return ""
+		}
 	}
 	b, _ := json.MarshalIndent(value, "", "  ")
 	return string(b)

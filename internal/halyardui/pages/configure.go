@@ -230,6 +230,18 @@ func configureFile(ctx context.Context, in Input, snap configSnapshot, f configF
 		return reviewConfiguration(ctx, in, tok, location, title, snap.Version, file, tree, fields, ref)
 	}
 	if _, isMap := node.(map[string]any); isMap || ref.pathKey != "" && isConfigList(node) {
+		if op := authorShortcut(file, keys); op != "" {
+			if q.Get("op") == op {
+				inputs, err := authorInputs(ctx, in, tree, op, isMap)
+				if err != nil {
+					return Built{}, ReadError(err)
+				}
+				return configureStructure(in, ref, tree, title, loc, snap.Version, file, op, isMap, inputs, ""), nil
+			}
+			dest := maps.Clone(loc)
+			dest.Set("op", op)
+			p.Actions = append(p.Actions, admNav("config:author", T(in, op), path(dest)))
+		}
 		if op := configShortcut(keys); file == "data_entry" && op != "" && isMap == (len(keys) == 1) {
 			if q.Get("op") == op {
 				return guidedConfig(ctx, in, ref, tree, title, loc, snap.Version, op, keys)

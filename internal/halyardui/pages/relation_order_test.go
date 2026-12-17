@@ -113,3 +113,27 @@ func TestRelationOrderWall(t *testing.T) {
 		t.Fatal(out, api.writes)
 	}
 }
+
+func TestMoveAcrossPageRechecksParent(t *testing.T) {
+	schema, cfg := orderFixture(t)
+	m := v1.RelationOrder{Anchor: "T-0", AnchorType: "ticket", Relation: "links", Movable: true, Direction: "outgoing", Addresses: map[string]string{"T-1": "T-1@draft"}}
+	next := m
+	next.Addresses = map[string]string{"T-4": "T-4@live"}
+	const base = "/api/v1/tickets?anchor=T-0&field_verdicts=flag&list_id=t&"
+	const end = "per_page=2&scope_page=plan&scope_tab=cards"
+	api := &fakeAPI{schema: schema, gets: map[string]any{
+		base + end:             v1.ListResponse{Meta: v1.ListMeta{RelationOrder: &m, Page: 1, HasMore: true}, Data: []v1.Entity{ticketRow("T-1", "open", false)}},
+		base + "page=2&" + end: v1.ListResponse{Meta: v1.ListMeta{RelationOrder: &next, Page: 2}, Data: []v1.Entity{ticketRow("T-3", "open", false), ticketRow("T-4", "open", false)}},
+	}}
+	b := build(t, api, cfg, "/list/t"+orderScope)
+	move := func(token string) *halyard.Outcome {
+		return submitOn(t, b, halyard.Submit{Action: "move", Subject: "T-1", Target: "rows", Values: map[string]any{"position": token}})
+	}
+	if out := move("next"); out.Outcome != halyard.Stored || len(api.writes) != 1 || api.writes[0] != (write{"PATCH", "/api/v1/tickets/T-0/relations/links/T-1@draft", `{"position":{"after":"T-4@live"}}`}) {
+		t.Fatal(out, api.writes)
+	}
+	next.Anchor = "T-9"
+	if move("next").Outcome != halyard.Refused || move("prev").Outcome != halyard.Refused || len(api.writes) != 1 {
+		t.Fatal(api.writes)
+	}
+}

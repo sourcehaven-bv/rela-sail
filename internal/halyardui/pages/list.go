@@ -580,6 +580,7 @@ func (lb *listBuild) build() {
 	if meta := lb.res.Meta.RelationOrder; meta != nil {
 		lb.sub.orderByRelation = movableOrder(l.schema, meta, t)
 		manual = lb.sub.orderByRelation != nil && !l.grouped()
+		lb.sub.restQuery.Del("sort")
 	}
 	classes := map[string]halyard.Class{}
 	var secs []listSection
@@ -871,7 +872,7 @@ func (lb *listBuild) actions(cols []listColumn, manual bool) {
 			ID: "move", Label: T(lb.in, "Move"), Kind: halyard.KindSubmit,
 			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
 				Target: &halyard.Target{Selector: map[string]string{"kind": vocab.TypeGroupV1}}},
-			Props: map[string]any{"order": "manual"},
+			Props: lb.moveProps(),
 		})
 	}
 	p.Actions = append(p.Actions, lb.queryForm(cols))
@@ -925,7 +926,7 @@ func (l *listDef) pinned(key string) bool {
 func (l *listDef) applyControls(rq, q url.Values, controls []filterControl) {
 	for _, fc := range controls {
 		key := orStr(fc.Relation, fc.Property)
-		if key == "" || l.pinned(key) || (fc.Relation != "" && l.named != nil) {
+		if key == "" || l.pinned(key) {
 			continue
 		}
 		values := nonEmpty(q["filter_"+key])
@@ -937,12 +938,9 @@ func (l *listDef) applyControls(rq, q url.Values, controls []filterControl) {
 	}
 }
 
-// Read the same first 100 candidates per target type as Deck, once per
+// Read bounded pages of candidates per target type, once per
 // type and in the reader's world. A failed read leaves an ID text filter.
 func (l *listDef) loadRelationOptions(ctx context.Context, in Input, controls []filterControl) {
-	if l.named != nil {
-		return
-	}
 	cache := map[string][]choice{}
 	l.relationOptions = map[string][]choice{}
 	for _, fc := range controls {
@@ -962,12 +960,11 @@ func (l *listDef) loadRelationOptions(ctx context.Context, in Input, controls []
 			}
 			if _, ok := cache[plural]; !ok {
 				cache[plural] = nil
-				path := viewAPIPath(url.Values{"per_page": {"100"}}, in.Target.Read, plural)
-				res, err := getJSON[v1.ListResponse](ctx, in.API, path)
+				rows, err := pickerRows(ctx, in, plural, url.Values{"per_page": {"100"}})
 				if err != nil {
 					continue
 				}
-				for _, e := range res.Data {
+				for _, e := range rows {
 					cache[plural] = append(cache[plural], choice{Value: e.ID, Label: orStr(e.Title, e.ID)})
 				}
 			}
@@ -988,9 +985,6 @@ func filterInputs(lang Lang, l *listDef, fcs []filterControl, q url.Values) []fo
 			continue
 		}
 		if fc.Relation != "" {
-			if l.named != nil {
-				continue
-			}
 			name := "filter_" + fc.Relation
 			input := formInput{Name: name, Label: l.label(listColumn{Relation: fc.Relation, Label: fc.Label}), Type: "text", Value: q.Get(name)}
 			if options := l.relationOptions[fc.Relation]; len(options) > 0 {

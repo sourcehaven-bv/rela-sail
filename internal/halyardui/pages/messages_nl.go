@@ -4,6 +4,7 @@ package pages
 
 // nl maps the English text of a message to its Dutch text.
 var nl = map[string]string{
+	"Start of previous page": "Begin van vorige pagina", "End of next page": "Einde van volgende pagina",
 	"This field is required.":            "Dit veld is verplicht.",
 	"Clear %s if hidden":                 "%s wissen indien verborgen",
 	"Confirm clearing the hidden value.": "Bevestig het wissen van de verborgen waarde.",

@@ -521,3 +521,21 @@ func TestConditionalSubmit(t *testing.T) {
 		})
 	}
 }
+
+func TestPickerPages(t *testing.T) {
+	f := newFakeAPI()
+	for _, path := range []string{"tickets", "_search"} {
+		f.handlers["GET /api/v1/"+path] = func(q url.Values, _ map[string]any) (any, error) {
+			if q.Get("page") == "2" {
+				return v1.ListResponse{Data: []v1.Entity{{Type: "ticket", ID: "T-2"}}}, nil
+			}
+			return v1.ListResponse{Meta: v1.ListMeta{HasMore: true}, Data: []v1.Entity{{Type: "ticket", ID: "T-1"}}}, nil
+		}
+	}
+	for _, path := range []string{"/pick/ticket", "/pick/ticket?q=t"} {
+		b := entityBuild(t, f, nil, t.Context(), path)
+		if len(b.Page.Blocks) != 2 || b.Page.Blocks[1].ID != "ticket:T-2" {
+			t.Fatal(path, b.Page.Blocks)
+		}
+	}
+}

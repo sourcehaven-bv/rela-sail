@@ -49,6 +49,8 @@ func newNamedRead(in Input, show sailconf.Show, self string) *namedRead {
 	for _, name := range slices.Sorted(maps.Keys(q.Params)) {
 		if p := q.Params[name].Property; p != "" {
 			props[p] = name
+		} else if rel := q.Params[name].Relation; rel != "" {
+			props[rel] = name
 		}
 	}
 	return &namedRead{query: show.Query, params: show.ParamValues(), via: -1, self: self, props: props, def: q}
@@ -60,6 +62,10 @@ func newNamedRead(in Input, show sailconf.Show, self string) *namedRead {
 // override the reader's choice.
 func (n *namedRead) controls(fcs []filterControl) []filterControl {
 	return slices.DeleteFunc(fcs, func(fc filterControl) bool {
+		if fc.Relation != "" {
+			p := n.def.Params[n.props[fc.Relation]]
+			return !n.filters(fc.Relation) || p.Relation != fc.Relation || (p.Direction == "incoming") != (fc.Direction == "incoming")
+		}
 		return fc.Property != "" && !n.filters(fc.Property)
 	})
 }

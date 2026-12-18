@@ -908,6 +908,21 @@ func relationRefusal(l Lang, subject string, w formWrite, err error) *halyard.Ou
 	return Refused(kept...)
 }
 
+// formWriteFailure handles relation privacy first, then maps field errors
+// to the submitted inputs. Errors without an input stay on the form.
+func formWriteFailure(lang Lang, subject string, w formWrite, err error) (*halyard.Outcome, error) {
+	if r := relationRefusal(lang, subject, w, err); r != nil {
+		return r, nil
+	}
+	o, werr := WriteOutcome(lang, subject, err)
+	if o != nil {
+		for i := range o.Refused {
+			o.Refused[i].Path = valuesPointer(o.Refused[i].Path)
+		}
+	}
+	return o, werr
+}
+
 func (fc *formCtx) saveEdit(ctx context.Context, s *halyard.Submit, w formWrite) (*halyard.Outcome, error) {
 	patch := entityPatch{Properties: w.props, Unset: w.unset, Content: w.content}
 	if len(w.relations) > 0 {
@@ -957,10 +972,7 @@ func (fc *formCtx) saveEdit(ctx context.Context, s *halyard.Submit, w formWrite)
 	}
 	out, err := patchEntity(ctx, fc.in.API, fc.def.Plural, fc.addr, patch)
 	if err != nil {
-		if r := relationRefusal(fc.in.Lang, s.Subject, w, err); r != nil {
-			return r, nil
-		}
-		return WriteOutcome(langOf(ctx), s.Subject, err)
+		return formWriteFailure(langOf(ctx), s.Subject, w, err)
 	}
 	if o := fc.attach(ctx, s, fc.addr, w); o != nil {
 		return o, nil
@@ -1003,16 +1015,7 @@ func (fc *formCtx) saveCreate(
 	}
 	var out v1.Entity
 	if err := fc.in.API.Do(ctx, http.MethodPost, path, body, &out); err != nil {
-		if r := relationRefusal(fc.in.Lang, s.Subject, w, err); r != nil {
-			return r, nil
-		}
-		o, werr := WriteOutcome(langOf(ctx), s.Subject, err)
-		if o != nil {
-			for i := range o.Refused {
-				o.Refused[i].Path = valuesPointer(o.Refused[i].Path)
-			}
-		}
-		return o, werr
+		return formWriteFailure(langOf(ctx), s.Subject, w, err)
 	}
 	o := fc.attach(ctx, s, out.ID, w)
 	if o == nil {

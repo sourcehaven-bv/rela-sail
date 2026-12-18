@@ -698,7 +698,7 @@ func TestRelationGroupManifest(t *testing.T) {
 				t.Fatal(err)
 			}
 			p := served(t, page, strings.Join(types, ","))
-			if issues := server.CheckPage(componentCatalog, caps, p); len(issues) > 0 {
+			if issues := server.CheckPage(vocab.Catalog, caps, p); len(issues) > 0 {
 				t.Fatal(issues)
 			}
 			if len(p.Blocks) != 1 || p.Blocks[0].Label != "Related" || len(p.Actions) != 1 || p.Actions[0].To != "/related" {

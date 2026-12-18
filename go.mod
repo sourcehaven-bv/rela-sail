@@ -4,8 +4,8 @@ go 1.26.12
 
 require (
 	github.com/Sourcehaven-BV/rela v0.0.0-20261217220035-b951ab97c0a3
-	github.com/vloothuis-lieuwes/halyard-components/go v0.1.3-0.20261217081213-891c9743693a
-	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261217070913-53db6bd99c51
+	github.com/vloothuis-lieuwes/halyard-components/go v0.1.3-0.20261218090020-17625483fb90
+	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261218090004-4887199943b6
 	golang.org/x/text v0.45.0
 	gopkg.in/yaml.v3 v3.0.1
 )

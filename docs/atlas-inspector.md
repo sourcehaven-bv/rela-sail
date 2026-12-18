@@ -14,9 +14,8 @@ Keep responsive sizing, Markdown editing and the full project data.
 
 ## Atlas preview build
 
-The local Halyard and halyard-components branches are both named
-`jv/inspector-forms`. The pinned web packages predate these changes.
-Use the local build until both dependencies have been published and pinned.
+Run `VITE_SAIL_THEME=atlas just build` to build with the pinned packages.
+To test local changes to Halyard and halyard-components, use the script below.
 It builds the web client in a temporary directory, then replaces Sail’s
 embedded web assets. A normal `just build` rebuilds from the pins.
 

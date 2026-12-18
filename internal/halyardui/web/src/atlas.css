@@ -97,3 +97,10 @@
 .hy-atlas .hy-region-header:has(.sail-exports) + .hy-region-page [data-hy-section="tab:export"] {
   display: none;
 }
+
+.sail-mark-comment {
+  overflow-wrap: anywhere;
+  margin-block: 0 1rem;
+  max-height: 45dvh;
+  overflow: auto;
+}

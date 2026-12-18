@@ -1,9 +1,10 @@
 import { html, nothing } from "lit";
 import { validPath, type Page } from "@sourcehaven/halyard";
 import type { Host, Renderers } from "@sourcehaven/halyard/lit";
-import { T, actionButton, icon, viewOf } from "@sourcehaven/halyard-components";
+import { T, actionButton, icon, markdown, viewOf } from "@sourcehaven/halyard-components";
 
 export function panelTools(registry: Renderers, atlas: boolean) {
+  registry.markContent = commentContent;
   const flyout = registry.regionOptions(T.flyout);
   if (flyout) {
     const overlay = { ...flyout, tools: atlas ? toolbar : expandOnly };
@@ -97,4 +98,16 @@ export function toolbar(page: Page, host: Host) {
     </details>` : nothing}
     ${expandButton(host, expand)}
   </div>`;
+}
+
+// Sail pairs each cm: passage mark with a c: message on the same page.
+// Only use the message delivered for this viewer, even for overlapping marks.
+export function commentContent(page: Page, id: string, host: Host) {
+  if (!id.startsWith("cm:")) return nothing;
+  const message = page.blocks.find(b => b.type === T.message && b.id === "c:" + id.slice(3));
+  const { markdown: source, text } = message?.props ?? {};
+  if (typeof source === "string" && source) {
+    return html`<div class="sail-mark-comment">${markdown(viewOf(host), source)}</div>`;
+  }
+  return typeof text === "string" && text ? html`<p class="sail-mark-comment">${text}</p>` : nothing;
 }

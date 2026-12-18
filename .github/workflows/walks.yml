@@ -11,15 +11,45 @@ permissions:
   contents: read
 
 jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      servers: ${{ steps.plan.outputs.servers }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: plan
+        run: |
+          mode=short
+          case "$GITHUB_EVENT_NAME" in
+            schedule|workflow_dispatch) mode=full ;;
+            pull_request)
+              # Compare the synthetic merge commit with its base parent.
+              changes=$(git diff --name-only HEAD^1 HEAD -- .github/workflows/walks.yml tools/walks)
+              if [[ -n "$changes" ]]; then mode=full; fi
+              ;;
+          esac
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          if [[ "$mode" == full ]]; then
+            echo 'servers=["pinned","main"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'servers=["pinned"]' >> "$GITHUB_OUTPUT"
+          fi
+
   walks:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        server: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["pinned","main"]' || '["pinned"]') }}
+        server: ${{ fromJSON(needs.plan.outputs.servers) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
-      MODE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'short' }}
+      MODE: ${{ needs.plan.outputs.mode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

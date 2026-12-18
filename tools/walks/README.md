@@ -10,14 +10,15 @@ git -C ../walk-driver checkout c66fc8a5d6c6f1c2c5c6b9358a5dd6872050f483
 bash tools/walks/check.sh ../walk-driver short pinned ../walk-output
 ```
 
-PRs and merge groups run the short campaign against the server built from Sail's
+Ordinary PRs and merge groups run the short campaign against the server built from Sail's
 go.mod. The CLI and testdata/bench.go are built separately using the driver
 checkout because older Sail dependencies lack some exploration APIs. The job
 checks viewer/editor actions, create, delete, undo, list refresh, relation
 changes, three saved regressions, stored values and stale edits. Two adaptive
 80-step read-only walks use seed 42 and a daily seed (UTC day number times 256).
 
-At 03:17 UTC and on manual dispatch, Actions runs full campaigns against both
+At 03:17 UTC, on manual dispatch and on PRs changing tools/walks or its
+workflow, Actions runs full campaigns against both
 the pinned combination and Halyard main. To reproduce the latter locally, check
 out main in the driver and pass full main instead of short pinned. The main
 job replaces the server module in a temporary modfile. Each full campaign

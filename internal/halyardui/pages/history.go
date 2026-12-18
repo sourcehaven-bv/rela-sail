@@ -120,9 +120,11 @@ func buildHistory(ctx context.Context, in Input) (Built, error) {
 	if def.Plural != "" {
 		cur, _ = in.Reads.Entity(ctx, def.Plural, id, rd)
 	}
-	subject := admOr(def.Label, typ) + " · " + id
+	subject := admOr(def.Label, humanize(typ))
 	if cur != nil {
-		subject = admOr(cur.Title, cur.ID)
+		if cur.Title != "" && cur.Title != cur.ID {
+			subject = cur.Title
+		}
 	}
 	if rd.World != "" && tl.Face != "" {
 		subject += " · " + tl.Face
@@ -179,7 +181,7 @@ func buildRelationHistory(ctx context.Context, in Input) (Built, error) {
 	}
 	if err := admGet(ctx, in, rpath, nil, &tl); err != nil {
 		if historyUnavailable(err) {
-			p := admNotice(T(ctx, "Relation history"), a["from"]+" —"+a["relType"]+"→ "+a["to"],
+			p := admNotice(T(ctx, "Relation history"), humanize(a["relType"]),
 				T(ctx, "Relation version history is not available for this deployment."))
 			p.Actions = []halyard.Action{admNav("back", T(ctx, "Back to entity"), EntityPath(in, a["fromType"], a["from"]))}
 			return Built{Page: p}, nil
@@ -193,7 +195,7 @@ func buildRelationHistory(ctx context.Context, in Input) (Built, error) {
 		return tl.Versions[len(tl.Versions)-1].Version
 	}
 	spec := historySpec{
-		title: T(ctx, "Relation history"), subject: a["from"] + " —" + a["relType"] + "→ " + a["to"],
+		title: T(ctx, "Relation history"), subject: humanize(a["relType"]),
 		versions: tl.Versions, current: "latest", canRestore: true,
 		base: inSpace(in.Target.Space, "/relation-history/"+admSeg(a["fromType"])+"/"+admSeg(a["from"])+"/"+admSeg(a["relType"])+"/"+admSeg(a["to"])),
 		back: admNav("back", T(ctx, "Back to entity"), EntityPath(in, a["fromType"], a["from"])),
@@ -235,15 +237,24 @@ func historyPage(ctx context.Context, in Input, h historySpec) (Built, error) {
 	db, dt := h.defaults()
 	base := historySel(in.Target.Query.Get("base"), h.versions, db)
 	target := historySel(in.Target.Query.Get("target"), h.versions, dt)
+	live := T(ctx, "Current")
+	if h.current == "latest" {
+		live = T(ctx, "Latest")
+	}
+	val := func(v int64) string {
+		if v == 0 {
+			return "current"
+		}
+		return strconv.FormatInt(v, 10)
+	}
 	label := func(v int64) string {
 		if v == 0 {
-			return h.current
+			return live
 		}
-		return "v" + strconv.FormatInt(v, 10)
+		return Tf(ctx, "Version %d", v)
 	}
 	p := &halyard.Page{Title: h.title, Lens: vocab.TypeItemV1, Subject: historyBlock, Props: vocab.ItemV1{}.Encode()}
-	p.Blocks = append(p.Blocks, admHeader(historyBlock, h.title, rec{Text: h.subject,
-		Fields: []baseline.Field{admField(T(ctx, "Compare"), label(base)+" → "+label(target))}}))
+	p.Blocks = append(p.Blocks, admHeader(historyBlock, h.subject, rec{}))
 	// The way back is a button, as the SPA's "Terug naar item", not only
 	// the shell's back chevron.
 	back := h.back
@@ -252,14 +263,8 @@ func historyPage(ctx context.Context, in Input, h historySpec) (Built, error) {
 	selPath := func(b, t int64) string {
 		q := url.Values{}
 		maps.Copy(q, h.keep)
-		q.Set("base", strings.TrimPrefix(label(b), "v"))
-		q.Set("target", strings.TrimPrefix(label(t), "v"))
-		if b == 0 {
-			q.Set("base", "current")
-		}
-		if t == 0 {
-			q.Set("target", "current")
-		}
+		q.Set("base", val(b))
+		q.Set("target", val(t))
 		return admHalyardPath(h.base, q)
 	}
 	if len(h.versions) == 0 {
@@ -268,24 +273,21 @@ func historyPage(ctx context.Context, in Input, h historySpec) (Built, error) {
 		return Built{Page: p}, nil
 	}
 	// The compare form: a query form over base and target, newest first.
-	opts := []choice{{Value: "current", Label: h.current}}
+	p.Props = vocab.ItemV1{Navigate: []string{"changes"}}.Encode()
+	opts := []choice{{Value: "current", Label: live}}
 	for i := len(h.versions) - 1; i >= 0; i-- {
 		v := h.versions[i]
-		opts = append(opts, choice{Value: strconv.FormatInt(v.Version, 10), Label: "v" + strconv.FormatInt(v.Version, 10) + " · " + v.Op})
-	}
-	val := func(v int64) string {
-		if v == 0 {
-			return "current"
-		}
-		return strconv.FormatInt(v, 10)
+		opts = append(opts, choice{Value: strconv.FormatInt(v.Version, 10), Label: Tf(ctx, "Version %d", v.Version)})
 	}
 	compareTo := admHalyardPath(h.base, h.keep)
 	p.Actions = append(p.Actions,
 		withForm(halyard.Action{Kind: halyard.KindOpen, ID: "compare", Label: T(ctx, "Compare"), Scope: halyard.Scope{Level: halyard.LevelPage}, To: compareTo},
-			formInput{Name: "base", Label: T(ctx, "From"), Type: "choice", Value: val(base), Choices: opts},
-			formInput{Name: "target", Label: T(ctx, "To"), Type: "choice", Value: val(target), Choices: opts},
+			formInput{Name: "base", Label: T(ctx, "From"), Type: "choice", Required: true, Value: val(base), Choices: opts},
+			formInput{Name: "target", Label: T(ctx, "To"), Type: "choice", Required: true, Value: val(target), Choices: opts},
 		),
-		admNav("swap", T(ctx, "Swap sides"), selPath(target, base)))
+		halyard.Action{ID: "swap", Label: T(ctx, "Swap sides"), Kind: halyard.KindOpen,
+			Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: formID("compare")}},
+			To:    selPath(target, base), Intent: "replace", Props: map[string]any{"icon": "swap"}})
 	// The timeline, oldest first as rela sends it.
 	first := len(p.Blocks)
 	var restorable = map[string]int64{}
@@ -296,10 +298,10 @@ func historyPage(ctx context.Context, in Input, h historySpec) (Built, error) {
 		who := admOr(v.Principal.User, T(ctx, "unknown"))
 		var notes []string
 		if v.PrevID != "" {
-			notes = append(notes, "renamed from "+auditAddress(v.PrevID, v.PrevFace))
+			notes = append(notes, T(ctx, "Renamed"))
 		}
 		if v.PrevFrom != "" || v.PrevTo != "" {
-			notes = append(notes, "was "+v.PrevFrom+" → "+v.PrevTo)
+			notes = append(notes, T(ctx, "Linked items changed"))
 		}
 		if v.TriggeredBy != "" {
 			notes = append(notes, v.TriggeredBy)
@@ -331,7 +333,7 @@ func historyPage(ctx context.Context, in Input, h historySpec) (Built, error) {
 			restorable[aid] = v.Version
 		}
 	}
-	admGroup(p, first, "p:versions", vocab.TypeGroupV1, T(ctx, "Versions"), nil)
+	admGroup(p, first, "p:versions", vocab.TypeGroupV1, T(ctx, "Versions"), vocab.GroupV1{Count: int64(len(h.versions)), Collapsed: true}.Encode())
 	// The diff between base and target.
 	first = len(p.Blocks)
 	if base == target {

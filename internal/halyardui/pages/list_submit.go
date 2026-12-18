@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -18,6 +19,7 @@ const maxBulk = halyard.MaxSubjects
 // and their version tokens the build read.
 type listSubmit struct {
 	orderByRelation *relationOrder
+	positionPages   map[string]int
 	lang            Lang
 	api             API
 	l               *listDef
@@ -292,7 +294,45 @@ func (ls *listSubmit) move(ctx context.Context, s *halyard.Submit) (*halyard.Out
 		Before string `json:"before,omitempty"`
 		After  string `json:"after,omitempty"`
 	}{ID: s.Subject}
+	order := ls.orderByRelation
+	position, requested := s.Values["position"]
 	switch {
+	case requested:
+		token, _ := position.(string)
+		page := ls.positionPages[token]
+		if page == 0 || before != "" || s.Target != "rows" {
+			return invalidPosition(ctx, s.Subject), nil
+		}
+		q := cloneQuery(ls.restQuery)
+		q.Set("page", strconv.Itoa(page))
+		dest, err := getJSON[listRead](ctx, ls.api, apiPath(q, ls.l.plural))
+		if err != nil {
+			return nil, ReadError(err)
+		}
+		if len(dest.Data) == 0 || dest.Meta.Page != page {
+			return invalidPosition(ctx, s.Subject), nil
+		}
+		neighbour := dest.Data[0].ID
+		if token == "next" {
+			neighbour = dest.Data[len(dest.Data)-1].ID
+			body.After = neighbour
+		} else {
+			body.Before = neighbour
+		}
+		if _, duplicate := ls.rows[neighbour]; duplicate || neighbour == "" {
+			return invalidPosition(ctx, s.Subject), nil
+		}
+		other := dest.Meta.RelationOrder
+		if order != nil {
+			m := *order.meta
+			if other == nil || !other.Movable || other.Anchor != m.Anchor || other.AnchorType != m.AnchorType || other.Relation != m.Relation || other.Direction != m.Direction {
+				return invalidPosition(ctx, s.Subject), nil
+			}
+			m.Addresses = map[string]string{s.Subject: m.Addresses[s.Subject], neighbour: other.Addresses[neighbour]}
+			order = &relationOrder{&m, order.plural}
+		} else if !dest.Meta.ManualOrder || other != nil {
+			return invalidPosition(ctx, s.Subject), nil
+		}
 	case before == s.Subject:
 		return Stored(s.Subject, nil), nil
 	case before != "":
@@ -308,8 +348,8 @@ func (ls *listSubmit) move(ctx context.Context, s *halyard.Submit) (*halyard.Out
 		}
 		body.After = last
 	}
-	if ls.orderByRelation != nil {
-		return ls.orderByRelation.move(ctx, ls.api, s.Subject, body.Before, body.After)
+	if order != nil {
+		return order.move(ctx, ls.api, s.Subject, body.Before, body.After)
 	}
 	q := cloneQuery(ls.restQuery)
 	q.Del("page")
@@ -336,4 +376,34 @@ func relabel(out *halyard.Outcome, subject string) *halyard.Outcome {
 		out.Warnings[i].Subject = subject
 	}
 	return out
+}
+
+func invalidPosition(ctx context.Context, id string) *halyard.Outcome {
+	return Refused(halyard.Problem{Code: halyard.CodeInvalid, Path: "/values/position", Subject: id, Detail: T(ctx, "That row is not in this list.")})
+}
+
+// Offer destinations by page, resolving the actual neighbour at submit time.
+func (lb *listBuild) moveProps() map[string]any {
+	props := map[string]any{"order": "manual"}
+	if lb.l.grouped() {
+		return props
+	}
+	m := lb.res.Meta
+	page := max(m.Page, 1)
+	lb.sub.positionPages = map[string]int{}
+	var positions []map[string]string
+	add := func(key, label string, n int) {
+		lb.sub.positionPages[key] = n
+		positions = append(positions, map[string]string{"label": label, "target": "rows", "value": key})
+	}
+	if page > 1 {
+		add("prev", T(lb.in, "Start of previous page"), page-1)
+	}
+	if m.HasMore || m.PerPage > 0 && page*m.PerPage < m.Total {
+		add("next", T(lb.in, "End of next page"), page+1)
+	}
+	if len(positions) > 0 {
+		props["positions"] = positions
+	}
+	return props
 }

@@ -36,6 +36,7 @@ type sideBuild struct {
 	space  string
 	schema *v1.Schema
 	sb     *v1.SidebarResponse
+	piles  []v1.PileSummary
 	status map[string]v1.NavStatus
 	items  map[string]v1.NavItemList
 
@@ -69,6 +70,14 @@ func buildSide(ctx context.Context, in Input) (Built, error) {
 	}
 	if err := b.readExtras(); err != nil {
 		return Built{}, err
+	}
+	// Named navigation and the piles section must reflect the same
+	// principal-specific list, even when access has just been lost.
+	if sb.PilesAvailable {
+		b.watch("piles", "/api/v1/_piles")
+		if pl, err := getJSON[v1.PileList](ctx, in.API, "/api/v1/_piles"); err == nil {
+			b.piles = pl.Piles
+		}
 	}
 	b.addSwitch()
 	b.addReadOnly()
@@ -368,6 +377,11 @@ func (b *sideBuild) addItem(it v1.SidebarItem) error {
 		})
 		b.classAction(id, run)
 	case it.Pile != "":
+		if !slices.ContainsFunc(b.piles, func(p v1.PileSummary) bool {
+			return p.ID == it.Pile || p.Key == it.Pile || strings.EqualFold(p.Name, it.Pile)
+		}) {
+			return nil
+		}
 		id := b.item("pile-name:"+it.Pile, it.Label, orStr(iconOf(it.Icon), "archive"),
 			b.href("/pile/"+url.PathEscape(it.Pile)), -1, "")
 		b.setMain(id, it.Weight)
@@ -388,7 +402,7 @@ func (b *sideBuild) addItem(it v1.SidebarItem) error {
 			b.numbered = append(b.numbered, "go:"+id)
 		}
 		if it.Flyout != nil {
-			// `open: flyout`, such as "Mijn taken": the list opens in the
+			// `open: flyout`, such as "Mijn taken": the view opens in the
 			// flyout region, and its rows open beside it there. A client
 			// without flyout@1 opens it as a screen (core 10.2.3).
 			b.inPeek("go:" + id)
@@ -621,7 +635,7 @@ func (b *sideBuild) addEntities(it v1.SidebarItem) error {
 	b.watch("entities:"+it.Entities.Type, path)
 	icon := orStr(iconOf(it.Icon), "document")
 	for _, e := range list.Data {
-		b.item("entity:"+e.Type+"/"+e.ID, orStr(e.Title, e.ID), icon, b.href(entityHref(e.Type, e.ID)), -1, "")
+		b.item("entity:"+e.Type+"/"+e.ID, recordTitle(b.in, e.Title, e.ID), icon, b.href(entityHref(e.Type, e.ID)), -1, "")
 	}
 	return nil
 }
@@ -669,14 +683,9 @@ func (b *sideBuild) addGenerated(g v1.SidebarGroup) {
 // addPiles adds the declared piles and the user's own piles, each with
 // its count (unread on a pile with read state), as the SPA does.
 func (b *sideBuild) addPiles() {
-	if !b.sb.PilesAvailable {
+	if len(b.piles) == 0 {
 		return
 	}
-	pl, err := getJSON[v1.PileList](b.ctx, b.in.API, "/api/v1/_piles")
-	if err != nil {
-		return
-	}
-	b.watch("piles", "/api/v1/_piles")
 	pinned := map[string]bool{}
 	for _, g := range b.sb.Navigation {
 		for _, it := range g.Items {
@@ -698,14 +707,14 @@ func (b *sideBuild) addPiles() {
 			b.href("/pile/"+url.PathEscape(p.ID)), badge, tone)
 	}
 	first := len(b.page.Blocks)
-	for _, p := range pl.Piles {
+	for _, p := range b.piles {
 		if p.Key != "" && !pinned[strings.ToLower(p.Key)] && !pinned[strings.ToLower(p.Name)] {
 			add(p)
 		}
 	}
 	b.section("", first)
 	first = len(b.page.Blocks)
-	for _, p := range pl.Piles {
+	for _, p := range b.piles {
 		if p.Key == "" && !pinned[strings.ToLower(p.Name)] {
 			add(p)
 		}

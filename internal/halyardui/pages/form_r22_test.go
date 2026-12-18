@@ -25,14 +25,15 @@ func keepConfig() *v1.Config {
 
 // TestForm_CreateAnother pins "Create and add another": a second action of
 // the create form that stores the item, then opens a fresh form in place
-// of this one with the context of the query and the kept values, and says
-// what it created.
+// of this one with the context of the query and the kept values.
 func TestForm_CreateAnother(t *testing.T) {
 	f := newFakeAPI()
 	var created map[string]any
+	var warnings []v1.Warning
 	f.handlers["POST /api/v1/tickets"] = func(q url.Values, body map[string]any) (any, error) {
 		if q.Get("dry_run") == "" {
 			created = body
+			return v1.Entity{ID: "TKT-9", Warnings: warnings}, nil
 		}
 		return v1.Entity{ID: "TKT-9"}, nil
 	}
@@ -60,9 +61,7 @@ func TestForm_CreateAnother(t *testing.T) {
 
 		t.Fatalf("create another = %+v %v", out, created)
 	}
-	if len(out.Warnings) != 1 || out.Warnings[0].Code != "info" ||
-		out.Warnings[0].Detail != "TKT-9 aangemaakt. Het formulier is leeggemaakt voor het volgende item." {
-
+	if len(out.Warnings) != 0 {
 		t.Errorf("notice = %+v", out.Warnings)
 	}
 	to, err := ParseTarget(out.To)
@@ -92,11 +91,12 @@ func TestForm_CreateAnother(t *testing.T) {
 		t.Errorf("another user's form = %+v", in.Value)
 	}
 	// Without kept fields the next form has no keep token, and a query
-	// link is not added twice.
+	// link is not added twice. Keep warnings supplied by rela.
+	warnings = []v1.Warning{{Code: "info", Detail: "Review the imported fields."}}
 	b = formBuild(t, f, testConfig(), ctx, "/form/new_ticket?rel=affects|out|concept:c1")
 	out = submit(t, ctx, b, halyard.Submit{Action: saveAnother, Subject: formID("save"), Values: values})
 	if to, _ := ParseTarget(out.To); out.Outcome != halyard.Stored || to.Query.Has(keepKey) ||
-		len(to.Query[relPrefillKey]) != 1 || len(out.Warnings) != 1 {
+		len(to.Query[relPrefillKey]) != 1 || len(out.Warnings) != 1 || out.Warnings[0].Detail != warnings[0].Detail {
 
 		t.Errorf("create another without kept fields = %+v", out)
 	}

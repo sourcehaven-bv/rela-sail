@@ -72,7 +72,12 @@ func buildTabs(ctx context.Context, in Input) (Built, error) {
 	if !ok {
 		return Built{}, server.ErrNotFound
 	}
-	inner, err := buildInner(ctx, in, innerPath)
+	var inner Built
+	if tab.Walk && sp.Mode == "steps" && tab.View == "list" {
+		inner, err = walkStep(ctx, in, tab, innerPath, tabPath(tab))
+	} else {
+		inner, err = buildInner(ctx, in, innerPath)
+	}
 	if err != nil {
 		return Built{}, err
 	}
@@ -81,7 +86,8 @@ func buildTabs(ctx context.Context, in Input) (Built, error) {
 	if item.e != nil {
 		p.Facts = itemFacts(in, item.schema, cfg.EntityType, item.e, in.Sail.Facts(cfg.EntityType, ""))
 	}
-	if len(p.Blocks) == 0 {
+	// An empty board still has its lanes. A text sibling invalidates the board lens.
+	if len(p.Blocks) == 0 && p.Lens != vocab.TypeBoardV1 {
 		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "Nothing here"), T(ctx, "This view is empty.")))
 	}
 
@@ -294,7 +300,7 @@ func tabAnchor(ctx context.Context, in Input, cfg uiconf.Page,
 	if err != nil {
 		return anchorItem{}, ReadError(err)
 	}
-	if e.Title != "" {
+	if e.Title != "" && e.Title != e.ID {
 		title = e.Title
 	}
 	if b := viewValue(e.Properties[cfg.Badge]); cfg.Badge != "" && b != "" {
@@ -416,4 +422,70 @@ func anchorCreateActions(ctx context.Context, in Input, typ, anchor string, acti
 		return strings.HasPrefix(a.ID, "create:") && a.Props["menu"] == T(in, "Create")
 	})
 	return append(out, contextCreateActions(in, schema, view.Create, typ, anchor)...)
+}
+
+// A walk reads one list member at a time. Resolve the visible tab and the
+// reader's current position before fetching any entity named by a deep link.
+func walkStep(ctx context.Context, in Input, tab v1.SidebarPageTab, inner, outer string) (Built, error) {
+	target, err := ParseTarget(inner)
+	if err != nil {
+		return Built{}, err
+	}
+	sub := in
+	sub.Target = target
+	sub.Args = map[string]string{"id": tab.Target}
+	l, err := configuredList(ctx, sub)
+	if err != nil {
+		return Built{}, err
+	}
+	q := url.Values{}
+	if tab.Scope == "relation" {
+		setPageScope(q, target.Query)
+	}
+	rq := l.restQuery(q, target.Read.World)
+	if l.orderedTab(sub) {
+		rq.Del("sort")
+	}
+	rq.Set("per_page", "1")
+	path := apiPath(rq, l.plural)
+	live := uihost.LiveSub{Key: "walk", Path: path}
+	id := target.Query.Get("item")
+	if id == "" {
+		first, err := getJSON[listRead](ctx, in.API, path)
+		if err != nil {
+			return Built{}, ReadError(err)
+		}
+		if len(first.Data) == 0 {
+			return Built{Page: admNoticePage(T(ctx, "Steps"), T(ctx, "This view is empty.")), Live: []uihost.LiveSub{live}}, nil
+		}
+		id = rowAddr(&first.Data[0])
+	}
+	scope := scopeDescriptor{Source: "list", Type: l.typ, ListID: l.id, Sort: rq.Get("sort"), QueryScope: l.scope, Filters: staticParams(l.static), ScopePage: q.Get("scope_page"), ScopeTab: q.Get("scope_tab"), Anchor: q.Get("anchor")}
+	pos := readPosition(ctx, in.API, id, scope, target.Read.World)
+	if pos == nil || pos.Current < 1 || pos.Total < pos.Current {
+		page := admNoticePage(T(ctx, "Steps"), T(ctx, "This item is unavailable in this step."))
+		page.Actions = append(page.Actions, pageNav("walk:first", T(ctx, "First item"), outer))
+		return Built{Page: page, Live: []uihost.LiveSub{live}}, nil
+	}
+	b, err := buildInner(ctx, in, viewPath(in.Target, nil, "entity", l.typ, id))
+	if err != nil {
+		return Built{}, err
+	}
+	b.Live = append(b.Live, live)
+	p := b.Page
+	leadText(p, "walk:position", T(ctx, "Progress"), Tf(ctx, "Item %d of %d", pos.Current, pos.Total))
+	for _, nav := range []struct {
+		id, label string
+		ref       *positionRef
+	}{{"walk:prev", T(ctx, "Previous item"), pos.Prev}, {"walk:next", T(ctx, "Next item"), pos.Next}} {
+		if nav.ref == nil {
+			continue
+		}
+		u, _ := url.Parse(outer)
+		v := u.Query()
+		v.Set("item", orStr(nav.ref.Address, nav.ref.ID))
+		u.RawQuery = v.Encode()
+		p.Actions = append(p.Actions, pageNav(nav.id, nav.label, u.String()))
+	}
+	return b, nil
 }

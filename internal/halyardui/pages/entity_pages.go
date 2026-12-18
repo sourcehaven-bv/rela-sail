@@ -139,7 +139,7 @@ func buildReview(ctx context.Context, in Input) (Built, error) {
 		kinds[set.Property] = fieldRef{prop: prop, kind: kindOf(ec.schema, prop, "")}
 	}
 	for i, r := range item.p.Relate {
-		label := cmpOr(r.ToTitle, r.To)
+		label := recordTitle(ctx, r.ToTitle, r.To)
 		fields = append(fields, baseline.Field{Label: r.Relation, Value: Tf(ctx, "add %s", label)})
 		form = append(form, formInput{Name: fmt.Sprintf("r:%d", i), Label: Tf(ctx, "Link %s %s", r.Relation, label),
 			Type: "boolean", Value: true})
@@ -201,6 +201,30 @@ func buildReview(ctx context.Context, in Input) (Built, error) {
 	return Built{Page: p, Submit: submit}, nil
 }
 
+// Rela requires a POST for preflight. Run it only on an offered submit,
+// then let the read-only task page retrieve this principal's preview.
+type conversionReview struct {
+	name, typ, addr string
+	preview         v1.ConversionPreview
+}
+
+var conversionReviews tokenStore[conversionReview]
+
+func (ec *entityCtx) previewConversion(ctx context.Context, name string, s *halyard.Submit) (*halyard.Outcome, error) {
+	owner := principalOf(ctx)
+	if owner == "" {
+		return nil, server.ErrForbidden
+	}
+	var pre v1.ConversionPreview
+	path := apiV1 + "_conversions/" + url.PathEscape(name) + "/preflight"
+	if err := ec.in.API.Do(ctx, http.MethodPost, path, map[string]string{"source_id": ec.addr}, &pre); err != nil {
+		return WriteOutcome(langOf(ctx), s.Subject, err)
+	}
+	key := conversionReviews.put(owner, conversionReview{name, ec.typ, ec.addr, pre})
+	to := inSpace(ec.in.Target.Space, "/convert/"+url.PathEscape(name)+"/"+url.PathEscape(ec.typ)+"/"+url.PathEscape(ec.addr))
+	return &halyard.Outcome{Outcome: halyard.Stored, Intent: halyard.IntentTask, To: to + "?preview=" + url.QueryEscape(key)}, nil
+}
+
 // buildConvert is the conversion page: rela's preflight says what the
 // target type needs and which relations go; the form asks for the needed
 // values and confirms the loss.
@@ -221,11 +245,13 @@ func buildConvert(ctx context.Context, in Input) (Built, error) {
 	if offer == nil {
 		return Built{}, server.ErrNotFound
 	}
-	var pre v1.ConversionPreview
-	path := apiV1 + "_conversions/" + url.PathEscape(name)
-	if err := in.API.Do(ctx, http.MethodPost, path+"/preflight", map[string]string{"source_id": ec.addr}, &pre); err != nil {
-		return Built{}, ReadError(err)
+	key := in.Target.Query.Get("preview")
+	review, ok := conversionReviews.get(principalOf(ctx), key)
+	if !ok || review.name != name || review.typ != ec.typ || review.addr != ec.addr || review.preview.TargetType != offer.To {
+		return Built{}, server.ErrNotFound
 	}
+	pre := review.preview
+	path := apiV1 + "_conversions/" + url.PathEscape(name)
 	target := ec.schema.Entities[pre.TargetType]
 	var form []formInput
 	kinds := map[string]fieldRef{}
@@ -279,6 +305,7 @@ func buildConvert(ctx context.Context, in Input) (Built, error) {
 		if err := in.API.Do(ctx, http.MethodPost, path, body, &res); err != nil {
 			return WriteOutcome(langOf(ctx), s.Subject, err)
 		}
+		conversionReviews.drop(principalOf(ctx), key)
 		addr := res.EntityID
 		if res.Face != "" && !strings.Contains(addr, "@") {
 			addr += "@" + res.Face
@@ -455,7 +482,7 @@ func (ec *entityCtx) changesSection(ctx context.Context, pb *pageBuild) {
 	if err := ec.in.API.Do(ctx, http.MethodGet, path, nil, &out); err != nil {
 		return
 	}
-	t := tabBuild{id: "tab:changes", label: T(ctx, "Changes"), count: int64(len(out.Changes))}
+	t := tabBuild{id: "tab:changes", collapsed: true, label: T(ctx, "Changes"), count: int64(len(out.Changes))}
 	for _, c := range out.Changes {
 		// The actor only: the tool that made the change (such as
 		// "halyard" or "soft-delete-gc") means nothing to a user.

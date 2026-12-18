@@ -73,8 +73,11 @@ func TestHistory(t *testing.T) {
 	}
 	// The default pair is the newest version against the live entity.
 	b = admBuild(t, f, "/history/ticket/TKT-1", "")
-	if h := admBlock(b.Page, "history"); !strings.Contains(h.Props["fields"].([]any)[0].(map[string]any)["value"].(string), "v2 → current") {
-		t.Fatalf("default pair: %+v", h.Props)
+	if a := viewAction(b.Page, "swap"); a == nil || a.Scope.Target == nil || a.Scope.Target.ID != formID("compare") || a.Props["icon"] != "swap" || !strings.Contains(a.To, "base=current&target=2") {
+		t.Fatalf("default swap: %+v", a)
+	}
+	if b.Page.Props["navigate"] == nil {
+		t.Fatal("missing change navigation")
 	}
 	// Same sides compare nothing.
 	b = admBuild(t, f, "/history/ticket/TKT-1?base=2&target=2", "")

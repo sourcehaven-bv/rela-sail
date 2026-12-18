@@ -367,3 +367,45 @@ assignments:
 		t.Errorf("TKT-001 = %s %v, want status unchanged", b, err)
 	}
 }
+
+func TestACL_ConversionPreview(t *testing.T) {
+	files := factsFiles("")
+	files["schema.yaml"] += `
+conversions:
+  promote:
+    from: task
+    to: project
+    relations: {part_of: drop}
+    fields:
+      status: "{{source.status}}"
+`
+	files["acl.yaml"] = strings.Replace(factsACL, "update:", "convert: [task], update:", 1)
+	base, _ := aclServer(t, files)
+	const path = "/entity/task/TSK-1"
+	p, before := pageAs(t, base, "alice", path)
+	const action = "convert:promote"
+	if !slices.ContainsFunc(p.Actions, func(a halyard.Action) bool { return a.ID == action && a.Kind == halyard.KindSubmit }) {
+		t.Fatalf("no preview action: %s", before)
+	}
+	s := halyard.Submit{Path: path, Action: action}
+	out := submitAs(t, base, "alice", s)
+	if out.Outcome != halyard.Stored || out.To == "" {
+		t.Fatalf("preview = %+v", out)
+	}
+	preview, raw := pageAs(t, base, "alice", out.To)
+	if !strings.Contains(raw, "part_of") || !strings.Contains(raw, `"name":"p:title"`) {
+		t.Fatalf("missing required input or dropped link: %s", raw)
+	}
+	if !slices.ContainsFunc(preview.Actions, func(a halyard.Action) bool { return a.ID == "convert" && a.Confirm != "" }) {
+		t.Fatal("missing confirmation")
+	}
+	if status, _ := pageRaw(t, base, "bob", out.To); status != http.StatusNotFound {
+		t.Fatalf("foreign preview = %d", status)
+	}
+	if deny := submitAs(t, base, "bob", s); deny.Outcome != halyard.Refused {
+		t.Fatalf("denied conversion = %+v", deny)
+	}
+	if _, after := pageAs(t, base, "alice", path); before != after {
+		t.Error("preview changed the source")
+	}
+}

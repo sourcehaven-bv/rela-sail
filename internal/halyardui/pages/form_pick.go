@@ -3,7 +3,7 @@ package pages
 import (
 	"cmp"
 	"context"
-	"net/http"
+
 	"net/url"
 	"strconv"
 	"strings"
@@ -14,12 +14,10 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
-
-	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/source"
 )
 
 // maxPick caps the choices a picker page lists.
-const maxPick = 50
+const maxPick = 1000
 
 // maxPickTypes caps the types one picker lists. A relation may target
 // many types (Atlas "gaat_over" has 16), and its inputs list them all.
@@ -46,22 +44,20 @@ func buildPick(ctx context.Context, in Input) (Built, error) {
 	q := strings.TrimSpace(in.Target.Query.Get("q"))
 	var rows []v1.Entity
 	for _, t := range types {
-		var res v1.ListResponse
-		var path string
+		path := schema.Entities[t].Plural
+		params := url.Values{"per_page": {"50"}, "sort": {"-updated"}}
 		if q != "" {
-			path = source.PathWith(apiV1+"_search", url.Values{"q": {q}, "type": {t},
-				"limit": {strconv.Itoa(maxPick)}})
-		} else {
-			path = source.PathWith(apiV1+url.PathEscape(schema.Entities[t].Plural),
-				url.Values{"limit": {strconv.Itoa(maxPick)}, "sort": {"-updated"}})
+			path = "_search"
+			params = url.Values{"q": {q}, "type": {t}, "limit": {"50"}}
 		}
-		if err := in.API.Do(ctx, http.MethodGet, path, nil, &res); err != nil {
+		matches, err := pickerRows(ctx, in, path, params)
+		if err != nil {
 			if optional(err) {
 				continue
 			}
 			return Built{}, ReadError(err)
 		}
-		rows = append(rows, res.Data...)
+		rows = append(rows, matches...)
 	}
 	// Every block of a source page is a choice (core 6.5.2): the page holds
 	// the rows only, no search form and no "nothing found" note. The client
@@ -94,4 +90,26 @@ func typeLabels(schema *v1.Schema, types []string) []string {
 		out[i] = labelOfType(schema, t)
 	}
 	return out
+}
+
+// Bound each lookup even if the source keeps returning has_more.
+func pickerRows(ctx context.Context, in Input, path string, params url.Values) ([]v1.Entity, error) {
+	var rows []v1.Entity
+	for page := 1; page <= 20; page++ {
+		if page > 1 {
+			params.Set("page", strconv.Itoa(page))
+		}
+		res, err := getJSON[v1.ListResponse](ctx, in.API, viewAPIPath(params, in.Target.Read, path))
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, res.Data...)
+		if len(rows) >= maxPick {
+			return rows[:maxPick], nil
+		}
+		if !res.Meta.HasMore {
+			break
+		}
+	}
+	return rows, nil
 }

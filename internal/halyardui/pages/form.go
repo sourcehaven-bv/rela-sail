@@ -54,10 +54,11 @@ func parseRelValue(v string) (relTarget, bool) {
 
 // formCtx is one build of a form page.
 type formCtx struct {
-	in     Input
-	schema *v1.Schema
-	d      formDef
-	def    v1.EntityType
+	conditions draftRules
+	in         Input
+	schema     *v1.Schema
+	d          formDef
+	def        v1.EntityType
 	// addr is the entity an edit form edits.
 	addr string
 	e    *v1.Entity
@@ -139,6 +140,7 @@ func buildFormDef(ctx context.Context, in Input, schema *v1.Schema, d formDef, a
 		fc.creates = sb.InlineCreate
 	}
 	fc.buildInputs()
+	fc.prepareConditions()
 	return Built{Page: fc.page(ctx), Submit: fc.submit}, nil
 }
 
@@ -357,6 +359,7 @@ func (fc *formCtx) buildInputs() {
 			group := cmp.Or(st.title, Tf(fc.in, "Step %d", i+1))
 			for j := first; j < len(fc.inputs); j++ {
 				fc.inputs[j].Group = group
+				fc.inputs[j].WizardStep = i + 1
 			}
 			if first < len(fc.inputs) {
 				fc.inputs[first].GroupText = st.description
@@ -548,7 +551,7 @@ func (fc *formCtx) page(ctx context.Context) *halyard.Page {
 	if len(fc.d.steps) == 1 {
 		text = cmp.Or(fc.d.steps[0].description, text)
 	}
-	p := entryPage(title, formBlock, title, text, nil)
+	p := entryPage(title, formBlock, "", text, nil)
 	p.Subject = formBlock
 	label := T(ctx, "Create")
 	if fc.d.edit {
@@ -569,6 +572,10 @@ func (fc *formCtx) page(ctx context.Context) *halyard.Page {
 	p.Blocks, p.Markup = append(p.Blocks, panel...), panelMarkup
 	save := halyard.Action{ID: "save", Label: label, Weight: "main", Key: "Enter",
 		Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit}
+	save.Props = halyard.Props{"halyard.saveBeforeLeave": true}
+	if len(fc.conditions.Rules) > 0 {
+		save.Props["rela.conditions"] = fc.conditions
+	}
 	v := fc.versions()
 	for name := range v {
 		save.Touches = append(save.Touches, name)
@@ -640,6 +647,15 @@ func (fc *formCtx) versions() map[string]string {
 			v[inProp+name] = t
 		}
 	}
+	// Rela versions all links together. Bind that snapshot to each
+	// rendered relation input, including a picker with no current links.
+	if t := fc.e.Versions.Relations; t != "" {
+		for _, in := range fc.inputs {
+			if strings.HasPrefix(in.Name, inRel) || strings.HasPrefix(in.Name, inRelAdd) {
+				v[in.Name] = t
+			}
+		}
+	}
 	if fc.d.body && fc.e.Versions.Content != "" {
 		v[inContent] = fc.e.Versions.Content
 	}
@@ -675,7 +691,12 @@ func (fc *formCtx) submit(ctx context.Context, a *halyard.Action, s *halyard.Sub
 			Detail: T(ctx, "This action is not available.")}), nil
 	}
 	values := maps.Clone(s.Values)
+	clear, refusal := fc.applyConditions(ctx, s.Subject, values)
+	if refusal != nil {
+		return refusal, nil
+	}
 	w, refusal := fc.collect(s.Subject, values)
+	w.unset = append(w.unset, clear...)
 	if refusal != nil {
 		return refusal, nil
 	}
@@ -916,6 +937,22 @@ func (fc *formCtx) saveEdit(ctx context.Context, s *halyard.Submit, w formWrite)
 		} else if w.content != nil && *w.content == fc.e.Content {
 			patch.Content = nil
 		}
+		// collectRelation computed a delta against the rebuilt form. Never
+		// use the rebuild's token in place of the editor's snapshot. Rela
+		// checks the same token again atomically with the patch.
+		if len(w.relations) > 0 && fc.e.Versions.Relations != "" {
+			for _, name := range w.relInputs {
+				if _, sent := s.Values[name]; !sent {
+					continue
+				}
+				t := s.Preconditions[name]
+				if t != fc.e.Versions.Relations {
+					return Refused(halyard.Problem{Code: halyard.CodeStale, Subject: s.Subject,
+						Detail: T(fc.in, "Changed by someone else.")}), nil
+				}
+				pre.Relations = &t
+			}
+		}
 		patch.Preconditions = pre
 	}
 	out, err := patchEntity(ctx, fc.in.API, fc.def.Plural, fc.addr, patch)
@@ -993,22 +1030,17 @@ func (fc *formCtx) saveCreate(
 // as a conversion does: a push right after the dismiss left a client on
 // the original. Space creates also open the item unless configured to
 // stay. Other creates select the new item on the page below (spec 7,
-// focus); a create from an entity's Create menu also says what it created,
-// since its section may not show it.
+// focus).
 func (fc *formCtx) created(o *halyard.Outcome, e *v1.Entity) {
 	q := fc.in.Target.Query
 	o.Dismiss = true
 	switch {
 	case q.Get("copy") != "":
 		o.To, o.Intent = EntityPath(fc.in, fc.d.typ, createdAddr(e)), "replace"
-		o.Warnings = append(o.Warnings, halyard.Problem{Code: "info", Detail: Tf(fc.in, "Created %s.", e.ID)})
 	case q.Get("after_create") == "open":
 		o.To, o.Intent = EntityPath(fc.in, fc.d.typ, createdAddr(e)), "replace"
-		// Create and add another consumes the id before replacing the target.
+		// Create and add another uses Focus to recognize a successful create.
 		o.Focus = e.ID
-	case q.Get("after_create") == "stay" || q.Has(relPrefillKey):
-		o.Focus = e.ID
-		o.Warnings = append(o.Warnings, halyard.Problem{Code: "info", Detail: Tf(fc.in, "Created %s.", e.ID)})
 	default:
 		o.Focus = e.ID
 	}
@@ -1030,8 +1062,7 @@ var keptValues tokenStore[map[string]any]
 // another turns the stored outcome o of "Create and add another" into a
 // fresh create form in place of this one: the same path and query, so the
 // template and the context stay, plus the values of the fields and
-// relations marked keep_on_add_another. It says what it created, since the
-// user does not see the new item. o.Focus names it (see [formCtx.created]).
+// relations marked keep_on_add_another.
 func (fc *formCtx) another(ctx context.Context, o *halyard.Outcome, values map[string]any) {
 	q := url.Values{}
 	for k, v := range fc.in.Target.Query {
@@ -1065,11 +1096,7 @@ func (fc *formCtx) another(ctx context.Context, o *halyard.Outcome, values map[s
 	if len(kept) > 0 {
 		q.Set(keepKey, keptValues.put(principalOf(ctx), kept))
 	}
-	id := o.Focus
 	o.To, o.Intent, o.Dismiss, o.Focus = source.PathWith(formPath(fc.in.Target), q), "replace", false, ""
-	o.Warnings = slices.DeleteFunc(o.Warnings, func(p halyard.Problem) bool { return p.Code == "info" })
-	o.Warnings = append(o.Warnings, halyard.Problem{Code: "info",
-		Detail: Tf(fc.in, "Created %s. The form is cleared for the next one.", id)})
 }
 
 // createdAddr is the address of a created entity: the face rela wrote, from

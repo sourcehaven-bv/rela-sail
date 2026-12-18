@@ -336,9 +336,7 @@ func calendarBar(l Lang, row v1.Entity, src uiconf.CalendarSource, color *vocab.
 			label = s
 		}
 	}
-	if label == "" {
-		label = row.ID
-	}
+	label = recordTitle(l, label, row.ID)
 	when := shownDate(l, start)
 	if end != start {
 		when = Tf(l, "%s to %s", when, shownDate(l, end))
@@ -353,7 +351,7 @@ func calendarBar(l Lang, row v1.Entity, src uiconf.CalendarSource, color *vocab.
 	var lk FieldLook
 	for _, f := range cfg.Event.Fields {
 		if f.Relation != "" {
-			if text := calendarRelationText(row, f, vals.schema, included); text != "" {
+			if text := calendarRelationText(l, row, f, vals.schema, included); text != "" {
 				fields = append(fields,
 					baseline.Field{Field: f.Relation, Label: orStr(f.Label, relationLabel(vals.schema, f)), Value: text})
 			}
@@ -514,7 +512,7 @@ func (cs calendarSubmit) submit(ctx context.Context, a *halyard.Action, s *halya
 // edges by its inverse (else `<relation>_inverse`). A `display: count` field
 // shows the number of targets. A target rela did not include shows its id;
 // rela leaves hidden targets out of `relations`.
-func calendarRelationText(row v1.Entity, f uiconf.KanbanCardField, schema *v1.Schema,
+func calendarRelationText(lang Lang, row v1.Entity, f uiconf.KanbanCardField, schema *v1.Schema,
 	included map[string]v1.Entity) string {
 	key := f.Relation
 	if f.Direction.IsIncoming() {
@@ -532,7 +530,7 @@ func calendarRelationText(row v1.Entity, f uiconf.KanbanCardField, schema *v1.Sc
 	}
 	titles := make([]string, 0, len(ids))
 	for _, id := range ids {
-		titles = append(titles, orStr(included[id].Title, id))
+		titles = append(titles, recordTitle(lang, included[id].Title, id))
 	}
 	return strings.Join(titles, ", ")
 }

@@ -315,10 +315,7 @@ func (g *ganttBuilder) node(n v1.GanttNode, parent string, level int) {
 	}
 	p := g.page
 	address := viewAddress(n.ID, n.Face)
-	label := n.Title
-	if label == "" {
-		label = n.ID
-	}
+	label := recordTitle(g.lang, n.Title, n.ID)
 	first := len(p.Blocks)
 	plan, planned := ganttPlan(n)
 	drag := g.draggable(n) && !planned

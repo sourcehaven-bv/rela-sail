@@ -172,12 +172,9 @@ func (lb *listBuild) groupValue(e *v1.Entity, gb *v1ListGroupBy) string {
 	return strProp(e.Properties[gb.Property])
 }
 
-// title is the title of an entity the read included, else its id.
+// title is the presentation label of a related item.
 func (lb *listBuild) title(id string) string {
-	if inc, ok := lb.res.Included[id]; ok && inc.Title != "" {
-		return inc.Title
-	}
-	return id
+	return recordTitle(lb.in, lb.res.Included[id].Title, id)
 }
 
 type (

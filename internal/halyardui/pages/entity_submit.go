@@ -19,11 +19,12 @@ import (
 // entitySubmit performs the actions of one built entity page with what the
 // build read.
 type entitySubmit struct {
-	ec     *entityCtx
-	fields map[string]fieldRef
-	edges  map[string]relEdge
-	links  map[string]sectionRel
-	files  map[string]fileRef
+	ordered map[string]sectionPosition
+	ec      *entityCtx
+	fields  map[string]fieldRef
+	edges   map[string]relEdge
+	links   map[string]sectionRel
+	files   map[string]fileRef
 	// autos are the autosave forms of the properties sections by action id.
 	autos map[string]autoForm
 }
@@ -35,6 +36,19 @@ func (es *entitySubmit) submit(ctx context.Context, a *halyard.Action, s *halyar
 			Detail: T(ctx, "An earlier state cannot be changed.")}), nil
 	}
 	id := a.ID
+	if id == cardEarlier || id == cardLater {
+		pos, ok := es.ordered[s.Subject]
+		if !ok {
+			return unknownSubject(langOf(ctx), s.Subject), nil
+		}
+		if id == cardEarlier && pos.prev != "" {
+			return pos.order.move(ctx, ec.in.API, pos.id, pos.prev, "")
+		}
+		if id == cardLater && pos.next != "" {
+			return pos.order.move(ctx, ec.in.API, pos.id, "", pos.next)
+		}
+		return invalidPosition(ctx, s.Subject), nil
+	}
 	switch {
 	case strings.HasPrefix(id, "set:"):
 		return es.setField(ctx, a, s)
@@ -42,10 +56,18 @@ func (es *entitySubmit) submit(ctx context.Context, a *halyard.Action, s *halyar
 		if af, ok := es.autos[id]; ok && s.Subject == af.id {
 			return es.saveSection(ctx, af, s)
 		}
+	case id == "cancel-body" && ec.editingBody():
+		return &halyard.Outcome{Outcome: halyard.Stored, To: ec.bodyPath(false), Intent: "replace"}, nil
 	case id == "body":
-		return es.setBody(ctx, s)
+		out, err := es.setBody(ctx, s)
+		if err == nil && out != nil && out.Outcome == halyard.Stored && ec.editingBody() {
+			out.To, out.Intent = ec.bodyPath(false), "replace"
+		}
+		return out, err
 	case id == actTick:
 		return es.tick(ctx, s)
+	case strings.HasPrefix(id, "convert:"):
+		return ec.previewConversion(ctx, strings.TrimPrefix(id, "convert:"), s)
 	case id == "delete":
 		return ec.delete(ctx, s)
 	case strings.HasPrefix(id, "cmd:"):

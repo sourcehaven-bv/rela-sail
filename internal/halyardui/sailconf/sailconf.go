@@ -43,8 +43,7 @@
 // A tab that names a list or board takes its presentation from there:
 // columns or card fields, lanes, groups, colors, filter controls, page size
 // and create form. Nothing is copied into this block, so a change to the view
-// also changes the tab, except order: manual and computed groups, which a
-// query read does not have. Its rows do not come from the view: they are read
+// also changes the tab, including computed groups and private order. Rows are read
 // through the tab's query and anchor, as the signed-in user, so the tab gives
 // no access the query does not. Checked at load: the view exists, the query
 // reads its entity type, via is an anchor of the query, and show has no as,
@@ -88,12 +87,13 @@ const UIName = "sail"
 const Version = 1
 
 func init() {
-	uiconf.RegisterUI(UIName, validate)
+	uiconf.RegisterLayoutUI(UIName, validate)
 }
 
 // Config is `ui.sail:`. Its zero value is an absent block, which keeps
 // today's pages.
 type Config struct {
+	Groups  map[string][]Area    `yaml:"groups"`
 	Version int                  `yaml:"version"`
 	Types   map[string]TypeStyle `yaml:"types"`
 	Screens map[string]Screen    `yaml:"screens"`
@@ -104,10 +104,22 @@ type Config struct {
 
 // TypeStyle is how records of one entity type look wherever they appear.
 type TypeStyle struct {
+	// Icon is the symbol used when this type appears in a relation list.
+	Icon string `yaml:"icon"`
+	// Relations maps the source of a view section to its relation list widget.
+	Relations map[string]string `yaml:"relations"`
 	// Tones maps a property and one of its values to a tone.
 	Tones map[string]map[string]string `yaml:"tones"`
 	// Facts are the properties shown with the title of an item's pages.
 	Facts []string `yaml:"facts"`
+}
+
+// Style returns the configured type style or the default presentation.
+func (c *Config) Style(typ string) TypeStyle {
+	if c == nil {
+		return TypeStyle{}
+	}
+	return c.Types[typ]
 }
 
 // Facts are the properties shown with the title of an item of type typ on
@@ -141,6 +153,7 @@ func (c *Config) Tone(typ, prop, value string) string {
 // the tab that opens when the screen's address names none; empty is the
 // details tab.
 type Screen struct {
+	Layout  []Area  `yaml:"layout"`
 	Details Details `yaml:"details"`
 	Header  string  `yaml:"header"`
 	Mode    string  `yaml:"mode"`
@@ -343,9 +356,9 @@ const (
 )
 
 var (
-	topKeys    = []string{"version", "types", "screens", "menu"}
-	typeKeys   = []string{"tones", "facts"}
-	screenKeys = []string{"title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
+	topKeys    = []string{"version", "types", "screens", "menu", "groups"}
+	typeKeys   = []string{"tones", "facts", "icon", "relations"}
+	screenKeys = []string{"layout", "title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
 	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
@@ -408,6 +421,12 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		errs = append(errs, fmt.Sprintf("version: must be %d", Version))
 	}
 	for _, typ := range slices.Sorted(maps.Keys(c.Types)) {
+		for _, source := range slices.Sorted(maps.Keys(c.Types[typ].Relations)) {
+			widget := c.Types[typ].Relations[source]
+			if source == "" || source == "entry" || (widget != "inline" && widget != "list") {
+				errs = append(errs, fmt.Sprintf("types.%s.relations.%s: choose inline or list for a related section source", typ, source))
+			}
+		}
 		for _, prop := range slices.Sorted(maps.Keys(c.Types[typ].Tones)) {
 			for val, tone := range c.Types[typ].Tones[prop] {
 				if !slices.Contains(tones, tone) {
@@ -420,6 +439,7 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	for _, typ := range slices.Sorted(maps.Keys(c.Types)) {
 		errs = append(errs, checkFacts("types."+typ, asMap(asMap(raw["types"])[typ])["facts"])...)
 	}
+	errs = append(errs, c.validateLayouts(raw, cfg)...)
 	queries := cfg.Queries()
 	fors, replaced := map[string]string{}, map[string]string{}
 	for _, id := range slices.Sorted(maps.Keys(c.Screens)) {
@@ -449,6 +469,9 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 			if sc.Badge != "" {
 				errs = append(errs, "screens."+id+".badge: only an item screen (for:) has a badge")
 			}
+		}
+		if sc.Layout != nil {
+			continue
 		}
 		if sc.Replaces != "" {
 			errs = append(errs, checkReplaces("screens."+id, sc, cfg, replaced)...)

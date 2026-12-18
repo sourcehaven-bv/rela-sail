@@ -49,14 +49,51 @@ type byteSpan struct {
 
 // readComments reads the thread of an entity. ok is false when rela has no
 // comments for the type or the user may not read them.
-func readComments(ctx context.Context, api API, typ, addr string) ([]comment, bool) {
+func (ec *entityCtx) readComments(ctx context.Context) ([]comment, bool) {
 	var out struct {
 		Comments []comment `json:"comments"`
 	}
-	if err := api.Do(ctx, http.MethodGet, commentsPath(typ, addr), nil, &out); err != nil {
+	if err := ec.in.API.Do(ctx, http.MethodGet, commentsPath(ec.typ, ec.addr), nil, &out); err != nil {
 		return nil, false
 	}
+	// The wire author may be a person key. Resolve it once per thread
+	// before building both the messages and the quote markers.
+	names := map[string]string{}
+	for i, c := range out.Comments {
+		if _, ok := names[c.Author]; !ok {
+			names[c.Author] = ec.commentAuthor(ctx, c.Author)
+		}
+		out.Comments[i].Author = names[c.Author]
+	}
 	return out.Comments, true
+}
+
+// Read through the viewer's permissions. Do not expose a key when its
+// record is unavailable or the schema gives it more than one possible type.
+func (ec *entityCtx) commentAuthor(ctx context.Context, author string) string {
+	unknown := T(ctx, "unknown")
+	if author == "" {
+		return unknown
+	}
+	plural := ""
+	for _, def := range ec.schema.Entities {
+		matches := func(prefix string) bool { return prefix != "" && strings.HasPrefix(author, prefix) }
+		if !matches(def.IDPrefix) && !slices.ContainsFunc(def.IDPrefixes, matches) {
+			continue
+		}
+		if plural != "" || def.Plural == "" {
+			return unknown
+		}
+		plural = def.Plural
+	}
+	if plural == "" {
+		return author
+	}
+	e, err := ec.in.Reads.Entity(ctx, plural, author, ec.in.Target.Read)
+	if err != nil || e == nil || e.Title == "" || e.Title == author {
+		return unknown
+	}
+	return e.Title
 }
 
 // commentBlockID is the block id of comment id.
@@ -104,7 +141,7 @@ func (ec *entityCtx) commentBlocks(page *halyard.Page, cs []comment) []halyard.B
 			Edited: c.UpdatedAt != "" && c.UpdatedAt != c.CreatedAt, Reactions: []vocab.Reaction{}}
 		label := c.Author
 		if on := anchorLabel(c.Anchor); on != "" {
-			label += " on " + on
+			label += " · " + T(ec.in, "On") + " " + on
 		}
 		tone := ""
 		if c.Resolved {
@@ -212,7 +249,7 @@ func buildComments(ctx context.Context, in Input) (Built, error) {
 	if err != nil {
 		return Built{}, err
 	}
-	cs, ok := readComments(ctx, in.API, ec.typ, ec.addr)
+	cs, ok := ec.readComments(ctx)
 	if !ok {
 		return Built{}, server.ErrNotFound
 	}

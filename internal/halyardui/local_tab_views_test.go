@@ -81,6 +81,16 @@ func TestACL_TabTakesTheConfiguredView(t *testing.T) {
 		return nil
 	}
 
+	empty, _ := pageAs(t, base, "alice", "/screen/project/PRJ-1/board?q=nomatch")
+	if rows(empty) != "" || mark(empty, "lane:blocked") == nil {
+		t.Fatal("expected empty board with lanes")
+	}
+	for _, block := range empty.Blocks {
+		if block.ID == "empty" {
+			t.Fatal("placeholder outside lanes breaks the board lens")
+		}
+	}
+
 	p, raw := pageAs(t, base, "alice", "/screen/project/PRJ-1/board")
 	lane := mark(p, "lane:blocked")
 	if rows(p) != "TSK-1" || lane == nil || lane.Label != "Stuck" {
@@ -207,5 +217,61 @@ func TestScreenForms(t *testing.T) {
 		if !found {
 			t.Errorf("%s missing title %q: %.1200s", path, want, raw)
 		}
+	}
+}
+
+func TestACL_ProjectPriority(t *testing.T) {
+	files := factsFiles("")
+	files["app.yaml"] = strings.Replace(tabViewsApp, "    group_by: {property: status}\n", "", 1)
+	files["schema.yaml"] = strings.Replace(factsSchema, "part_of: {", "part_of: {orderable: incoming, ", 1)
+	files["acl.yaml"] = `roles:
+  editor: {read: ["*"], create: ["*"], update: ["*"]}
+  reader: {read: ["*"]}
+assignments: {alice: editor, bob: reader}
+`
+	files["entities/tasks/TSK-2.md"] = fmt.Sprintf(factsEntities, "TSK-2", "task", "Two", "")
+	files["entities/projects/PRJ-2.md"] = fmt.Sprintf(factsEntities, "PRJ-2", "project", "Small", "")
+	for _, task := range []string{"TSK-1", "TSK-2"} {
+		for _, project := range []string{"PRJ-1", "PRJ-2"} {
+			files["relations/"+task+"--part_of--"+project+".md"] = fmt.Sprintf("---\nfrom: %s\nrelation: part_of\nto: %s\n---\n", task, project)
+		}
+	}
+	base, _ := aclServer(t, files)
+	const path = "/screen/project/PRJ-1/"
+	read := func(user, project, tab string) []string {
+		t.Helper()
+		p, raw := pageAs(t, base, user, "/screen/project/"+project+"/"+tab)
+		var ids []string
+		for _, b := range p.Blocks {
+			if strings.HasPrefix(b.ID, "TSK-") {
+				ids = append(ids, b.ID)
+			}
+		}
+		if len(ids) != 2 {
+			t.Fatal(raw)
+		}
+		return ids
+	}
+	other := read("bob", "PRJ-2", "board")
+	ids := read("alice", "PRJ-1", "rows")
+	move := halyard.Submit{Path: path + "rows", Action: "move", Subject: ids[1], Target: "rows", Values: map[string]any{"before": ids[0]}}
+	if out := submitAs(t, base, "alice", move); out.Outcome != halyard.Stored {
+		t.Fatalf("%+v", out)
+	}
+	for _, tab := range []string{"rows", "board"} {
+		if got := read("bob", "PRJ-1", tab); got[0] != ids[1] {
+			t.Fatalf("%s: %v after reversing %v", tab, got, ids)
+		}
+	}
+	move.Subject = ids[0]
+	move.Values["before"] = ids[1]
+	if out := submitAs(t, base, "bob", move); out.Outcome == halyard.Stored {
+		t.Fatal("reader changed priority")
+	}
+	if got := read("bob", "PRJ-2", "board"); !reflect.DeepEqual(got, other) {
+		t.Fatalf("other project changed from %v to %v", other, got)
+	}
+	if got := read("alice", "PRJ-1", "rows"); got[0] != ids[1] {
+		t.Fatal("reader changed the persisted order")
 	}
 }

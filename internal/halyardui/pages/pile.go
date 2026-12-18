@@ -63,11 +63,15 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 			tone, unread = vocab.ToneActive, true
 		}
 		row := rec{Key: it.ID, Tone: tone, Text: it.Reason, Fields: []baseline.Field{
-			{Field: "title", Label: T(ctx, "Title"), Value: orStr(it.Title, it.ID)},
+			{Field: "title", Label: T(ctx, "Title"), Value: recordTitle(ctx, it.Title, it.ID)},
 			{Field: "type", Label: T(ctx, "Type"), Value: it.Type},
 			{Field: "added", Label: T(ctx, "Added"), Value: it.Added},
 		}}
-		bid := it.Type + "/" + it.ID
+		address := it.ID
+		if it.Face != "" {
+			address = it.Address
+		}
+		bid := it.Type + "/" + address
 		items[bid] = it.Address
 		cls := "item"
 		if pile.ReadState && !it.Read {
@@ -76,10 +80,10 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 		if pile.Locked {
 			cls = ""
 		}
-		p.Blocks = append(p.Blocks, halyard.Block{ID: bid, Type: vocab.TypeRecordV1, Label: orStr(it.Title, it.ID),
+		p.Blocks = append(p.Blocks, halyard.Block{ID: bid, Type: vocab.TypeRecordV1, Label: recordTitle(ctx, it.Title, it.ID),
 			Props: row.props(), Decor: row.decor(), Class: cls})
 		if it.Type != "" {
-			p.Actions = append(p.Actions, inPanel(navAction("open:"+bid, T(ctx, "Open"), bid, inSpace(t.Space, entityHref(it.Type, it.ID)))))
+			p.Actions = append(p.Actions, inPanel(navAction("open:"+bid, T(ctx, "Open"), bid, inSpace(t.Space, entityHref(it.Type, address)))))
 		}
 	}
 	if len(pile.Items) == 0 {
@@ -95,6 +99,15 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 				Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"class": "unread"}}}})
 		}
 	}
+	canMove := pile.Movable && !pile.Locked && pile.Key == "" && len(pile.Items) > 1 && t.Read.AsOf == "" && t.Read.World == ""
+	if canMove {
+		for id, c := range p.Classes {
+			c.Drop = []string{"rows"}
+			p.Classes[id] = c
+		}
+		p.Markup = append(p.Markup, halyard.Markup{ID: "rows", Kind: vocab.TypeGroupV1, Label: p.Title, Start: p.Blocks[0].ID, End: p.Blocks[len(p.Blocks)-1].ID, Props: vocab.GroupV1{Count: int64(len(p.Blocks))}.Encode()})
+		p.Actions = append(p.Actions, halyard.Action{ID: "move", Label: T(ctx, "Move"), Kind: halyard.KindSubmit, Props: map[string]any{"order": "manual"}, Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop, Target: &halyard.Target{ID: "rows"}}})
+	}
 	if pile.ReadState && unread {
 		p.Actions = append(p.Actions, halyard.Action{ID: "read-all", Label: T(ctx, "Mark all read"), Kind: halyard.KindSubmit,
 			Scope: halyard.Scope{Level: halyard.LevelPage}})
@@ -103,6 +116,31 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 		var path string
 		var body any
 		switch a.ID {
+		case "move":
+			addr, ok := items[s.Subject]
+			if !canMove || !ok || s.Target != "rows" || len(s.Subjects) > 0 {
+				return unknownSubject(langOf(ctx), s.Subject), nil
+			}
+			before, _ := s.Values["before"].(string)
+			toEnd := before == ""
+			if toEnd {
+				before = p.Blocks[len(p.Blocks)-1].ID
+			}
+			if before == s.Subject {
+				return Stored(s.Subject, nil), nil
+			}
+			other, ok := items[before]
+			if !ok {
+				return invalidPosition(ctx, s.Subject), nil
+			}
+			path = apiPath(nil, "_piles", id, "items", "_move")
+			move := v1.PileMoveRequest{Item: addr}
+			if toEnd {
+				move.After = other
+			} else {
+				move.Before = other
+			}
+			body = move
 		case "read-all":
 			path = apiPath(nil, "_piles", id, "_read_all")
 		case "remove", "read":

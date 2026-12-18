@@ -315,7 +315,11 @@ func (l *listDef) restQuery(q url.Values, world string) url.Values {
 	sort := l.sortParam(q)
 	if sort != "" {
 		rq.Set("sort", sort)
-	} else if l.cfg.Order == "manual" {
+	}
+	if l.named != nil && (l.cfg.Order == "manual" || l.cfg.GroupBy.Computed()) {
+		rq.Set("presentation_list", l.id)
+	}
+	if l.cfg.Order == "manual" && q.Get("sort") == "" {
 		rq.Set("manual_order", "1")
 	}
 	if s := strings.TrimSpace(q.Get("q")); s != "" {
@@ -475,7 +479,14 @@ func makeListOf(ctx context.Context, in Input, l *listDef) (*listBuild, string, 
 	lb := &listBuild{vals: newValuesIn(l.schema, in), l: l, in: in, res: res, page: &halyard.Page{Title: orStr(l.cfg.Title, l.id), Lens: vocab.TypeTableV1}}
 	l.loadRelationOptions(ctx, in, l.filterControls())
 	lb.loadPiles(ctx)
+	for i := range res.Data {
+		if allowed(&res.Data[i], "delete") {
+			lb.me = currentPerson(ctx, in.API)
+			break
+		}
+	}
 	lb.build()
+	lb.sub.restQuery = rq
 	lb.page.Actions = append(lb.page.Actions, spaceCreateActions(ctx, in)...)
 	return lb, path, nil
 }
@@ -530,6 +541,7 @@ type v1ListColumn = uiconf.ListColumn
 
 // listBuild grows one list page.
 type listBuild struct {
+	me   *meResponse
 	vals Values
 	l    *listDef
 	in   Input
@@ -571,10 +583,11 @@ func (lb *listBuild) build() {
 		lang: lb.in.Lang, api: lb.in.API, l: l, rows: map[string]*rowEntity{}, restQuery: l.restQuery(t.Query, t.Read.World),
 		world: t.Read.World, self: lb.selfPath, query: t.Query, pileIn: lb.pileIn,
 	}
-	manual := l.cfg.Order == "manual" && t.Query.Get("sort") == "" && t.Query.Get("q") == ""
+	manual := lb.res.Meta.ManualOrder && l.cfg.Order == "manual" && t.Query.Get("sort") == "" && t.Query.Get("q") == ""
 	if meta := lb.res.Meta.RelationOrder; meta != nil {
 		lb.sub.orderByRelation = movableOrder(l.schema, meta, t)
 		manual = lb.sub.orderByRelation != nil && !l.grouped()
+		lb.sub.restQuery.Del("sort")
 	}
 	classes := map[string]halyard.Class{}
 	var secs []listSection
@@ -593,7 +606,7 @@ func (lb *listBuild) build() {
 	for _, e := range rows {
 		lb.sub.rows[e.ID] = e
 		lb.sub.order = append(lb.sub.order, e.ID)
-		block := halyard.Block{ID: e.ID, Type: vocab.TypeRecordV1, Label: orStr(e.Title, e.ID)}
+		block := halyard.Block{ID: e.ID, Type: vocab.TypeRecordV1, Label: recordTitle(lb.in, e.Title, e.ID)}
 		row := rec{Fields: make([]baseline.Field, 0, len(cols))}
 		var lk FieldLook
 		var edit []string
@@ -626,7 +639,7 @@ func (lb *listBuild) build() {
 	if len(lb.res.Data) == 0 {
 		// An empty list has no rows, not a fake one: the message goes under
 		// the table, and the page's New action creates the first row.
-		msg := orStr(l.cfg.EmptyMessage, Tf(lb.in, "No %s match.", strings.ToLower(orStr(l.def.LabelPlural, l.plural))))
+		msg := orStr(l.cfg.EmptyMessage, Tf(lb.in, "No %s match.", pluralCaption(l.def.LabelPlural, l.plural)))
 		props.Footer = joinMarkdown(msg, props.Footer)
 		lb.page.Props = props.Encode()
 	}
@@ -726,7 +739,7 @@ func toggleWritable(e *v1.Entity, c listColumn) bool {
 // key is `action:<id>`), and assign.
 func (lb *listBuild) rowActions(e *v1.Entity) []string {
 	var out []string
-	if allowed(e, "delete") {
+	if allowed(e, "delete") && lb.me.canOfferDelete(lb.l.typ, e.ID) {
 		out = append(out, "delete")
 	}
 	for _, a := range lb.l.cfg.Actions {
@@ -866,7 +879,7 @@ func (lb *listBuild) actions(cols []listColumn, manual bool) {
 			ID: "move", Label: T(lb.in, "Move"), Kind: halyard.KindSubmit,
 			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
 				Target: &halyard.Target{Selector: map[string]string{"kind": vocab.TypeGroupV1}}},
-			Props: map[string]any{"order": "manual"},
+			Props: lb.moveProps(),
 		})
 	}
 	p.Actions = append(p.Actions, lb.queryForm(cols))
@@ -888,10 +901,18 @@ func actionLabel(cfg *v1.Config, id string) string {
 	return id
 }
 
+// Keep schema namespaces out of search and empty-state labels.
+func pluralCaption(label, plural string) string {
+	if label != "" {
+		return strings.ToLower(label)
+	}
+	return strings.ToLower(humanize(plural[strings.LastIndexByte(plural, '.')+1:]))
+}
+
 // queryForm is the filter bar: search text, sort and the filter controls.
 func (lb *listBuild) queryForm(cols []listColumn) halyard.Action {
 	l, q := lb.l, lb.in.Target.Query
-	form := []formInput{{Name: "q", Label: Tf(lb.in, "Search %s", strings.ToLower(orStr(l.def.LabelPlural, l.plural))),
+	form := []formInput{{Name: "q", Label: Tf(lb.in, "Search %s", pluralCaption(l.def.LabelPlural, l.plural)),
 		Type: "text", Value: q.Get("q")}}
 	sortIn := formInput{Name: "sort", Label: T(lb.in, "Sort"), Type: "choice", Value: q.Get("sort"),
 		Choices: []choice{{Value: "", Label: T(lb.in, "Default")}}}
@@ -920,7 +941,7 @@ func (l *listDef) pinned(key string) bool {
 func (l *listDef) applyControls(rq, q url.Values, controls []filterControl) {
 	for _, fc := range controls {
 		key := orStr(fc.Relation, fc.Property)
-		if key == "" || l.pinned(key) || (fc.Relation != "" && l.named != nil) {
+		if key == "" || l.pinned(key) {
 			continue
 		}
 		values := nonEmpty(q["filter_"+key])
@@ -932,12 +953,9 @@ func (l *listDef) applyControls(rq, q url.Values, controls []filterControl) {
 	}
 }
 
-// Read the same first 100 candidates per target type as Deck, once per
+// Read bounded pages of candidates per target type, once per
 // type and in the reader's world. A failed read leaves an ID text filter.
 func (l *listDef) loadRelationOptions(ctx context.Context, in Input, controls []filterControl) {
-	if l.named != nil {
-		return
-	}
 	cache := map[string][]choice{}
 	l.relationOptions = map[string][]choice{}
 	for _, fc := range controls {
@@ -957,13 +975,12 @@ func (l *listDef) loadRelationOptions(ctx context.Context, in Input, controls []
 			}
 			if _, ok := cache[plural]; !ok {
 				cache[plural] = nil
-				path := viewAPIPath(url.Values{"per_page": {"100"}}, in.Target.Read, plural)
-				res, err := getJSON[v1.ListResponse](ctx, in.API, path)
+				rows, err := pickerRows(ctx, in, plural, url.Values{"per_page": {"100"}})
 				if err != nil {
 					continue
 				}
-				for _, e := range res.Data {
-					cache[plural] = append(cache[plural], choice{Value: e.ID, Label: orStr(e.Title, e.ID)})
+				for _, e := range rows {
+					cache[plural] = append(cache[plural], choice{Value: e.ID, Label: recordTitle(in, e.Title, e.ID)})
 				}
 			}
 			for _, c := range cache[plural] {
@@ -983,16 +1000,13 @@ func filterInputs(lang Lang, l *listDef, fcs []filterControl, q url.Values) []fo
 			continue
 		}
 		if fc.Relation != "" {
-			if l.named != nil {
-				continue
-			}
 			name := "filter_" + fc.Relation
 			input := formInput{Name: name, Label: l.label(listColumn{Relation: fc.Relation, Label: fc.Label}), Type: "text", Value: q.Get(name)}
 			if options := l.relationOptions[fc.Relation]; len(options) > 0 {
 				input.Type = "choice"
 				input.Choices = append([]choice{{Label: T(lang, "All")}}, options...)
 				if v := q.Get(name); v != "" && !slices.ContainsFunc(options, func(c choice) bool { return c.Value == v }) {
-					input.Choices = append(input.Choices, choice{Value: v, Label: v})
+					input.Choices = append(input.Choices, choice{Value: v, Label: T(lang, "Untitled")})
 				}
 			}
 			out = append(out, input)

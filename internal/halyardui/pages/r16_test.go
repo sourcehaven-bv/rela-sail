@@ -46,7 +46,7 @@ func TestSpaceScopedFormPaths(t *testing.T) {
 
 // TestCreateOutcomeFromEntityPage checks where a create from an entity page
 // goes: a duplicate opens the copy in the same space, a create from the
-// Create menu stays and selects the new row, naming it.
+// Create menu stays and selects the new row.
 func TestCreateOutcomeFromEntityPage(t *testing.T) {
 	f := r9API()
 	f.handlers["POST /api/v1/tickets"] = func(url.Values, map[string]any) (any, error) {
@@ -62,7 +62,7 @@ func TestCreateOutcomeFromEntityPage(t *testing.T) {
 		out.Intent != "replace" || out.Focus != "" || out.Choice != nil {
 		t.Fatalf("duplicate = %+v", out)
 	}
-	if len(out.Warnings) != 1 || out.Warnings[0].Detail != "Created TKT-9." {
+	if len(out.Warnings) != 0 {
 		t.Errorf("duplicate notice = %+v", out.Warnings)
 	}
 
@@ -77,7 +77,7 @@ func TestCreateOutcomeFromEntityPage(t *testing.T) {
 	}
 	cr := taskForm(t, f, testConfig(), ctx, b, create)
 	out = submit(t, ctx, cr, halyard.Submit{Action: "save", Subject: formID("save"), Values: map[string]any{"p:title": "New"}})
-	if out.Outcome != halyard.Stored || !out.Dismiss || out.To != "" || out.Focus != "c9" || len(out.Warnings) != 1 {
+	if out.Outcome != halyard.Stored || !out.Dismiss || out.To != "" || out.Focus != "c9" || len(out.Warnings) != 0 {
 		t.Errorf("create menu = %+v", out)
 	}
 }

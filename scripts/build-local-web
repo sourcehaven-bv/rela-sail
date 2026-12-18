@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Build Sail against local Halyard checkouts without changing the pinned packages.
+# Install each project's web dependencies first.
+set -euo pipefail
+web=$(cd "$(dirname "$0")/../internal/halyardui/web" && pwd)
+h=${1:?pass halyard and halyard-components paths}
+c=${2:?pass halyard-components path}
+npm --prefix "$h/ts" run build
+npm --prefix "$h/ts/lit" run build
+npm --prefix "$c/web" run build
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cp -R "$web/." "$tmp/"
+scope="$tmp/node_modules/@sourcehaven"
+for path in ts/dist ts/lit/dist; do
+  rm -rf "$scope/halyard/$path"
+  cp -R "$h/$path" "$scope/halyard/$path"
+done
+cp "$h/ts/lit/style.css" "$scope/halyard/ts/lit/"
+rm -rf "$scope/halyard-components/web/dist"
+cp -R "$c/web/dist" "$scope/halyard-components/web/dist"
+npm --prefix "$tmp" run typecheck
+npm --prefix "$tmp" run test:run
+npm --prefix "$tmp" run build
+rsync -a --delete "$tmp/dist/" "$web/dist/"

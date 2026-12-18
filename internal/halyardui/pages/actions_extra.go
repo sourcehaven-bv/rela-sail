@@ -152,7 +152,7 @@ func (ec *entityCtx) runCopy(ctx context.Context, name string, s *halyard.Submit
 	return out, nil
 }
 
-// conversionActions open the conversion page of each conversion rela
+// conversionActions request a preview of each conversion rela
 // offers on this entity.
 func (ec *entityCtx) conversionActions() []halyard.Action {
 	if ec.e.Conversions == nil {
@@ -163,9 +163,8 @@ func (ec *entityCtx) conversionActions() []halyard.Action {
 		if !c.Allowed {
 			continue
 		}
-		out = append(out, halyard.Action{Kind: halyard.KindOpen, ID: "convert:" + c.Name, Label: cmp.Or(c.Label, Tf(ec.in, "Convert to %s", c.To)),
-			Scope: halyard.Scope{Level: halyard.LevelPage}, Intent: "task",
-			To: inSpace(ec.in.Target.Space, "/convert/"+url.PathEscape(c.Name)+"/"+url.PathEscape(ec.typ)+"/"+url.PathEscape(ec.addr))})
+		out = append(out, halyard.Action{Kind: halyard.KindSubmit, ID: "convert:" + c.Name, Label: cmp.Or(c.Label, Tf(ec.in, "Convert to %s", c.To)),
+			Scope: halyard.Scope{Level: halyard.LevelPage}})
 	}
 	return out
 }
@@ -197,8 +196,13 @@ func (ec *entityCtx) exports(ctx context.Context, pb *pageBuild) {
 		})
 	}
 	pb.page.Blocks = append(pb.page.Blocks, blocks...)
-	pb.page.Markup = append(pb.page.Markup, halyard.Markup{ID: "tab:export", Kind: baseline.TypeSectionV1, Label: T(ctx, "Export"),
-		Start: blocks[0].ID, End: blocks[len(blocks)-1].ID})
+	section := halyard.Markup{ID: "tab:export", Kind: baseline.TypeSectionV1, Label: T(ctx, "Export"),
+		Start: blocks[0].ID, End: blocks[len(blocks)-1].ID}
+	if ec.in.Target.Query.Get(panelParam) == "1" {
+		section.Kind = vocab.TypeGroupV1
+		section.Props = vocab.GroupV1{Count: int64(len(blocks)), Collapsed: true}.Encode()
+	}
+	pb.page.Markup = append(pb.page.Markup, section)
 }
 
 // DownloadPrefix is the path under the Halyard base where the UI serves

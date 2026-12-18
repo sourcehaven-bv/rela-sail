@@ -241,6 +241,7 @@ func (r *Router) Build(ctx context.Context, cfg *v1.Config, t Target) (Built, er
 	if err != nil {
 		return b, err
 	}
+	routeArea(r.sailConf(), t, b.Page)
 	placeForms(ctx, t, &b)
 	r.taskIntents(cfg, &b)
 	if b.Page != nil && t.Query.Has(panelParam) {

@@ -49,6 +49,8 @@ func newNamedRead(in Input, show sailconf.Show, self string) *namedRead {
 	for _, name := range slices.Sorted(maps.Keys(q.Params)) {
 		if p := q.Params[name].Property; p != "" {
 			props[p] = name
+		} else if rel := q.Params[name].Relation; rel != "" {
+			props[rel] = name
 		}
 	}
 	return &namedRead{query: show.Query, params: show.ParamValues(), via: -1, self: self, props: props, def: q}
@@ -60,6 +62,10 @@ func newNamedRead(in Input, show sailconf.Show, self string) *namedRead {
 // override the reader's choice.
 func (n *namedRead) controls(fcs []filterControl) []filterControl {
 	return slices.DeleteFunc(fcs, func(fc filterControl) bool {
+		if fc.Relation != "" {
+			p := n.def.Params[n.props[fc.Relation]]
+			return !n.filters(fc.Relation) || p.Relation != fc.Relation || (p.Direction == "incoming") != (fc.Direction == "incoming")
+		}
 		return fc.Property != "" && !n.filters(fc.Property)
 	})
 }
@@ -71,21 +77,8 @@ func (n *namedRead) filters(prop string) bool {
 	return ok && !preset
 }
 
-// readBy makes the list read its rows through n. A query read has no order
-// of the reader's own (order: manual) and no computed groups: rela stamps
-// those on a configured list's read only. Nil n keeps the configured read.
-func (l *listDef) readBy(n *namedRead) {
-	if n == nil {
-		return
-	}
-	l.named = n
-	if l.cfg.Order == "manual" {
-		l.cfg.Order = ""
-	}
-	if l.cfg.GroupBy.Computed() {
-		l.cfg.GroupBy = nil
-	}
-}
+// readBy changes membership while retaining the configured presentation.
+func (l *listDef) readBy(n *namedRead) { l.named = n }
 
 // readBy makes the board read its cards through n; nil keeps the configured
 // read.
@@ -142,7 +135,7 @@ func replacingRead(in Input, kind, id string) *namedRead {
 // namedPassThrough are the list and board read params a query read keeps.
 var namedPassThrough = []string{
 	"page", "per_page", "per_group", "include", "field_verdicts", "comment_counts", "busy", "world", "group_by", "sort", "q",
-	"summary", "scope_page", "scope_tab", "anchor",
+	"summary", "manual_order", "presentation_list", "scope_page", "scope_tab", "anchor",
 }
 
 // apply rewrites a list or board read rq into a query read. A filter on a
@@ -209,6 +202,9 @@ func buildScreen(ctx context.Context, in Input) (Built, error) {
 	if rest != "" || sc.Replaces != "" { // a replaced view has its own address
 		return Built{}, server.ErrNotFound
 	}
+	if sc.Layout != nil {
+		return buildAreas(ctx, in, id, sc)
+	}
 	b, err := buildShow(ctx, in, sc.Show, orStr(sc.Title, id),
 		newNamedRead(in, sc.Show, EntryPath("screen", id)))
 	if err == nil {
@@ -262,12 +258,17 @@ func buildShow(ctx context.Context, in Input, show sailconf.Show, title string, 
 	}
 	id := show.Query
 	base := listDef{id: id, typ: q.EntityType, plural: def.Plural, def: def, schema: schema, named: n}
-	// Offer each unpinned property parameter once, in stable order. The
+	// Offer each unpinned property or relation once, in stable order. The
 	// query owns the parameter names, while forms use property names.
 	var controls []uiconf.FilterControl
 	for _, prop := range slices.Sorted(maps.Keys(n.props)) {
 		if n.filters(prop) {
-			controls = append(controls, uiconf.FilterControl{Property: prop})
+			param := q.Params[n.props[prop]]
+			if param.Relation != "" {
+				controls = append(controls, uiconf.FilterControl{Relation: param.Relation, Direction: param.Direction})
+			} else {
+				controls = append(controls, uiconf.FilterControl{Property: prop})
+			}
 		}
 	}
 	base.cfg.FilterControls = controls
@@ -404,7 +405,7 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 	if anchor != "" {
 		p.Facts = itemFacts(in, item.schema, sc.For, item.e, in.Sail.Facts(sc.For, id))
 	}
-	if len(p.Blocks) == 0 && p.Lens != vocab.TypeThreadV1 {
+	if len(p.Blocks) == 0 && p.Lens != vocab.TypeThreadV1 && p.Lens != vocab.TypeBoardV1 {
 		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "Nothing here"), T(ctx, "This view is empty.")))
 	}
 	tabPath := func(t v1.SidebarPageTab) string {
@@ -493,9 +494,6 @@ func screenFormSubmit(submit SubmitFunc, next string) SubmitFunc {
 			o.Dismiss = false
 			if o.To == "" {
 				o.To, o.Intent = next, "replace"
-				if o.Focus != "" {
-					o.Warnings = append(o.Warnings, halyard.Problem{Code: "info", Detail: Tf(ctx, "Created %s.", o.Focus)})
-				}
 			}
 		}
 		return o, err

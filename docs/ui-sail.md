@@ -221,11 +221,11 @@ cannot be in the menu, because it needs an item.
 
 ## Limits
 
-- A list that reads a query has no manual order and no computed groups.
+- Query lists keep computed groups and personal manual order. An ordered relation takes precedence in an anchored view.
 - Tables and boards built directly from a query offer filters for its
   property parameters, except those fixed by the screen. A configured
   presentation keeps only its eligible controls. Relation filters on
-  ordinary lists and boards read the first 100 candidates per target type.
+  lists and boards read up to 1,000 candidates per target type.
   Named queries require their own declared parameters.
 - Only sorts that the query allows are offered.
 - A board with `columns_from`, or with a column property that is not a facet of
@@ -253,8 +253,149 @@ and run `rela validate` afterwards.
 - Each page about one item becomes an item screen.
 - A list, board or page that a query or screen cannot express stays as it is. The
   command prints a note with the reason. Examples are a list with
-  `order: manual`, a board with `columns_from`, and a page with `done_when`.
+  `entity_types`, a board with `columns_from`, and a page with `done_when`.
 - The command also prints a note when a converted view changes: a sort that is no
   longer possible, a details tab that is added, icons that are left out,
   or a badge that shows the label instead of the stored value.
 - It changes nothing when it cannot edit the file, and says why.
+
+## Several views on one screen
+
+Use a layout for views that should stay live together. Each group instance
+has its own names. For a project with an `all_tickets` list, try this in
+`app.yaml`.
+
+```yaml
+ui:
+  sail:
+    version: 1
+    groups:
+      browse:
+        - id: rows
+          view: list:all_tickets
+          select: detail
+          span: {slim: 12, expanded: 5}
+        - id: detail
+          label: Ticket details
+          entity: ticket
+          span: {slim: 12, expanded: 7}
+          presentation: {slim: drill, expanded: inline}
+    screens:
+      work:
+        title: Project work
+        layout:
+          - {id: first, use: browse}
+          - {id: second, use: browse}
+    menu:
+      - {screen: work, label: Project work}
+```
+
+Opening a row in the second list targets `second.detail`. To route another
+list to the same destination, set `select: second.detail`. A detail without
+a view starts empty. Set `view: dashboard:summary` on it to give it a default
+page. With drill presentation that default stays behind a button. Open a
+specific ticket directly with
+`/screen/work?area=second.detail&selected=TKT-1`. Without `area`, the first
+entity area receives the selection.
+
+A group and each child take 1 to 12 units. The available width of the
+containing group determines the class. The classes in increasing size are
+`slim`, `compact`, `medium`, `expanded` and `wide`. Omit a span to use a full
+row. Set a group instance's own span to put two groups side by side.
+Use `view: screen:worklist` to embed a named query screen. A layout cannot
+contain another layout. A screen can have up to 30 individual areas.
+
+## Forms and steps
+
+Keep the form in `app.yaml`. For example, on a project with an enhancement
+kind, only show planning for an enhancement.
+
+```yaml
+forms:
+  guided_ticket:
+    entity_type: ticket
+    title: Guided ticket
+    body: false
+    steps:
+      - title: Summary
+        fields:
+          - property: title
+          - property: kind
+      - title: Planning
+        visible_when: "form.kind == 'enhancement'"
+        fields:
+          - property: priority
+            required_when: "form.title != ''"
+      - title: Estimate
+        fields:
+          - property: effort
+```
+
+The optional web presentation evaluates a parsed expression against the
+current draft. Other clients can show all the fields. Sail evaluates the
+rules again before submitting to rela. Conditions may only reference
+properties available on the form. A hidden input normally leaves the
+stored value alone. Use `clear_when_hidden: "yes"` to remove it or
+`clear_when_hidden: confirm` to require confirmation. If the condition
+cannot be evaluated, the input stays available and the policy cannot
+clear the stored value.
+
+An ordinary configured page with `mode: steps` can set `walk: true` on
+a list tab. The URL takes `?item=<address>`. Navigation follows the list
+scope and checks the item's position before reading it. A missing or
+inaccessible item offers a return to the first row.
+
+## Shared priority and private order
+
+For team priority, define an orderable relation on the parent and scope
+the list and board tabs to that same parent and relation. Leave the sort
+unset for relation order. A sort can replace priority in a view. Only
+edges that rela marks movable have order controls. Ordered detail sections
+offer **Move earlier** and **Move later**. The list also offers the start
+of the previous page and the end of the next page when applicable.
+
+Manual order on a standalone list belongs to that reader and list.
+Moving an item on a personal pile affects only that pile. This action is
+available on servers that return `movable` for the pile. New items go
+to the top. At the 500-item limit, your next addition removes the
+bottom item from this pile only. Moving an older task to the top keeps
+it safe from that removal. Declared piles keep their automatic order.
+
+On a relation-backed wall, drop a card on another card to create or join
+a group. The move menu provides the same destinations using a keyboard.
+Move a card to the ungrouped lane to remove the link. Creating a group
+and moving the two cards are separate writes. If a move fails, check
+the new group before retrying.
+
+## Relation lists on item pages
+
+Choose the widget for each related field under the parent entity type.
+Use the view section's `source` (the traversal's `collect_as`), so two fields
+pointing to the same entity type can use different widgets. Choose the icon
+on the linked type. For example, a task can show its owners in one row and
+its subtasks with status and due date.
+
+```yaml
+ui:
+  sail:
+    version: 1
+    types:
+      task:
+        icon: checklist
+        relations:
+          owners: inline
+          subtasks: list
+      person:
+        icon: user
+```
+
+- `inline` shows linked titles with icons and wraps them as needed.
+- `list` shows each record's fields with the link action below the records.
+- Omitting a source keeps its usual layout. Flat, headed related sections
+  with display `cards`, `list` or `table` support these choices. Nested trees
+  keep their structure.
+
+An absent or unrecognised icon falls back to a link symbol. Hover or focus
+a record to reveal unlink. Touch devices show it directly. The actions are
+available only when rela permits them. Unlink removes the relationship and
+keeps the entity.

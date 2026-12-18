@@ -3,6 +3,7 @@ package pages
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -259,4 +260,41 @@ func TestWallOfferedGroups(t *testing.T) {
 		return
 	}
 	t.Fatal("missing move")
+}
+
+func TestWallGroupOnto(t *testing.T) {
+	f := newFakeAPI()
+	f.handlers["PATCH /api/v1/tickets/T-2"] = func(url.Values, map[string]any) (any, error) { return v1.Entity{ID: "T-2"}, nil }
+	f.handlers["PATCH /api/v1/tickets/T-1"] = f.handlers["PATCH /api/v1/tickets/T-2"]
+	f.handlers["POST /api/v1/sprints"] = func(_ url.Values, body map[string]any) (any, error) {
+		if !strings.Contains(json0(body), strings.Repeat("ø", 40)+"…") {
+			t.Fatal(body)
+		}
+		return v1.Entity{ID: "Sprint"}, nil
+	}
+	schema := navSchema()
+	schema.Entities["sprint"] = v1.EntityType{Plural: "sprints", Primary: "title"}
+	b := &boardDef{listDef: listDef{schema: schema, plural: "tickets"}, rel: "in_sprint", target: "sprint", createGroup: true}
+	lane := "lane:__other__"
+	bs := &boardSubmit{api: f, b: b, partners: map[string]string{"T-2": lane}, lanes: map[string][2]string{lane: {otherLane, ""}}, rows: map[string]*rowEntity{"T-1": {ID: "T-1"}, "T-2": {ID: "T-2", Title: strings.Repeat("ø", 43)}}}
+	drop := func() *halyard.Outcome {
+		out, err := bs.submit(t.Context(), &halyard.Action{ID: "move"}, &halyard.Submit{Subject: "T-1", Target: lane, Values: map[string]any{"onto": "T-2"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	bs.linked = map[string]bool{"T-2": true}
+	if drop().Outcome != halyard.Refused || f.last("POST", "/api/v1/sprints") != nil {
+		t.Fatal("moved a card linked elsewhere")
+	}
+	delete(bs.linked, "T-2")
+	if out := drop(); out.Outcome != halyard.Stored || len(out.Warnings) > 0 || f.last("PATCH", "/api/v1/tickets/T-1") == nil || f.last("PATCH", "/api/v1/tickets/T-2") == nil {
+		t.Fatal(out)
+	}
+	delete(f.handlers, "POST /api/v1/sprints")
+	bs.lanes[lane] = [2]string{"Sprint", ""}
+	if out := drop(); out.Outcome != halyard.Stored {
+		t.Fatal(out)
+	}
 }

@@ -69,6 +69,13 @@ func TestDashboard_Page(t *testing.T) {
 
 		t.Errorf("live = %+v", b.Live)
 	}
+	peek := buildAt(t, f, cfg, "/dashboard?panel=peek").Page
+	if a := viewAction(peek, "open:row:ticket"); a == nil || a.To != "/entity/ticket/{props.key}?panel=peek" || a.Region != PeekRegion {
+		t.Errorf("flyout row = %+v", a)
+	}
+	if a := viewAction(peek, "open-page"); a == nil || a.To != "/dashboard" {
+		t.Errorf("expand dashboard = %+v", a)
+	}
 	f.errs = map[string]error{"/api/v1/_dashboard/card?card=0": &failError{}}
 	p = buildAt(t, f, cfg, "/dashboard").Page
 	if viewBlock(p, "t:0:error") == nil {

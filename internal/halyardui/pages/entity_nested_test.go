@@ -23,7 +23,7 @@ func markupByID(p *halyard.Page, id string) *halyard.Markup {
 func TestEntityPage_NestedTree(t *testing.T) {
 	f := newFakeAPI()
 	node := func(id string, kids ...v1.ViewTreeNode) v1.ViewTreeNode {
-		return v1.ViewTreeNode{Entity: v1.ViewEntity{ID: id, Title: id, Type: "ticket"}, Children: kids}
+		return v1.ViewTreeNode{Entity: v1.ViewEntity{ID: id, Title: "Ticket " + id, Type: "ticket"}, Children: kids}
 	}
 	cut := node("B", node("B1", node("B1a")), node("B2"))
 	cut.ChildCount, cut.HasMoreChildren = 5, true
@@ -61,7 +61,7 @@ func TestEntityPage_NestedTree(t *testing.T) {
 	if markupByID(p, "n:r:tree:B2") != nil || markupByID(p, "n:r:tree:B1a") != nil {
 		t.Error("a leaf below the top is a row, not a part")
 	}
-	if b := block(p, "r:tree:B1a"); b == nil || b.Label != "B1a" {
+	if b := block(p, "r:tree:B1a"); b == nil || b.Label != "Ticket B1a" {
 		t.Errorf("leaf = %+v", b)
 	}
 	if ok, code := vocab.CheckLens(p); !ok {

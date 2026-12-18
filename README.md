@@ -27,6 +27,11 @@ just build             # web client, then bin/rela-sail
 bin/rela-sail -project /path/to/project
 ```
 
+For the Atlas theme, build with `VITE_SAIL_THEME=atlas just build` (or
+`VITE_SAIL_THEME=atlas just build-postgres`). Light and dark mode still
+follow the setting in the sidebar. For the inspector changes that still
+depend on local Halyard checkouts, follow the [Atlas preview build](docs/atlas-inspector.md).
+
 The flags and environment are those of `rela-server`, for example
 `-project`, `-port`, `-bind` and `-allowed-origin`. Build with
 `-tags postgres` for a PostgreSQL-backed project.

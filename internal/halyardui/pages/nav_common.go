@@ -22,7 +22,7 @@ func sidePath(t Target) string {
 }
 
 // PeekRegion is the id of the flyout region; PeekType its type. A sidebar
-// entry with `open: flyout`, such as "Mijn taken", opens its list there.
+// entry with `open: flyout`, such as "Mijn taken", opens its list or dashboard there.
 // Navigation from it resets the screen stack.
 const (
 	PeekRegion = "peek"
@@ -103,6 +103,7 @@ func withPanel(p *halyard.Page, t Target) *halyard.Page {
 func openAsPage(l Lang, t Target) halyard.Action {
 	q := cloneQuery(t.Query)
 	q.Del(panelParam)
+	q.Del(bodyEditParam)
 	return halyard.Action{Kind: halyard.KindOpen, ID: "open-page", Label: T(l, "Open as page"),
 		Scope: halyard.Scope{Level: halyard.LevelPage}, To: queryWith(formPath(t), q)}
 }

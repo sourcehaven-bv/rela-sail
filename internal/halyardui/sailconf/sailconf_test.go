@@ -375,3 +375,89 @@ func TestDetailsPosition(t *testing.T) {
 		}
 	}
 }
+
+func TestAreaGroups(t *testing.T) {
+	const fixture = `
+lists: {all_tickets: {entity_type: ticket}}
+ui:
+  sail:
+    version: 1
+    groups:
+      browse:
+        - id: rows
+          view: list:all_tickets
+          select: detail
+          span: {slim: 12, expanded: 5}
+        - id: detail
+          label: Ticket details
+          entity: ticket
+          span: {slim: 12, expanded: 7}
+          presentation: {slim: drill, expanded: inline}
+    screens:
+      work:
+        title: Project work
+        layout:
+          - {id: first, use: browse}
+          - {id: second, use: browse}
+    menu:
+      - {screen: work, label: Project work}
+`
+	cfg, sec := parse(t, fixture)
+	if errs := validate(sec, cfg); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	c, err := Of(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	areas := c.Areas("work")
+	if len(areas) != 4 || areas[0].Target != "first.detail" || areas[2].Target != "second.detail" {
+		t.Fatalf("areas: %+v", areas)
+	}
+	if RegionID("a-b.c") == RegionID("a.b-c") {
+		t.Fatal("region collision")
+	}
+	for _, tc := range []struct{ from, to, want string }{
+		{"second, use", "first, use", "duplicate area"},
+		{"id: detail", "id: rows", "duplicate area"},
+		{"select: detail", "select: missing", "missing"},
+		{"select: detail", "select: first.detail", ""},
+		{"expanded: 5", "expanded: 13", "span.expanded"},
+		{"slim: drill", "slim: panel", "presentation.slim"},
+		{"entity: ticket", "entity: other", "destination must accept"},
+		{"use: browse", "use: unknown", "layout[0].use"},
+		{"view: list:all_tickets", "view: screen:work", "nested view"},
+		{"select: detail", "selcet: detail", "selcet"},
+	} {
+		t.Run(tc.to, func(t *testing.T) {
+			cfg, sec := parse(t, strings.Replace(fixture, tc.from, tc.to, 1))
+			got := strings.Join(validate(sec, cfg), " ")
+			if (tc.want == "" && got != "") || !strings.Contains(got, tc.want) {
+				t.Errorf("want %q got %q", tc.want, got)
+			}
+		})
+	}
+}
+
+func TestRelationWidgets(t *testing.T) {
+	cfg, sec := parse(t, queries+`
+ui:
+  sail:
+    version: 1
+    types:
+      task: {icon: checklist, relations: {owner: inline, children: list}}
+`)
+	if errs := validate(sec, cfg); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	cfg, sec = parse(t, queries+`
+ui:
+  sail:
+    version: 1
+    types:
+      task: {relations: {owner: unknown}}
+`)
+	if !strings.Contains(strings.Join(validate(sec, cfg), " "), "types.task.relations.owner") {
+		t.Fatal("bad widget accepted")
+	}
+}

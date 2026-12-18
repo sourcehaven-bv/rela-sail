@@ -1,0 +1,99 @@
+.hy-atlas .hy-lens--item {
+  /* The entity header repeats the page title. Keep its key, fields,
+     and any interactive title. Related records retain their titles. */
+  & .hy-block--record[data-hy-block="entity"] {
+    padding: 0;
+    border: 0;
+    & > .hy-block-head > span.hy-title:not([tabindex], [role], :has(a, button)) {
+      display: none;
+    }
+  }
+
+  & [data-hy-form^="form:props:"] > .hy-markup-header { display: none; }
+}
+
+/* Sail sends retained links and the search for another link separately. */
+.hy-atlas .hy-task .hy-row[data-hy-id^="form:save:r:"]:has(+ [data-hy-id^="form:save:r+:"]) {
+  margin-bottom: -4px;
+  & + .hy-row .hy-input > label {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+
+/* Let attachment cards wrap in the available panel width. */
+.hy-atlas .hy-lens--item .hy-item-section:has(> [data-hy-block^="files:"]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  & > .hy-mhead { margin: 0; padding: 0; }
+  & > .hy-attachment { align-self: flex-start; }
+}
+
+.hy-atlas .hy-lens--item [data-hy-block^="files:"] {
+  flex: 1 1 68%;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  & > .hy-text { margin: 0; color: var(--hya-label); font-size: 13px; }
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 12px;
+  & > .hy-actions { margin: 0 0 0 auto; }
+}
+
+/* Each export button already carries its format and action label. */
+.hy-atlas .hy-lens--item [data-hy-block^="export:"]:has(> .hy-block-download) > .hy-block-head {
+  display: none;
+}
+
+/* The shell already names the entity. Keep the record for action and
+   download targets, and show it if it carries e.g. a lease or face notice. */
+.hy-atlas .hy-lens--item [data-hy-block="entity"]:has(> .hy-fields > [data-field="_kind"]:only-child):not(:has(.hy-actions, .hy-has-problem, .hy-block-head a, .hy-block-head button)) {
+  display: none;
+}
+
+/* Give a standalone entity the same reading width and title hierarchy
+   as the inspector, without narrowing tabbed workspaces. */
+.hy-atlas .hy-main-area > .hy-screen:has(> .hy-page > .hy-lens--item [data-hy-block="entity"]):not(:has(.hy-tab-bar)) {
+  & > .hy-page > .hy-lens--item { max-width: 800px; margin-inline: auto; }
+  & > .hy-header {
+    max-width: calc(800px + 2 * var(--hy-gutter));
+    width: 100%;
+    margin-inline: auto;
+    padding-top: 20px;
+    & .hy-title { font-size: 24px; font-weight: 400; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+  }
+}
+
+/* The thread has the same surface before and after the first post. */
+.hy-atlas [data-hy-section="tab:comments"] {
+  --comment-inset: clamp(16px, 4cqi, 32px);
+  padding: 18px var(--comment-inset) 24px;
+  background: var(--rl-color-bg-sunken);
+  border-top: 1px solid var(--rl-color-border);
+  & > .hy-mhead {
+    justify-content: space-between;
+    margin: 0 0 14px;
+    & .hy-act { background: transparent; box-shadow: none; border-color: transparent; }
+    & .hy-act:hover { background: var(--rl-color-bg-hover); }
+  }
+  & > .hy-block--entry { margin: 0; padding: 0; border: 0; background: transparent; color: var(--hya-label); }
+  & > .hy-block--entry .hy-title { font-weight: 400; }
+}
+.hy-atlas .hy-regions-trailing [data-hy-section="tab:comments"] {
+  margin-inline: calc(-1 * var(--panel-inset));
+  padding-inline: var(--panel-inset);
+}
+
+.hy-atlas .sail-exports .hy-menu-item { display: flex; align-items: center; gap: 8px; }
+.hy-atlas .hy-screen:has(> .hy-header .sail-exports) > .hy-page [data-hy-section="tab:export"],
+.hy-atlas .hy-region:has(> .hy-region-tools .sail-exports) > .hy-region-page [data-hy-section="tab:export"],
+.hy-atlas .hy-region-header:has(.sail-exports) + .hy-region-page [data-hy-section="tab:export"] {
+  display: none;
+}

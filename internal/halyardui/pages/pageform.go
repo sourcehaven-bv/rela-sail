@@ -62,7 +62,8 @@ type formInput struct {
 	FromProp string
 	// Group is the heading of the section the input sits in, such as a
 	// wizard step. Inputs of one group are adjacent.
-	Group string
+	Group      string
+	WizardStep int
 	// GroupText opens the input's group, such as a wizard step's
 	// description. Only the group's first input gives it.
 	GroupText string
@@ -281,7 +282,7 @@ func fieldRows(parent string, spans []int, blocks []halyard.Block) []halyard.Mar
 			return &vocab.Cols{Compact: 1, Medium: width, Expanded: width, Wide: width}
 		}
 		rows = append(rows, halyard.Markup{ID: blocks[i].ID + ":row", Kind: vocab.TypeGridV1, Parent: parent,
-			Start: blocks[i].ID, End: blocks[j-1].ID, Props: vocab.GridV1{Cols: cols(12)}.Encode()})
+			Start: blocks[i].ID, End: blocks[j-1].ID, Props: vocab.GridV1{Cols: cols(12), Proportional: true}.Encode()})
 		for k := i; k < j; k++ {
 			if spans[k] > unit {
 				blocks[k].Decor = append(blocks[k].Decor, halyard.Decoration{Name: vocab.TypeColspanV1, Props: vocab.ColspanV1{Cols: cols(spans[k])}.Encode()})
@@ -308,7 +309,7 @@ func formBlocks(id, label string, v map[string]string, lead []halyard.Block, inp
 		}
 		var spans []int
 		j := i
-		for j < len(inputs) && inputs[j].Group == g {
+		for j < len(inputs) && inputs[j].Group == g && inputs[j].WizardStep == inputs[i].WizardStep {
 			blocks = append(blocks, inputBlock(id+":"+inputs[j].Name, inputs[j]))
 			spans = append(spans, inputs[j].Span)
 			j++
@@ -324,6 +325,19 @@ func formBlocks(id, label string, v map[string]string, lead []halyard.Block, inp
 	}
 	if len(blocks) == 0 {
 		return nil, nil
+	}
+	if len(inputs) > 0 && inputs[0].WizardStep > 0 {
+		var steps vocab.StepsV1
+		for _, m := range markup {
+			if m.Parent == id && m.Kind == baseline.TypeSectionV1 {
+				steps.Sections = append(steps.Sections, m.ID)
+				steps.Steps = append(steps.Steps, vocab.Step{Label: m.Label})
+			}
+		}
+		if len(steps.Steps) > 1 {
+			steps.Numbered = true
+			blocks = slices.Insert(blocks, 0, halyard.Block{ID: id + ":navigation", Type: vocab.TypeStepsV1, Label: label, Props: steps.Encode()})
+		}
 	}
 	form := halyard.Markup{ID: id, Kind: baseline.TypeFormV1, Label: label,
 		Start: blocks[0].ID, End: blocks[len(blocks)-1].ID, V: v}

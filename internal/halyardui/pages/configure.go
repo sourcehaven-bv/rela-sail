@@ -38,6 +38,7 @@ type configEditResult struct {
 // Keep just the proposed replacements. Re-read the current tree under
 // the caller's permissions on review and save, and pin both to its version.
 type configChange struct {
+	Migration         *schemaChange
 	Edit              *configEdit
 	Version, Location string
 	Values            map[string]any
@@ -227,9 +228,41 @@ func configureFile(ctx context.Context, in Input, snap configSnapshot, f configF
 	}
 	location := path(loc)
 	if tok := q.Get("review"); tok != "" {
-		return reviewConfiguration(ctx, in, tok, location, title, snap.Version, file, tree, fields, ref)
+		return reviewConfiguration(ctx, in, tok, location, title, snap, file, tree, fields, ref)
 	}
 	if _, isMap := node.(map[string]any); isMap || ref.pathKey != "" && isConfigList(node) {
+		if file == "data_entry" && configEditable(snap.Editable[f.file], []string{"ui", "sail", "screens", "work", "layout", "[]", "id"}) && layoutLocation(keys) {
+			if q.Get("op") == "layout" {
+				return designLayout(in, tree, ref, loc, snap.Version, keys), nil
+			}
+			dest := maps.Clone(loc)
+			dest.Set("op", "layout")
+			p.Actions = append(p.Actions, admNav("config:layout", T(in, "Design layout"), path(dest)))
+		}
+		if file == "schema" && len(keys) == 3 && (keys[0] == "entities" && keys[2] == "properties" || keys[0] == "types" && keys[2] == "values") && len(children) > 0 {
+			label := T(in, "Rename property")
+			if keys[0] == "types" {
+				label = T(in, "Map removed option")
+			}
+			if q.Get("op") == "migrate" {
+				return migrationForm(in, snap, tree, keys, children, loc, label), nil
+			}
+			dest := maps.Clone(loc)
+			dest.Set("op", "migrate")
+			p.Actions = append(p.Actions, admNav("config:migrate", label, path(dest)))
+		}
+		if op := authorShortcut(file, keys); op != "" {
+			if q.Get("op") == op {
+				inputs, err := authorInputs(ctx, in, tree, op, isMap)
+				if err != nil {
+					return Built{}, ReadError(err)
+				}
+				return configureStructure(in, ref, tree, title, loc, snap.Version, file, op, isMap, inputs, ""), nil
+			}
+			dest := maps.Clone(loc)
+			dest.Set("op", op)
+			p.Actions = append(p.Actions, admNav("config:author", T(in, op), path(dest)))
+		}
 		if op := configShortcut(keys); file == "data_entry" && op != "" && isMap == (len(keys) == 1) {
 			if q.Get("op") == op {
 				return guidedConfig(ctx, in, ref, tree, title, loc, snap.Version, op, keys)
@@ -308,10 +341,12 @@ func previewConfiguration(ctx context.Context, in Input, s *halyard.Submit, vers
 }
 
 func checkConfiguration(ctx context.Context, in Input, s *halyard.Submit, change configChange, summary []string, file string, tree any, loc url.Values) (*halyard.Outcome, error) {
-	version := change.Version
+	return previewDraft(ctx, in, s, change, summary, map[string]any{"base_version": change.Version, file: tree}, loc)
+}
+func previewDraft(ctx context.Context, in Input, s *halyard.Submit, change configChange, summary []string, body map[string]any, loc url.Values) (*halyard.Outcome, error) {
 	path := func(q url.Values) string { return viewPath(in.Target, q, "configure") }
 	var result configEditResult
-	if err := admPost(ctx, in, "_configure/preview", map[string]any{"base_version": version, file: tree}, &result); err != nil {
+	if err := admPost(ctx, in, "_configure/preview", body, &result); err != nil {
 		return WriteOutcome(langOf(ctx), s.Subject, err)
 	}
 	if len(result.Problems) > 0 {
@@ -332,7 +367,8 @@ func checkConfiguration(ctx context.Context, in Input, s *halyard.Submit, change
 	return &halyard.Outcome{Outcome: halyard.Stored, To: path(loc)}, nil
 }
 
-func reviewConfiguration(ctx context.Context, in Input, tok, location, title, version, file string, tree any, fields map[string]configChild, ref configChild) (Built, error) {
+func reviewConfiguration(ctx context.Context, in Input, tok, location, title string, snap configSnapshot, file string, tree any, fields map[string]configChild, ref configChild) (Built, error) {
+	version := snap.Version
 	change, ok := configReviews.get(principalOf(ctx), tok)
 	if !ok || change.Location != location || change.Version != version {
 		p := admNoticePage(title, T(in, "Reload the configuration and try again."))
@@ -351,12 +387,20 @@ func reviewConfiguration(ctx context.Context, in Input, tok, location, title, ve
 		}
 		c.pair[c.index] = v
 	}
+	body := map[string]any{"base_version": version, file: tree}
+	if change.Migration != nil {
+		var ok bool
+		body, _, ok = change.Migration.draft(snap, tree)
+		if !ok {
+			return Built{}, server.ErrNotFound
+		}
+	}
 	p := entryPage(title, "changes", T(in, "Review changes"), change.Summary, nil)
 	p.Actions = []halyard.Action{admNav("cancel", T(in, "Cancel"), location),
 		{ID: "save", Label: T(in, "Save"), Weight: "main", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage}}}
 	return Built{Page: p, Submit: func(ctx context.Context, _ *halyard.Action, s *halyard.Submit) (*halyard.Outcome, error) {
 		var result configEditResult
-		if err := admPost(ctx, in, "_configure/save", map[string]any{"base_version": version, file: tree}, &result); err != nil {
+		if err := admPost(ctx, in, "_configure/save", body, &result); err != nil {
 			return WriteOutcome(langOf(ctx), s.Subject, err)
 		}
 		if !result.Saved {

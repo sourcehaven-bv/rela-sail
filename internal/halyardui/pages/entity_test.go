@@ -162,6 +162,7 @@ func testView(e v1.Entity) v1.ViewResponse {
 
 func newFakeAPI() *entityFakeAPI {
 	f := &entityFakeAPI{schema: testSchema(), handlers: map[string]func(url.Values, map[string]any) (any, error){}}
+	f.handlers["GET /api/v1/_me"] = func(url.Values, map[string]any) (any, error) { return meResponse{User: "ann"}, nil }
 	f.handlers["GET /api/v1/_views/ticket/TKT-1"] = func(url.Values, map[string]any) (any, error) {
 		return testView(testEntity()), nil
 	}
@@ -723,7 +724,13 @@ func TestEntityPage_SectionsChangesNotice(t *testing.T) {
 	p := entityBuild(t, f, testConfig(), context.Background(), "/entity/ticket/TKT-1").Page
 	var labels []string
 	for _, m := range contentMarkup(p) {
-		if m.Kind == baseline.TypeSectionV1 {
+		if m.ID == "tab:changes" {
+			group, _, _ := vocab.DecodeGroupV1(m.Props)
+			if m.Kind != vocab.TypeGroupV1 || !group.Collapsed || group.Count != 3 {
+				t.Errorf("expected three changes collapsed by default, got %+v", m)
+			}
+		}
+		if m.Kind == baseline.TypeSectionV1 || m.ID == "tab:changes" {
 			labels = append(labels, m.Label)
 		}
 	}
@@ -817,5 +824,66 @@ func TestEntityPage_EmptyDescription(t *testing.T) {
 	}
 	if actionByID(p, actQuote) != nil {
 		t.Error("an empty body offers quotes")
+	}
+}
+
+func TestInspectorBodyEditor(t *testing.T) {
+	f := newFakeAPI()
+	ctx := WithPrincipal(context.Background(), "user:ann")
+	cfg := testConfig()
+	const path = "/entity/ticket/TKT-1?panel=1"
+	view := entityBuild(t, f, cfg, ctx, path)
+	edit := actionByID(view.Page, "body")
+	if edit == nil || edit.Kind != halyard.KindOpen || edit.Intent == "task" || edit.Props["icon"] != "edit" {
+		t.Fatalf("pencil = %+v", edit)
+	}
+	b := entityBuild(t, f, cfg, ctx, edit.To)
+	if block(b.Page, bodyBlock) != nil || block(b.Page, "form:body:content") == nil || actionByID(b.Page, "body").Form != "form:body" {
+		t.Fatal("expected a single inline form in place of the body")
+	}
+	cancel := submit(t, ctx, b, halyard.Submit{Action: "cancel-body", Subject: "form:body"})
+	if cancel.To != path || cancel.Intent != "replace" || f.last("PATCH", "/api/v1/tickets/TKT-1") != nil {
+		t.Fatalf("cancel = %+v", cancel)
+	}
+	s := halyard.Submit{Action: "body", Subject: "form:body", Values: map[string]any{"content": "# Updated"}, Preconditions: map[string]string{"content": ""}}
+	if out := submit(t, ctx, b, s); out.Outcome != halyard.Refused || out.To != "" {
+		t.Fatalf("stale = %+v", out)
+	}
+	s.Preconditions["content"] = "vc"
+	if out := submit(t, ctx, b, s); out.Outcome != halyard.Stored || out.To != path || out.Intent != "replace" {
+		t.Fatalf("save = %+v", out)
+	}
+}
+
+func TestCommentAuthor(t *testing.T) {
+	ctx := context.Background()
+	ec := entityCtx{schema: &v1.Schema{Entities: map[string]v1.EntityType{
+		"person": {Plural: "people", IDPrefix: "P-", IDPrefixes: []string{"OLD-"}},
+	}}}
+	ec.in.Reads = itemAPI{item: &v1.Entity{ID: "P-1", Title: "Ann"}}
+	if got := ec.commentAuthor(ctx, "P-1"); got != "Ann" {
+		t.Errorf("author = %q", got)
+	}
+	ec.in.Reads = itemAPI{}
+	if got := ec.commentAuthor(ctx, "OLD-2"); got != "unknown" {
+		t.Errorf("unavailable author = %q", got)
+	}
+	if got := ec.commentAuthor(ctx, "Ann"); got != "Ann" {
+		t.Errorf("plain author = %q", got)
+	}
+}
+
+func TestOwnPersonHasNoDelete(t *testing.T) {
+	f := newFakeAPI()
+	f.handlers["GET /api/v1/_me"] = func(url.Values, map[string]any) (any, error) {
+		return map[string]any{"person": map[string]string{"type": "ticket", "id": "TKT-1"}}, nil
+	}
+	ctx := context.Background()
+	b := entityBuild(t, f, testConfig(), ctx, "/entity/ticket/TKT-1")
+	if actionByID(b.Page, "delete") != nil {
+		t.Fatal("own person offers delete")
+	}
+	if out := submit(t, ctx, b, halyard.Submit{Action: "delete"}); out.Outcome != halyard.Refused || f.last("DELETE", "") != nil {
+		t.Fatalf("self delete = %+v", out)
 	}
 }

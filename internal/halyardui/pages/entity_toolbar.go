@@ -19,6 +19,18 @@ import (
 // actionKeyPrefix marks a configured action in an entity's `_actions`.
 const actionKeyPrefix = "action:"
 
+// Deleting the principal's person can revoke the permission needed for
+// Undo. Keep this destructive shortcut off both the detail and list pages.
+func currentPerson(ctx context.Context, api API) *meResponse {
+	me, _ := getJSON[meResponse](ctx, api, "/api/v1/_me")
+	return me
+}
+
+func (me *meResponse) canOfferDelete(typ, id string) bool {
+	// If the account lookup failed, wait for a successful read.
+	return me != nil && (me.Person == nil || me.Person.Type != typ || me.Person.ID != id)
+}
+
 // toolbar adds the page actions of the entity page, in the SPA's order:
 // commands, configured actions, copies, conversions, Edit, History-free
 // extras, Export, Duplicate, Delete, then prev and next and help.
@@ -43,14 +55,13 @@ func (ec *entityCtx) toolbar(ctx context.Context, pb *pageBuild) {
 			Scope: halyard.Scope{Level: halyard.LevelPage},
 			To:    inSpace(ec.in.Target.Space, "/history/"+url.PathEscape(ec.typ)+"/"+url.PathEscape(ec.addr))})
 	}
-	ec.exports(ctx, pb)
 	if !ec.past {
 		if sideErr != nil || (side.PilesAvailable && side.HeaderButtons.AddToPile) {
 			p.Actions = append(p.Actions, ec.pileAction(ctx))
 		}
 		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "duplicate", Label: T(ctx, "Duplicate"),
 			Scope: halyard.Scope{Level: halyard.LevelPage}, To: ec.duplicateTarget(), Intent: "task"})
-		if ec.e.Actions["delete"] {
+		if ec.e.Actions["delete"] && currentPerson(ctx, ec.in.API).canOfferDelete(ec.typ, ec.e.ID) {
 			p.Actions = append(p.Actions, halyard.Action{ID: "delete", Label: T(ctx, "Delete"), Key: "Delete",
 				Weight: "danger", Confirm: T(ctx, "Delete this item?"), Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit})
 		}

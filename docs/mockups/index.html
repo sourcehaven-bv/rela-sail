@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="nl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas · Relaties</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#252831;--muted:#697186;--line:#e1e5ef;--blue:#376bc8;--wash:#edf3ff;--bg:#f4f5f8}
+body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input,a{font:inherit;color:inherit}button,a{cursor:pointer}button{border:none;background:none;padding:0}
+a{text-decoration:none}button:hover,a:hover{color:var(--blue);background:var(--wash)}
+:focus-visible{outline:2px solid #6696f5;outline-offset:2px}
+svg{width:16px;height:16px;flex:none;vertical-align:middle}
+header{background:white;border-bottom:1px solid var(--line)}
+nav,.bar,.who,.value,.token,.identity,.intro,.summary,.option,.picker,.brand{display:flex;align-items:center;gap:8px}
+nav,main{max-width:1480px;margin:auto;padding:0 32px}
+nav{min-height:66px;gap:22px;flex-wrap:wrap}
+.brand{font-size:16px;font-weight:600;margin-right:12px}
+.brand svg{height:20px;width:20px}
+nav a,.reset,.action,.summary{padding:7px 12px;border-radius:6px;font-weight:500}
+nav a{color:var(--muted)}
+nav a[aria-current]{background:var(--wash);color:var(--blue)}
+.reset{margin-left:auto;color:var(--muted);font-size:13px}
+.intro{justify-content:space-between;margin:24px 0 20px;align-items:baseline;flex-wrap:wrap}
+h1,h2,h3,p{margin:0}h1{font-size:20px;font-weight:550;letter-spacing:-.4px}
+.intro p,.label,.muted,.type,.counter,.empty{color:var(--muted)}
+.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding-bottom:110px}
+.caption{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);font-weight:550;margin-bottom:8px}
+.sheet{background:white;border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 6px #1f376005;min-height:560px}
+.bar{border-bottom:1px solid var(--line);min-height:49px;gap:20px;color:var(--muted);padding:0 30px}
+.bar strong{font-size:17px;font-weight:500;color:var(--ink)}
+.push{margin-left:auto}
+.content{padding:22px 30px 28px}
+h2{font-size:23px;letter-spacing:-.6px;font-weight:450;line-height:1.4;margin-bottom:17px}
+.property,.inline{display:grid;grid-template-columns:144px minmax(0,1fr);align-items:center;min-height:42px;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:#c78d1b;margin:0 3px}
+.section{border-top:1px solid var(--line);margin:18px 0 0;padding-top:16px}
+h3{font-size:14px;font-weight:550}
+.action{color:var(--blue);font-size:13px;padding:5px 7px;display:inline-flex;align-items:center;gap:5px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field,.edit .label{font-size:12px;font-weight:500;color:var(--muted)}
+.field:first-child{grid-column:1/-1}
+.box,.well,.picker{border:1px solid #dce1ed;border-radius:5px;background:white}
+.box{padding:7px 11px;font-size:14px;font-weight:400;color:var(--ink);margin-top:5px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.box svg{color:var(--muted)}
+.who,.value,.identity{min-width:0}
+.who{flex:1}
+.name{overflow-wrap:anywhere;line-height:1.4}
+.avatar,.badge{display:inline-grid;place-items:center;flex:none;height:25px;width:25px;background:#eef1f7;color:#69758c;border-radius:6px}
+.avatar{border-radius:50%;font-size:10px;font-weight:600;color:#366aaf;background:#deebff}
+.extra .avatar{background:#e5f4ed;color:#267458}
+.icon{display:inline-grid;place-items:center;flex:none;color:var(--muted);height:28px;width:28px;border-radius:5px}
+.icon svg{width:15px;height:15px}
+.empty{font-size:13px}
+.row{position:relative}
+.inline{padding:5px 0;min-height:48px}
+.inline .value{gap:4px;flex-wrap:wrap}
+.inline .identity{gap:6px;max-width:100%}
+.inline .identity+.identity{margin-left:7px}
+.inline .badge{background:none;width:19px}
+.inline .name{color:var(--blue)}
+.edit .inline{grid-template-columns:132px minmax(0,1fr)}
+.edit .inline .label{font-size:13px}
+.edit .inline .value{border-bottom:1px solid var(--line);padding:4px 0}
+.edit .inline .identity{margin:0;gap:4px}
+.cloud{margin-top:15px}
+.cloud .value{flex-wrap:wrap;gap:6px;margin-top:5px}
+.cloud .label{font-size:12px;font-weight:500}
+.token{min-height:30px;max-width:100%;padding:3px 9px 3px 5px;background:#f1f4f9;border-radius:6px;gap:6px}
+.token .avatar,.token .badge{width:21px;height:21px}
+.token .badge{background:none}
+.token .icon{width:20px;height:20px;margin-right:-5px}
+.cloud .add{border:1px dashed #c9d1e1;border-radius:6px;height:30px}
+.edit .cloud .value{border:1px solid var(--line);padding:5px;border-radius:5px}
+.cloud .action{color:var(--muted)}
+.table{border:1px solid var(--line);border-radius:7px;margin-top:14px}
+.table .row{padding:12px 14px;display:grid;grid-template-columns:132px minmax(0,1fr);gap:10px;align-items:start}
+.table .label{font-size:13px;padding-top:4px}
+.table .row+.row,.list .identity+.identity{border-top:1px solid var(--line)}
+.list .identity{padding:5px 0}
+.list .identity:first-child{padding-top:0}
+.list .avatar,.list .badge{width:32px;height:32px}
+.type{font-size:12px;display:block;margin-top:1px}
+.list .icon,.list .action{margin-left:auto}
+.list .value{justify-content:space-between}
+.state{background:#e3f5e9;color:#287847;padding:2px 7px;border-radius:4px;font-size:11px}
+.stack{display:flex;align-items:center}
+.stack .avatar,.stack .badge{width:31px;height:31px;border:2px solid white;margin-left:-6px}
+.stack :first-child{margin-left:0}
+.summary{width:100%;border:1px solid var(--line);padding:12px 14px;margin-top:10px;text-align:left;gap:12px}
+.summary small{color:var(--muted);font-weight:400;display:block;margin-top:2px}
+.summary .action{white-space:nowrap;margin-left:auto}
+.summary .badge{border-radius:50%}
+.manage{background:#fafbfe;border:1px solid var(--line);padding:14px 18px;border-radius:7px;margin-top:12px}
+.manage .row+.row{margin-top:12px}
+.manage .label{font-size:12px;font-weight:500;display:block;margin-bottom:4px}
+.manage .identity{background:white;padding:7px 10px;border:1px solid var(--line);border-radius:5px;margin:4px 0}
+.manage .identity .icon{margin-left:auto}
+.manage .action{padding-left:0}
+.note{font-size:12px;color:var(--muted);margin:14px 0 0}
+.picker{padding:8px 10px;gap:7px;color:var(--muted)}
+input{min-width:0;flex:1;border:0;background:transparent;color:var(--ink)}
+dialog{border:1px solid var(--line);border-radius:10px;padding:18px;width:min(410px,94vw);color:var(--ink);box-shadow:0 12px 60px #10245224}
+dialog::backdrop{background:#17243938}
+dialog h3{margin-bottom:12px;font-size:16px}
+.option{width:100%;padding:9px 6px;text-align:left;border-radius:5px}
+.option:first-child{margin-top:8px}
+@media(max-width:1100px){nav,main{padding-inline:18px}.columns{gap:14px}.content{padding:20px}.inline,.edit .inline,.table .row,.property{grid-template-columns:110px minmax(0,1fr)}nav{gap:6px;padding-block:10px}}
+@media(max-width:920px){.columns{grid-template-columns:1fr}.sheet{min-height:0}main{max-width:740px}.brand{width:100%}nav a{padding:6px 9px}.intro{margin:18px 0}.reset{margin-left:0}}
+@media(max-width:520px){main,nav{padding-inline:12px}.content,.bar{padding-inline:16px}.inline,.edit .inline,.table .row{grid-template-columns:1fr;gap:4px}.fields{grid-template-columns:1fr}.inline .label{font-size:12px}.summary{flex-wrap:wrap}.bar{gap:14px}.state{display:none}.table .row{padding:10px}.brand{display:none}h2{font-size:20px}}
+</style>
+<header><nav><span class="brand"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><path d="M15 11v8m-4-4h8"/></svg>Atlas</span>
+<a href="#a">A · In regels</a><a href="#b">B · Labels</a><a href="#c">C · Lijst</a><a href="#d">D · Samenvatting</a>
+<button class="reset" id="reset">Voorbeeld herstellen</button></nav></header>
+<main id="stage"></main>
+<dialog id="pick" aria-labelledby="pickTitle"><div class="value"><h3 id="pickTitle"></h3><button class="icon push" id="close" aria-label="Sluiten">✕</button></div><div class="picker"><span id="glass"></span><input id="query" placeholder="Zoeken…" aria-label="Zoeken"></div><div id="options"></div></dialog>
+<script>
+const paths={
+ down:'M6 9l6 6 6-6', up:'M6 15l6-6 6 6', close:'M6 6l12 12M6 18L18 6',plus:'M5 12h14M12 5v14',
+ more:'M5 12h.2M12 12h.2M19 12h.2', expand:'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6',
+ chat:'M4 4h16v13H9l-5 4z',clip:'M19 11l-8 8a5 5 0 0 1-7-7L14 2a3.5 3.5 0 0 1 5 5L9 17a2 2 0 0 1-3-3l9-9',
+ folder:'M3 5h7l2 3h9v12H3z', building:'M3 21h18M6 21V3h12v18M10 7h.5M14 7h.5M10 11h.5M14 11h.5M10 15h.5M14 15h.5',
+ repeat:'M20 9V6H5l3-3M5 6l3 3M4 15v3h15l-3 3M19 18l-3-3', task:'M3 3h18v18H3zM7 12l3 3 7-7',
+ date:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6'
+}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(k==='more'?3.5:1.7)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
+const data=[
+ ['Toegewezen aan','Persoon','user',['Demo Gebruiker','Noor de Vries','Sanne Bakker','Joost Visser']],
+ ['Valt onder','Verantwoordelijkheidsgebied','folder',['Accountmanagement','Informatiebeveiliging','Klantcontact']],
+ ['Gaat over','Organisatie','building',['GGD Hollands Noorden','GGD Zaanstreek-Waterland','GGD Amsterdam']],
+ ['Wordt geïnitieerd door','Periodieke taak','repeat',['Check-in GGD Hollands Noorden','Jaarlijkse evaluatie']],
+ ['Subtaken','Taak','task',['Verslag delen','Planning afstemmen','Acties opvolgen']]
+]
+const titles=[['Relaties als eigenschappen','Dezelfde uitlijning als status en datum. Voeg iets toe met het plusje.'],['Relaties als labels','Elk gekoppeld item krijgt een eigen label. Probeer meerdere personen.'],['Relaties met context','Bekijk per item het type en de status. Lege groepen blijven zichtbaar.'],['Alleen de hoofdzaak','Toon de eigenaar direct en beheer de overige relaties op één plek.']]
+const $=id=>document.getElementById(id)
+let selected,mode,expanded=false,current
+const title='Check-in GGD Hollands Noorden 2026-12-10'
+function reset(){selected=[[0,1],[0],[0],[0],[]];expanded=false;draw()}
+function badge(i,j){
+ const [,,k,n]=data[i]
+ return k==='user'?'<span class="avatar">'+n[j].split(' ').map(x=>x[0]).slice(0,1)+n[j].split(' ').at(-1)[0]+'</span>':'<span class="badge">'+icon(k)+'</span>'
+}
+function add(i,words=false){
+ const label=data[i][0]+' toevoegen'
+ return '<button class="'+(words?'action':'icon')+' add" data-add="'+i+'" title="'+label+'" aria-label="'+label+'">'+icon('plus')+(words?'Toevoegen':'')+'</button>'
+}
+function item(i,j,edit,kind){
+ const [,type,,names]=data[i], name=names[j], state=['','','Klant','Actief','Todo'][i]
+ const del='<button class="icon" data-remove="'+i+','+j+'" aria-label="'+name+' ontkoppelen" title="Ontkoppelen">'+icon('close')+'</button>'
+ return '<div class="'+(kind==='cloud'?'token':'identity')+(j?' extra':'')+'">'+badge(i,j)+'<div class="name">'+name+(kind==='table'?'<small class="type">'+type+'</small>':'')+'</div>'+(kind==='table'&&state?'<span class="state">'+state+'</span>':'')+(edit?del:'')+'</div>'
+}
+function row(i,edit,kind){
+ const ids=selected[i],name=data[i][0]
+ const items=ids.map(j=>item(i,j,edit,kind)).join('')
+ const label='<div class="label">'+name+'</div>'
+ let html
+ if(kind==='table')html='<div class="list">'+items+'<div class="value">'+(!ids.length?'<span class="empty">Geen</span>':'')+add(i,true)+'</div></div>'
+ else if(kind==='manage')html=items+add(i,true)
+ else html='<div class="value">'+(items||'<span class="empty">Geen</span>')+'<span class="push"></span>'+add(i,!ids.length||kind==='cloud'&&edit)+'</div>'
+ return '<div class="row '+(kind==='table'||kind==='manage'?'':kind)+'">'+label+html+'</div>'
+}
+function relations(edit){
+ if(mode<3){
+  const k=['inline','cloud','table'][mode]
+  return '<div class="'+(mode===2?'table':'')+'">'+data.map((_,i)=>row(i,edit,k)).join('')+'</div>'
+ }
+ const rest=selected.slice(1).flatMap((ids,i)=>ids.map(j=>[i+1,j]))
+ const summary='<button class="summary" data-expand aria-expanded="'+expanded+'"><span class="stack">'+rest.slice(0,3).map(([i,j])=>badge(i,j)).join('')+'</span><span>'+rest.length+' overige relaties<small>'+rest.slice(0,2).map(([i,j])=>data[i][3][j]).join(' · ')+(rest.length>2?' +'+(rest.length-2):'')+'</small></span><span class="action">'+(expanded?'Sluiten':'Beheren')+icon(expanded?'up':'down')+'</span></button>'
+ return row(0,edit,'cloud')+(edit||expanded?(!edit?summary:'')+'<div class="manage">'+data.slice(1).map((_,i)=>row(i+1,true,'manage')).join('')+'</div>':summary)
+}
+function pane(edit){
+ let bar=edit?icon('close')+'<strong>Pas ISMS-taak aan</strong>':icon('down')+icon('up')+'<span class="push"></span>'+['chat','clip','expand','more','close'].map(icon).join('')
+ let head=edit?'<div class="fields">'+[['Titel *',title],['Status *','Wachten','down'],['Vervaldatum','10-12-2026','date']].map(([l,v,k])=>'<div class="field">'+l+'<div class="box">'+v+(k?icon(k):'')+'</div></div>').join('')+'</div>':'<h2>'+title+'</h2><div class="property"><span class="label">Status</span><span class="value"><i class="dot"></i>Wachten'+icon('down')+'</span></div><div class="property"><span class="label">Vervaldatum</span><span class="value">10-12-2026<span class="push"></span>'+icon('date')+'</span></div>'
+ return '<section class="'+(edit?'edit':'detail')+'"><div class="caption">'+(edit?'Bewerken':'Detailpaneel')+'</div><div class="sheet"><div class="bar">'+bar+'</div><div class="content">'+head+'<div class="section"><h3>Relaties</h3>'+relations(edit)+'</div></div></div></section>'
+}
+function draw(){
+ mode=Math.max(0,['#a','#b','#c','#d'].indexOf(location.hash))
+ document.querySelectorAll('nav a').forEach((a,i)=>i===mode?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
+ $('stage').innerHTML='<div class="intro"><h1>'+titles[mode][0]+'</h1><p>'+titles[mode][1]+'</p></div><div class="columns">'+pane(false)+pane(true)+'</div>'
+}
+function choices(){
+ const q=$('query').value.toLowerCase()
+ $('options').innerHTML=data[current][3].map((n,j)=>selected[current].includes(j)||!n.toLowerCase().includes(q)?'':'<button class="option" data-pick="'+j+'">'+badge(current,j)+n+'</button>').join('')||'<p class="note">Geen andere resultaten</p>'
+}
+function refresh(i){draw();document.querySelector('.edit [data-add="'+i+'"]')?.focus({preventScroll:true})}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return
+ const d=b.dataset
+ if('add' in d){current=+d.add;$('pickTitle').textContent=data[current][0];$('query').value='';choices();$('pick').showModal();$('query').focus()}
+ if('pick' in d){selected[current].push(+d.pick);$('pick').close();refresh(current)}
+ if('remove' in d){const [i,j]=d.remove.split(',').map(Number);selected[i]=selected[i].filter(k=>k!==j);refresh(i)}
+ if('expand' in d){expanded=!expanded;draw();document.querySelector('[data-expand]').focus({preventScroll:true})}
+})
+$('glass').innerHTML=icon('search')
+$('query').oninput=choices
+$('close').onclick=()=>$('pick').close()
+$('reset').onclick=reset
+window.onhashchange=()=>{expanded=false;draw()}
+reset()
+</script>
+</html>

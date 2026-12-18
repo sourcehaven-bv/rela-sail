@@ -162,3 +162,52 @@ func (bs *boardSubmit) addGroup(ctx context.Context, s *halyard.Submit) (*halyar
 	}
 	return Stored(s.Subject, res.Warnings), nil
 }
+
+// groupOnto uses the rebuilt board to resolve membership and permissions.
+// A card in an unoffered group can appear in Other but is never a partner.
+func (bs *boardSubmit) groupOnto(ctx context.Context, s *halyard.Submit) (*halyard.Outcome, error) {
+	id, _ := s.Values["onto"].(string)
+	card, partner := bs.rows[s.Subject], bs.rows[id]
+	dest, ok := bs.lanes[s.Target]
+	if !ok || len(s.Subjects) > 0 || s.Values["before"] != nil || card == nil || partner == nil || id == s.Subject || bs.partners[id] != s.Target || !allowed(card, "update") {
+		return unknownSubject(langOf(ctx), s.Subject), nil
+	}
+	if dest[0] != otherLane {
+		if bs.partners[s.Subject] == s.Target {
+			return Stored(s.Subject, nil), nil
+		}
+		return bs.moveRelation(ctx, s, card, dest[0])
+	}
+	b := bs.b
+	if !b.createGroup || !allowed(partner, "update") || bs.linked[id] || len(partner.Relations[b.rel]) != 0 {
+		return unknownSubject(langOf(ctx), id), nil
+	}
+	def := b.schema.Entities[b.target]
+	title := []rune(orStr(strProp(partner.Properties[b.board.CardTitle]), orStr(partner.Title, id)))
+	if len(title) > 40 {
+		title = append(title[:40], '…')
+	}
+	body := createBody{Properties: map[string]any{}, Relations: b.groupLinks, World: bs.world}
+	if def.Primary != "" {
+		body.Properties[def.Primary] = string(title)
+	}
+	var group rowEntity
+	if err := bs.api.Do(ctx, http.MethodPost, apiPath(nil, def.Plural), body, &group); err != nil {
+		return WriteOutcome(langOf(ctx), s.Subject, err)
+	}
+	out := Stored(s.Subject, group.Warnings)
+	// Link the partner first. On retry it is now an existing group.
+	for _, e := range []*rowEntity{partner, card} {
+		var moved *halyard.Outcome
+		var err error
+		if group.ID != "" {
+			moved, err = bs.moveRelation(ctx, s, e, group.ID)
+		}
+		if err != nil || moved == nil || moved.Outcome != halyard.Stored {
+			out.Warnings = append(out.Warnings, halyard.Problem{Code: "group_incomplete", Subject: s.Subject, Detail: T(ctx, "The group was created, but some cards could not be moved. Check the group before retrying.")})
+			break
+		}
+		out.Warnings = append(out.Warnings, moved.Warnings...)
+	}
+	return out, nil
+}

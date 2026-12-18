@@ -306,7 +306,7 @@ func TestQuick(t *testing.T) {
 	}
 	out := submit(t, ctx, b, halyard.Submit{Action: "save", Subject: formID("save"),
 		Values: map[string]any{"p:title": "Q"}})
-	if out.Outcome != halyard.Stored || out.To != "/quick" {
+	if out.Outcome != halyard.Stored || out.To != "/quick" || len(out.Warnings) != 0 {
 		t.Errorf("quick save = %+v", out)
 	}
 }
@@ -319,13 +319,18 @@ func TestHelpAndConvert(t *testing.T) {
 	f.handlers["POST /api/v1/_conversions/tobug"] = func(_ url.Values, body map[string]any) (any, error) {
 		return map[string]any{"entity_id": "c9"}, nil
 	}
-	ctx := context.Background()
+	ctx := WithPrincipal(context.Background(), "user:ann")
 	h := entityBuild(t, f, nil, ctx, "/help/ticket")
 	tx, _, _ := vocab.DecodeTextV1(contentBlocks(h.Page)[0].Props)
 	if !strings.Contains(tx.Markdown, "Work to do.") || !strings.Contains(tx.Markdown, "To do") {
 		t.Errorf("help = %q", tx.Markdown)
 	}
-	c := formBuild(t, f, nil, ctx, "/convert/tobug/ticket/TKT-1")
+	entity := entityBuild(t, f, nil, ctx, "/entity/ticket/TKT-1")
+	preview := submit(t, ctx, entity, halyard.Submit{Action: "convert:tobug"})
+	if preview.Intent != "task" || !strings.HasPrefix(preview.To, "/convert/tobug/ticket/TKT-1?preview=") {
+		t.Fatalf("preview = %+v", preview)
+	}
+	c := formBuild(t, f, nil, ctx, preview.To)
 	conv := formAct(c, "convert")
 	if conv == nil || input(conv, "p:title") == nil || input(conv, "confirm") != nil ||
 		conv.Weight != "danger" || !strings.Contains(conv.Confirm, "parent") {
@@ -388,7 +393,7 @@ func TestFormTasks(t *testing.T) {
 	out = submit(t, ctx, d, halyard.Submit{Action: "save", Subject: formID("save"), Values: map[string]any{"p:title": "Copy"}})
 	// A duplicate opens the copy (R16).
 	if out.Outcome != halyard.Stored || !out.Dismiss || out.To != "/entity/ticket/TKT-9" ||
-		len(out.Warnings) != 1 || out.Warnings[0].Code != "info" {
+		len(out.Warnings) != 0 {
 		t.Errorf("duplicate submit = %+v", out)
 	}
 
@@ -537,5 +542,38 @@ func TestPickerPages(t *testing.T) {
 		if len(b.Page.Blocks) != 2 || b.Page.Blocks[1].ID != "ticket:T-2" {
 			t.Fatal(path, b.Page.Blocks)
 		}
+	}
+}
+
+func TestEditRelationSnapshot(t *testing.T) {
+	f := newFakeAPI()
+	ctx := context.Background()
+	f.handlers["GET /api/v1/tickets/TKT-1"] = func(url.Values, map[string]any) (any, error) {
+		e := testEntity()
+		e.Versions.Relations = "both"
+		return e, nil
+	}
+	f.handlers["GET /api/v1/tickets/TKT-1/relations"] = func(url.Values, map[string]any) (any, error) {
+		return map[string][]relTarget{"affects": {{Type: "concept", ID: "c1"}, {Type: "concept", ID: "c2"}}}, nil
+	}
+	b := formBuild(t, f, testConfig(), ctx, "/form/edit_ticket/TKT-1")
+	v := markupByID(b.Page, formID("save")).V
+	if v["r:affects"] != "both" || v["r+:affects"] != "both" {
+		t.Fatalf("relation versions = %v", v)
+	}
+	s := halyard.Submit{Action: "save", Subject: formID("save"), Values: map[string]any{"p:title": "New", "r:affects": []any{"concept:c1"}}}
+	for _, token := range []string{"one", ""} {
+		s.Preconditions = map[string]string{"r:affects": token}
+		out := submit(t, ctx, b, s)
+		if len(out.Refused) == 0 || out.Refused[0].Code != halyard.CodeStale || f.last("PATCH", "") != nil {
+			t.Fatalf("stale edit = %+v", out)
+		}
+	}
+	s.Preconditions = v
+	out := submit(t, ctx, b, s)
+	c := f.last("PATCH", "/api/v1/tickets/TKT-1")
+	if out.Outcome != halyard.Stored || c == nil || !strings.Contains(json0(c.body["preconditions"]), `"relations":"both"`) ||
+		json0(c.body["relations"]) != `{"affects":{"remove":[{"id":"c2","type":"concept"}]}}` {
+		t.Fatalf("explicit removal = %+v, %+v", out, c)
 	}
 }

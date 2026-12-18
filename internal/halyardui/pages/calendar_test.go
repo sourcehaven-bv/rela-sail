@@ -153,7 +153,7 @@ func TestCalendar_RelationFields(t *testing.T) {
 			got = fl.Value
 		}
 	}
-	if got != "Ann, P-9" || !strings.Contains(f.calls[0], "include=%2A") {
+	if got != "Ann, Untitled" || !strings.Contains(f.calls[0], "include=%2A") {
 		t.Errorf("owner = %q, read %s", got, f.calls[0])
 	}
 }

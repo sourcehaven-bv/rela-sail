@@ -438,3 +438,26 @@ ui:
 		})
 	}
 }
+
+func TestRelationWidgets(t *testing.T) {
+	cfg, sec := parse(t, queries+`
+ui:
+  sail:
+    version: 1
+    types:
+      task: {icon: checklist, relations: {owner: inline, children: list}}
+`)
+	if errs := validate(sec, cfg); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	cfg, sec = parse(t, queries+`
+ui:
+  sail:
+    version: 1
+    types:
+      task: {relations: {owner: unknown}}
+`)
+	if !strings.Contains(strings.Join(validate(sec, cfg), " "), "types.task.relations.owner") {
+		t.Fatal("bad widget accepted")
+	}
+}

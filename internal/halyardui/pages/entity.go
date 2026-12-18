@@ -166,22 +166,24 @@ type pageBuild struct {
 }
 
 type tabBuild struct {
-	id, label string
-	count     int64
-	blocks    []halyard.Block
-	groups    []halyard.Markup
+	collapsed    bool
+	relationList string
+	id, label    string
+	count        int64
+	blocks       []halyard.Block
+	groups       []halyard.Markup
 	// forms are the autosave forms of the tab's properties sections.
 	forms []halyard.Markup
 }
 
 func (ec *entityCtx) title() string {
-	if ec.e.Title != "" {
+	if ec.e.Title != "" && ec.e.Title != ec.e.ID {
 		return ec.e.Title
 	}
-	if s, ok := ec.e.Properties[ec.def.Primary].(string); ok && s != "" {
+	if s, ok := ec.e.Properties[ec.def.Primary].(string); ok && s != "" && s != ec.e.ID {
 		return s
 	}
-	return ec.e.ID
+	return T(ec.in, "Untitled")
 }
 
 func (ec *entityCtx) typeLabel() string {
@@ -238,16 +240,22 @@ func (ec *entityCtx) page(ctx context.Context) *pageBuild {
 	commentable := ec.def.Commentable || ec.e.CommentCount != nil
 	if commentable {
 		// The body's marks (core 3.1) need the thread before the sections.
-		ec.comments, ec.hasComments = readComments(ctx, ec.in.API, ec.typ, ec.addr)
+		ec.comments, ec.hasComments = ec.readComments(ctx)
 	}
 	ec.sections(pb)
 	ec.mentionedBy(ctx, pb)
-	ec.changesSection(ctx, pb)
+	ec.toolbar(ctx, pb)
+	// The inspector has little room for a second copy of recent history.
+	if ec.in.Target.Query.Get(panelParam) != "1" || !slices.ContainsFunc(pb.page.Actions, func(a halyard.Action) bool {
+		return a.ID == "history" && a.To != ""
+	}) {
+		ec.changesSection(ctx, pb)
+	}
 	if commentable && !ec.in.separateComments {
 		ec.commentsTab(ctx, pb)
 	}
 	pb.layout()
-	ec.toolbar(ctx, pb)
+	ec.exports(ctx, pb)
 	ec.fieldActions(pb)
 	for _, c := range ec.rowClasses(pb) {
 		id := "open:" + strings.TrimPrefix(c, "t:")
@@ -370,6 +378,8 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 		switch {
 		case s.Display == "properties":
 			blocks, forms = ec.propertiesBlocks(pb, i, s)
+		case entryBody && ec.editingBody():
+			blocks, forms = ec.bodyEditor(pb, s)
 		case entryBody:
 			blocks = append(blocks, ec.bodyBlock(pb, s))
 		default:
@@ -388,6 +398,9 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 			continue
 		}
 		t := tabBuild{id: "tab:" + ec.sectionKey(i), label: s.Heading, blocks: blocks, groups: groups, forms: forms}
+		if s.Source != "" && s.Source != "entry" && len(s.Tree) == 0 && len(groups) == 0 && (s.Display == "list" || s.Display == "cards" || s.Display == "table") {
+			t.relationList = ec.in.Sail.Style(ec.typ).Relations[s.Source]
+		}
 		t.count = int64(len(blocks))
 		if s.Display == "properties" || entryBody || s.Truncated || s.Incomplete {
 			t.count = -1
@@ -577,6 +590,46 @@ func (ec *entityCtx) fieldText(f v1.SectionField) string {
 	return displayValue(ec.in.Lang, ec.schema, prop, f.Values)
 }
 
+const bodyEditParam = "edit_body"
+
+func (ec *entityCtx) editingBody() bool {
+	q := ec.in.Target.Query
+	return q.Get(panelParam) == "1" && q.Get(bodyEditParam) == "1" && !ec.past && ec.e.Actions["update"]
+}
+
+func (ec *entityCtx) bodyPath(edit bool) string {
+	t := ec.in.Target
+	q := cloneQuery(t.Query)
+	q.Del(bodyEditParam)
+	if edit {
+		q.Set(bodyEditParam, "1")
+	}
+	return queryWith(formPath(t), q)
+}
+
+func (ec *entityCtx) bodyInput(content string) formInput {
+	return formInput{Name: "content", Label: T(ec.in, "Description"), Type: "longtext",
+		Format: formatMarkdown, Value: content, Suggest: mentionSuggest(ec.in.Target.Space)}
+}
+
+// Keep the editor at the position of the original Markdown section. Use
+// the complete source including any heading stripped for display.
+func (ec *entityCtx) bodyEditor(pb *pageBuild, s v1.ViewSection) ([]halyard.Block, []halyard.Markup) {
+	const id = "form:body"
+	var versions map[string]string
+	if v := ec.e.Versions; v != nil && v.Content != "" {
+		versions = map[string]string{"content": v.Content}
+	}
+	scope := halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: id}}
+	pb.page.Actions = append(pb.page.Actions,
+		halyard.Action{ID: "body", Label: T(ec.in, "Save"), Kind: halyard.KindSubmit, Weight: "main",
+			Scope: scope, Form: id, Touches: []string{"content"}},
+		halyard.Action{ID: "cancel-body", Label: T(ec.in, "Cancel"), Kind: halyard.KindSubmit,
+			Scope: scope, Form: id})
+	label := orStr(s.Heading, T(ec.in, "Description"))
+	return formBlocks(id, label, versions, nil, []formInput{ec.bodyInput(orStr(s.Content, ec.e.Content))})
+}
+
 // bodyBlock is the Markdown body as text@1. The edit action is a block
 // action on it; its version token is the content token.
 func (ec *entityCtx) bodyBlock(pb *pageBuild, s v1.ViewSection) halyard.Block {
@@ -595,6 +648,9 @@ func (ec *entityCtx) bodyBlock(pb *pageBuild, s v1.ViewSection) halyard.Block {
 	}
 	b := halyard.Block{ID: bodyBlock, Type: vocab.TypeTextV1, Label: orStr(label, T(ec.in, "Description")),
 		Props: text.Encode()}
+	if b.Label == s.Heading {
+		b.Label = ""
+	}
 	if ec.e.Versions != nil && ec.e.Versions.Content != "" {
 		b.V = map[string]string{"content": ec.e.Versions.Content}
 	}
@@ -630,15 +686,16 @@ func (ec *entityCtx) bodyBlock(pb *pageBuild, s v1.ViewSection) halyard.Block {
 				Touches: []string{"content"}, Props: map[string]any{"tick": true},
 			}, formInput{Name: "task", Label: T(ec.in, "Checklist item"), Type: "choice", Required: true, Choices: items}))
 		}
-		pb.page.Actions = append(pb.page.Actions, editForm(halyard.Action{
-			ID: "body", Label: editLabel, Key: "b",
-			Scope:   halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: bodyBlock}},
-			Touches: []string{"content"}, Kind: halyard.KindSubmit,
-			// The client draws the edit action as a pen in the body's corner
-			// (halyard-components vocabulary 5.4).
-			Props: map[string]any{"icon": "edit"},
-		}, formInput{Name: "content", Label: T(ec.in, "Description"), Type: "longtext",
-			Format: formatMarkdown, Value: content, Suggest: mentionSuggest(ec.in.Target.Space)}))
+		edit := halyard.Action{ID: "body", Label: editLabel, Key: "b",
+			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: bodyBlock}},
+			Props: map[string]any{"icon": "edit"}}
+		if ec.in.Target.Query.Get(panelParam) == "1" {
+			edit.Kind, edit.To = halyard.KindOpen, ec.bodyPath(true)
+		} else {
+			edit.Kind, edit.Touches = halyard.KindSubmit, []string{"content"}
+			edit = editForm(edit, ec.bodyInput(content))
+		}
+		pb.page.Actions = append(pb.page.Actions, edit)
 	}
 	if len(acts) > 0 {
 		b.Class = bodyBlock
@@ -681,6 +738,9 @@ func (ec *entityCtx) rowBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyar
 		}
 		seen[b.ID] = true
 		if typ != "" {
+			if d, ok := vocab.Icon(iconOf(ec.in.Sail.Style(typ).Icon)); ok {
+				b.Decor = append(b.Decor, d)
+			}
 			b.Class = rowClass(typ)
 			pb.page.Classes[b.Class] = halyard.Class{}
 		}
@@ -769,6 +829,10 @@ func (ec *entityCtx) entityRow(prefix string, e v1.ViewEntity) halyard.Block {
 		for _, f := range e.Fields {
 			bf := withRaw(ec.in.Lang, baseline.Field{Label: f.Label, Value: ec.shownValues(e.Type, f.Property, f.Values)},
 				def.Properties[f.Property].Type, f.Values)
+			// The linked record already names itself in the inspector.
+			if ec.in.Target.Query.Get(panelParam) == "1" && f.Property == def.Primary && bf.Value == e.Title {
+				continue
+			}
 			if f.Property != "" && !slices.ContainsFunc(r.Fields, func(o baseline.Field) bool { return o.Field == f.Property }) {
 				bf.Field = f.Property
 				vals.Decorate(e.Type, f.Property, rawOr(e.Props[f.Property], f.Values), &lk)
@@ -792,11 +856,7 @@ func (ec *entityCtx) entityRow(prefix string, e v1.ViewEntity) halyard.Block {
 		r.field("_kind", T(ec.in, "Kind"), labelOfType(ec.schema, e.Type))
 	}
 	r.Tone = ec.statusTone(e.Type, e.Props)
-	label := e.Title
-	if label == "" {
-		label = e.ID
-	}
-	return r.block(prefix+e.ID, label)
+	return r.block(prefix+e.ID, recordTitle(ec.in, e.Title, e.ID))
 }
 
 // rawOr is the raw value v, or the first of the shown values when rela
@@ -832,6 +892,9 @@ func (ec *entityCtx) tableRow(prefix string, row v1.ViewRow, cols []v1.ViewColum
 		}
 		if ci == 0 && label == "" {
 			label = val
+			if label != "" && ec.in.Target.Query.Get(panelParam) == "1" && ci < len(cols) && cols[ci].Property != "" && cols[ci].Property == ec.schema.Entities[row.EntityType].Primary {
+				continue
+			}
 		}
 		bf := baseline.Field{Label: name, Value: val}
 		if ci < len(cols) && cols[ci].Relation == "" {
@@ -846,9 +909,7 @@ func (ec *entityCtx) tableRow(prefix string, row v1.ViewRow, cols []v1.ViewColum
 		}
 		r.Fields = append(r.Fields, bf)
 	}
-	if label == "" {
-		label = row.EntityID
-	}
+	label = recordTitle(ec.in, label, row.EntityID)
 	r.look(lk)
 	r.Thumb = vals.Thumb(row.EntityType, ec.schema.Entities[row.EntityType].Plural, row.EntityID, row.Props)
 	r.Tone = ec.statusTone(row.EntityType, row.Props)
@@ -907,10 +968,17 @@ func (pb *pageBuild) layout() {
 		if seen[t.label]++; seen[t.label] > 1 {
 			label += " (" + strconv.Itoa(seen[t.label]) + ")"
 		}
-		pb.page.Markup = append(pb.page.Markup, halyard.Markup{
-			ID: t.id, Kind: baseline.TypeSectionV1, Label: label,
-			Start: t.blocks[0].ID, End: t.blocks[len(t.blocks)-1].ID,
-		})
+		m := halyard.Markup{ID: t.id, Kind: baseline.TypeSectionV1, Label: label,
+			Start: t.blocks[0].ID, End: t.blocks[len(t.blocks)-1].ID}
+		if t.collapsed {
+			m.Kind = vocab.TypeGroupV1
+			m.Props = vocab.GroupV1{Count: t.count, Collapsed: true}.Encode()
+		} else if t.relationList != "" {
+			m.Kind = vocab.TypeGroupV1
+			m.Props = vocab.GroupV1{Count: -1}.Encode()
+			m.Props["relationList"] = t.relationList
+		}
+		pb.page.Markup = append(pb.page.Markup, m)
 		for _, g := range slices.Concat(t.groups, t.forms) {
 			if g.Parent == "" {
 				g.Parent = t.id
@@ -982,7 +1050,7 @@ func (ec *entityCtx) mentionedBy(ctx context.Context, pb *pageBuild) {
 		if !ec.view.HideMentionedByID && m.Title != "" && m.Title != m.ID {
 			r.Key = addr
 		}
-		tab.blocks = append(tab.blocks, r.block(id, orStr(m.Title, m.ID)))
+		tab.blocks = append(tab.blocks, r.block(id, recordTitle(ec.in, m.Title, m.ID)))
 		if !m.Inaccessible && m.Type != "" {
 			pb.page.Actions = append(pb.page.Actions, navAction("open:"+id, T(ctx, "Open"), id, viewPath(t, nil, "entity", m.Type, addr)))
 		}

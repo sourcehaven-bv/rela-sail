@@ -115,3 +115,12 @@ func leadLen(p *halyard.Page) int {
 	}
 	return n
 }
+
+// recordTitle keeps the routing key out of captions, including when a
+// read supplied the key itself as a fallback title.
+func recordTitle(lang any, title, id string) string {
+	if title == "" || title == id {
+		return T(lang, "Untitled")
+	}
+	return title
+}

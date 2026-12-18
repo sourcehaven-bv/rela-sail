@@ -65,7 +65,6 @@ func buildQuick(ctx context.Context, in Input) (Built, error) {
 	b.Submit = func(ctx context.Context, a *halyard.Action, s *halyard.Submit) (*halyard.Outcome, error) {
 		o, err := inner(ctx, a, s)
 		if o != nil && o.Outcome == "stored" && o.Focus != "" {
-			o.Warnings = append(o.Warnings, halyard.Problem{Code: "info", Detail: T(ctx, "Saved.")})
 			o.To, o.Intent, o.Dismiss = inSpace(in.Target.Space, "/quick"), "replace", false
 		}
 		return o, err

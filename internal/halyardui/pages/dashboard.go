@@ -192,7 +192,7 @@ func (d *dashboardBuilder) card(ctx context.Context, c v1.DashboardCardEntry) {
 	}
 	d.tile(id, c.Title, width, "", blocks)
 	if to := d.cardLink(c); to != "" {
-		d.page.Actions = append(d.page.Actions, inPanel(halyard.Action{Kind: halyard.KindOpen, ID: "link:" + id, Label: T(ctx, "Open"),
+		d.page.Actions = append(d.page.Actions, inPanelOf(d.in.Target, halyard.Action{Kind: halyard.KindOpen, ID: "link:" + id, Label: T(ctx, "Open"),
 			Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: id}}, To: to}))
 	}
 }
@@ -373,9 +373,7 @@ func (d *dashboardBuilder) tableRow(card, id, typ, title string, props map[strin
 		}
 		fields = append(fields, newValuesIn(d.schema, d.in).Field(typ, col.Property, label, props[col.Property], nil))
 	}
-	if title == "" {
-		title = id
-	}
+	title = recordTitle(d.in, title, id)
 	cls := "row:" + typ
 	d.classes[cls] = typ
 	b := rec{Key: id, Fields: fields}.block(card+":"+id, title)
@@ -388,7 +386,7 @@ func (d *dashboardBuilder) openRowActions() []halyard.Action {
 	out := make([]halyard.Action, 0, len(d.classes))
 	for _, cls := range slices.Sorted(maps.Keys(d.classes)) {
 		p := viewEntityPattern(d.in.Target, d.classes[cls])
-		out = append(out, inPanel(halyard.Action{Kind: halyard.KindOpen, ID: "open:" + cls, Label: T(d.in, "Open"),
+		out = append(out, inPanelOf(d.in.Target, halyard.Action{Kind: halyard.KindOpen, ID: "open:" + cls, Label: T(d.in, "Open"),
 			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"class": cls}}},
 			To:    strings.Replace(p, "{id}", "{props.key}", 1)}))
 	}
@@ -763,7 +761,7 @@ func (d *dashboardBuilder) matrixActions(ctx context.Context, c v1.DashboardCard
 			edit = append(edit, col.Value)
 			q := url.Values{"filter_" + m.RowProperty: {r.Value}, "filter_" + m.ColumnProperty: {col.Value}}
 			label := cmpOr(r.Label, r.Value) + ", " + cmpOr(col.Label, col.Value)
-			d.page.Actions = append(d.page.Actions, inPanel(halyard.Action{Kind: halyard.KindOpen,
+			d.page.Actions = append(d.page.Actions, inPanelOf(d.in.Target, halyard.Action{Kind: halyard.KindOpen,
 				ID: "cell:" + b.ID + ":" + col.Value, Label: label, To: viewPath(d.in.Target, q, "list", c.List),
 				Scope: halyard.Scope{Level: halyard.LevelField, Field: col.Value, Target: &halyard.Target{ID: b.ID}}}))
 		}

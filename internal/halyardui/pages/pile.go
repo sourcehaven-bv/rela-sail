@@ -63,7 +63,7 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 			tone, unread = vocab.ToneActive, true
 		}
 		row := rec{Key: it.ID, Tone: tone, Text: it.Reason, Fields: []baseline.Field{
-			{Field: "title", Label: T(ctx, "Title"), Value: orStr(it.Title, it.ID)},
+			{Field: "title", Label: T(ctx, "Title"), Value: recordTitle(ctx, it.Title, it.ID)},
 			{Field: "type", Label: T(ctx, "Type"), Value: it.Type},
 			{Field: "added", Label: T(ctx, "Added"), Value: it.Added},
 		}}
@@ -80,7 +80,7 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 		if pile.Locked {
 			cls = ""
 		}
-		p.Blocks = append(p.Blocks, halyard.Block{ID: bid, Type: vocab.TypeRecordV1, Label: orStr(it.Title, it.ID),
+		p.Blocks = append(p.Blocks, halyard.Block{ID: bid, Type: vocab.TypeRecordV1, Label: recordTitle(ctx, it.Title, it.ID),
 			Props: row.props(), Decor: row.decor(), Class: cls})
 		if it.Type != "" {
 			p.Actions = append(p.Actions, inPanel(navAction("open:"+bid, T(ctx, "Open"), bid, inSpace(t.Space, entityHref(it.Type, address)))))

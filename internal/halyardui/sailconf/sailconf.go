@@ -104,10 +104,22 @@ type Config struct {
 
 // TypeStyle is how records of one entity type look wherever they appear.
 type TypeStyle struct {
+	// Icon is the symbol used when this type appears in a relation list.
+	Icon string `yaml:"icon"`
+	// Relations maps the source of a view section to its relation list widget.
+	Relations map[string]string `yaml:"relations"`
 	// Tones maps a property and one of its values to a tone.
 	Tones map[string]map[string]string `yaml:"tones"`
 	// Facts are the properties shown with the title of an item's pages.
 	Facts []string `yaml:"facts"`
+}
+
+// Style returns the configured type style or the default presentation.
+func (c *Config) Style(typ string) TypeStyle {
+	if c == nil {
+		return TypeStyle{}
+	}
+	return c.Types[typ]
 }
 
 // Facts are the properties shown with the title of an item of type typ on
@@ -345,7 +357,7 @@ const (
 
 var (
 	topKeys    = []string{"version", "types", "screens", "menu", "groups"}
-	typeKeys   = []string{"tones", "facts"}
+	typeKeys   = []string{"tones", "facts", "icon", "relations"}
 	screenKeys = []string{"layout", "title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
 	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
@@ -409,6 +421,12 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		errs = append(errs, fmt.Sprintf("version: must be %d", Version))
 	}
 	for _, typ := range slices.Sorted(maps.Keys(c.Types)) {
+		for _, source := range slices.Sorted(maps.Keys(c.Types[typ].Relations)) {
+			widget := c.Types[typ].Relations[source]
+			if source == "" || source == "entry" || (widget != "inline" && widget != "list") {
+				errs = append(errs, fmt.Sprintf("types.%s.relations.%s: choose inline or list for a related section source", typ, source))
+			}
+		}
 		for _, prop := range slices.Sorted(maps.Keys(c.Types[typ].Tones)) {
 			for val, tone := range c.Types[typ].Tones[prop] {
 				if !slices.Contains(tones, tone) {

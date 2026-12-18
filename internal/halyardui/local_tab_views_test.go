@@ -81,6 +81,16 @@ func TestACL_TabTakesTheConfiguredView(t *testing.T) {
 		return nil
 	}
 
+	empty, _ := pageAs(t, base, "alice", "/screen/project/PRJ-1/board?q=nomatch")
+	if rows(empty) != "" || mark(empty, "lane:blocked") == nil {
+		t.Fatal("expected empty board with lanes")
+	}
+	for _, block := range empty.Blocks {
+		if block.ID == "empty" {
+			t.Fatal("placeholder outside lanes breaks the board lens")
+		}
+	}
+
 	p, raw := pageAs(t, base, "alice", "/screen/project/PRJ-1/board")
 	lane := mark(p, "lane:blocked")
 	if rows(p) != "TSK-1" || lane == nil || lane.Label != "Stuck" {

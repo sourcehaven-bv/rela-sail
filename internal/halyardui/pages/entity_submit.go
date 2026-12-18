@@ -56,10 +56,18 @@ func (es *entitySubmit) submit(ctx context.Context, a *halyard.Action, s *halyar
 		if af, ok := es.autos[id]; ok && s.Subject == af.id {
 			return es.saveSection(ctx, af, s)
 		}
+	case id == "cancel-body" && ec.editingBody():
+		return &halyard.Outcome{Outcome: halyard.Stored, To: ec.bodyPath(false), Intent: "replace"}, nil
 	case id == "body":
-		return es.setBody(ctx, s)
+		out, err := es.setBody(ctx, s)
+		if err == nil && out != nil && out.Outcome == halyard.Stored && ec.editingBody() {
+			out.To, out.Intent = ec.bodyPath(false), "replace"
+		}
+		return out, err
 	case id == actTick:
 		return es.tick(ctx, s)
+	case strings.HasPrefix(id, "convert:"):
+		return ec.previewConversion(ctx, strings.TrimPrefix(id, "convert:"), s)
 	case id == "delete":
 		return ec.delete(ctx, s)
 	case strings.HasPrefix(id, "cmd:"):

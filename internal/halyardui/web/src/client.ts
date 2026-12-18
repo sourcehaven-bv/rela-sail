@@ -1,3 +1,4 @@
+import { panelTools } from "./atlas";
 import { formPresentation } from "./conditions";
 import { recurrence } from "./recurrence";
 import { HalyardClient } from "@sourcehaven/halyard";
@@ -57,6 +58,7 @@ export function createClient(loc: Pick<Location, "href" | "origin">, inner: type
 /** The halyard-components renderers plus the Markdown editor for `longtext` inputs with `format: markdown`. */
 function renderers(): Renderers {
   const r = registerComponents(new Renderers());
+  panelTools(r, import.meta.env.VITE_SAIL_THEME === "atlas");
   registerMarkdownEditor(r);
   r.formPresentation("rela.conditions", formPresentation);
   r.input("longtext", recurrence, { format: "x-rrule" });

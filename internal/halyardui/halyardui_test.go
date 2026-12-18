@@ -680,3 +680,33 @@ func roundTrip(t *testing.T, props halyard.Props) map[string]any {
 	}
 	return m
 }
+
+func TestRelationGroupManifest(t *testing.T) {
+	for _, widget := range []string{"inline", "list"} {
+		page := func() *halyard.Page {
+			props := vocab.GroupV1{Count: -1}.Encode()
+			props["relationList"] = widget
+			return &halyard.Page{Title: "Item",
+				Blocks:  []halyard.Block{{ID: "r", Type: vocab.TypeRecordV1, Label: "Related", Props: vocab.RecordV1{Key: "one"}.Encode()}},
+				Markup:  []halyard.Markup{{ID: "links", Kind: vocab.TypeGroupV1, Label: "Links", Start: "r", End: "r", Props: props}},
+				Actions: []halyard.Action{{ID: "open", Label: "Open", Kind: halyard.KindOpen, To: "/related", Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "r"}}}},
+			}
+		}
+		for _, types := range [][]string{nil, {vocab.TypeGroupV1, vocab.TypeRecordV1}} {
+			caps, err := manifest.NewCaps(types...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := served(t, page, strings.Join(types, ","))
+			if issues := server.CheckPage(componentCatalog, caps, p); len(issues) > 0 {
+				t.Fatal(issues)
+			}
+			if len(p.Blocks) != 1 || p.Blocks[0].Label != "Related" || len(p.Actions) != 1 || p.Actions[0].To != "/related" {
+				t.Fatalf("lost relation or action: %+v", p)
+			}
+			if len(types) > 0 && p.Markup[0].Props["relationList"] != widget {
+				t.Fatalf("lost %s hint", widget)
+			}
+		}
+	}
+}

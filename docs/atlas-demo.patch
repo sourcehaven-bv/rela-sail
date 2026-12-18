@@ -1,0 +1,669 @@
+--- a/app.yaml
++++ b/app.yaml
+@@ -1365,20 +1365,22 @@
+   create_isms_taak:
+     entity_type: isms.taak
+     title: 'Nieuwe ISMS-taak'
+-    description: 'Voeg een nieuwe ISMS-taak toe'
+     fields:
+       - property: titel
+         label: 'Titel'
+       - property: status
+         label: 'Status'
+         default: 'todo'
+-        span: 4
++        span: 6
++      - property: prioriteit
++        label: 'Prioriteit'
++        span: 6
+       - property: vervaldatum
+         label: 'Vervaldatum'
+-        span: 4
++        span: 6
+       - property: uitgevoerd_op
+         label: 'Uitgevoerd op'
+-        span: 4
++        span: 6
+       - property: labels
+         label: 'Labels'
+       - property: bijlagen
+@@ -1406,19 +1408,18 @@
+       - property: status
+         label: 'Status'
+         default: 'todo'
+-        span: 4
++        span: 6
++      - property: prioriteit
++        label: 'Prioriteit'
++        span: 6
+       - property: vervaldatum
+         label: 'Vervaldatum'
+-        span: 4
++        span: 6
+       - property: uitgevoerd_op
+         label: 'Uitgevoerd op'
+-        span: 4
+-      - property: prioriteit
+-        label: 'Prioriteit'
+-        span: 4
++        span: 6
+       - property: labels
+         label: 'Labels'
+-        span: 8
+       - property: bijlagen
+         label: 'Bijlagen'
+     relations:
+@@ -1437,20 +1438,22 @@
+   create_projecten_taak:
+     entity_type: projecten.taak
+     title: 'Nieuwe taak'
+-    description: 'Voeg een nieuwe projecttaak toe'
+     fields:
+       - property: titel
+         label: 'Titel'
+       - property: status
+         label: 'Status'
+         default: 'todo'
+-        span: 4
++        span: 6
++      - property: prioriteit
++        label: 'Prioriteit'
++        span: 6
+       - property: vervaldatum
+         label: 'Vervaldatum'
+-        span: 4
++        span: 6
+       - property: soort
+         label: 'Soort'
+-        span: 4
++        span: 6
+       - property: labels
+         label: 'Labels'
+       - property: bijlagen
+@@ -1478,19 +1481,18 @@
+       - property: status
+         label: 'Status'
+         default: 'todo'
+-        span: 4
++        span: 6
++      - property: prioriteit
++        label: 'Prioriteit'
++        span: 6
+       - property: vervaldatum
+         label: 'Vervaldatum'
+-        span: 4
++        span: 6
+       - property: soort
+         label: 'Soort'
+-        span: 4
+-      - property: prioriteit
+-        label: 'Prioriteit'
+-        span: 4
++        span: 6
+       - property: labels
+         label: 'Labels'
+-        span: 8
+       - property: bijlagen
+         label: 'Bijlagen'
+     relations:
+@@ -1510,7 +1512,6 @@
+   create_avg_taak:
+     entity_type: avg.taak
+     title: 'Nieuwe privacytaak'
+-    description: 'Voeg een nieuwe privacytaak toe'
+     fields:
+       - property: titel
+         label: 'Titel'
+@@ -1518,6 +1519,9 @@
+         label: 'Status'
+         default: 'todo'
+         span: 6
++      - property: prioriteit
++        label: 'Prioriteit'
++        span: 6
+       - property: vervaldatum
+         label: 'Vervaldatum'
+         span: 6
+@@ -1548,13 +1552,13 @@
+       - property: status
+         label: 'Status'
+         default: 'todo'
+-        span: 4
+-      - property: vervaldatum
+-        label: 'Vervaldatum'
+-        span: 4
++        span: 6
+       - property: prioriteit
+         label: 'Prioriteit'
+-        span: 4
++        span: 6
++      - property: vervaldatum
++        label: 'Vervaldatum'
++        span: 6
+       - property: labels
+         label: 'Labels'
+       - property: bijlagen
+@@ -1573,7 +1577,6 @@
+   create_crm_taak:
+     entity_type: crm.taak
+     title: 'Nieuwe CRM-taak'
+-    description: 'Voeg een nieuwe CRM-taak toe'
+     fields:
+       - property: titel
+         label: 'Titel'
+@@ -1581,6 +1584,9 @@
+         label: 'Status'
+         default: 'todo'
+         span: 6
++      - property: prioriteit
++        label: 'Prioriteit'
++        span: 6
+       - property: vervaldatum
+         label: 'Vervaldatum'
+         span: 6
+@@ -1611,13 +1617,13 @@
+       - property: status
+         label: 'Status'
+         default: 'todo'
+-        span: 4
+-      - property: vervaldatum
+-        label: 'Vervaldatum'
+-        span: 4
++        span: 6
+       - property: prioriteit
+         label: 'Prioriteit'
+-        span: 4
++        span: 6
++      - property: vervaldatum
++        label: 'Vervaldatum'
++        span: 6
+       - property: labels
+         label: 'Labels'
+       - property: bijlagen
+@@ -1636,7 +1642,6 @@
+   create_organisatie_taak:
+     entity_type: organisatie.taak
+     title: 'Nieuwe organisatietaak'
+-    description: 'Voeg een nieuwe organisatietaak toe'
+     fields:
+       - property: titel
+         label: 'Titel'
+@@ -1644,6 +1649,9 @@
+         label: 'Status'
+         default: 'todo'
+         span: 6
++      - property: prioriteit
++        label: 'Prioriteit'
++        span: 6
+       - property: vervaldatum
+         label: 'Vervaldatum'
+         span: 6
+@@ -1674,13 +1682,13 @@
+       - property: status
+         label: 'Status'
+         default: 'todo'
+-        span: 4
+-      - property: vervaldatum
+-        label: 'Vervaldatum'
+-        span: 4
++        span: 6
+       - property: prioriteit
+         label: 'Prioriteit'
+-        span: 4
++        span: 6
++      - property: vervaldatum
++        label: 'Vervaldatum'
++        span: 6
+       - property: labels
+         label: 'Labels'
+       - property: bijlagen
+@@ -3679,36 +3687,16 @@
+         display: properties
+         render: input
+         fields:
+-          - property: vervaldatum
+-            label: 'Vervaldatum'
+-            span: 4
+           - property: status
+             label: 'Status'
+-            render: input
+-            span: 4
++          - property: prioriteit
++            label: 'Prioriteit'
++          - property: vervaldatum
++            label: 'Vervaldatum'
+           - property: uitgevoerd_op
+             label: 'Uitgevoerd op'
+-            span: 4
+-      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
+-      # Alleen op een subtaak; zonder bovenliggende taak blijft de sectie weg.
+-      - heading: "Subtaak van"
+-        source: bovenliggende_taak
+-        display: cards
+-        hide_empty: true
+-        fields:
+-          - property: status
+-            label: 'Status'
+-      - heading: "Valt onder"
+-        source: onderdeel_van
+-        display: cards
+-        fields:
+-          - property: status
+-            label: 'Status'
+-        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
+-      - heading: "Wordt geïnitieerd door"
+-        source: geinitieerd_door
+-        display: cards
+-        hide_empty: true
++          - property: labels
++            label: 'Labels'
+       - heading: "Toegewezen aan"
+         source: verantwoordelijk_voor
+         display: list
+@@ -3730,9 +3718,32 @@
+             label: 'Bijlagen'
+             render: input
+             span: 12
++      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
++      # Alleen op een subtaak; zonder bovenliggende taak blijft de sectie weg.
++      - heading: "Subtaak van"
++        source: bovenliggende_taak
++        display: list
++        hide_empty: true
++        fields:
++          - property: status
++            label: 'Status'
++      - heading: "Valt onder"
++        source: onderdeel_van
++        display: list
++        fields:
++          - property: status
++            label: 'Status'
++        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
++      - heading: "Wordt geïnitieerd door"
++        source: geinitieerd_door
++        display: list
++        fields:
++          - property: titel
++            label: Titel
++        hide_empty: true
+       - heading: "Gaat over"
+         source: overige_onderwerpen
+-        display: cards
++        display: list
+         fields:
+           - property: status
+             label: 'Status'
+@@ -3779,36 +3790,16 @@
+         display: properties
+         render: input
+         fields:
+-          - property: vervaldatum
+-            label: 'Vervaldatum'
+-            span: 4
+           - property: status
+             label: 'Status'
+-            render: input
+-            span: 4
++          - property: prioriteit
++            label: 'Prioriteit'
++          - property: vervaldatum
++            label: 'Vervaldatum'
+           - property: soort
+             label: 'Soort'
+-            span: 4
+-      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
+-      # Alleen op een subtaak; zonder bovenliggende taak blijft de sectie weg.
+-      - heading: "Subtaak van"
+-        source: bovenliggende_taak
+-        display: cards
+-        hide_empty: true
+-        fields:
+-          - property: status
+-            label: 'Status'
+-      - heading: "Valt onder"
+-        source: onderdeel_van
+-        display: cards
+-        fields:
+-          - property: status
+-            label: 'Status'
+-        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
+-      - heading: "Opvolging van release"
+-        source: opvolging_van_release
+-        display: cards
+-        empty_message: 'Geen opvolging van een release'
++          - property: labels
++            label: 'Labels'
+       - heading: "Toegewezen aan"
+         source: verantwoordelijk_voor
+         display: list
+@@ -3830,9 +3821,29 @@
+             label: 'Bijlagen'
+             render: input
+             span: 12
++      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
++      # Alleen op een subtaak; zonder bovenliggende taak blijft de sectie weg.
++      - heading: "Subtaak van"
++        source: bovenliggende_taak
++        display: list
++        hide_empty: true
++        fields:
++          - property: status
++            label: 'Status'
++      - heading: "Valt onder"
++        source: onderdeel_van
++        display: list
++        fields:
++          - property: status
++            label: 'Status'
++        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
++      - heading: "Opvolging van release"
++        source: opvolging_van_release
++        display: list
++        empty_message: 'Geen opvolging van een release'
+       - heading: "Gaat over"
+         source: overige_onderwerpen
+-        display: cards
++        display: list
+         fields:
+           - property: status
+             label: 'Status'
+@@ -3876,29 +3887,14 @@
+         display: properties
+         render: input
+         fields:
+-          - property: vervaldatum
+-            label: 'Vervaldatum'
+-            span: 6
+           - property: status
+             label: 'Status'
+-            render: input
+-            span: 6
+-      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
+-      # Alleen op een subtaak; zonder bovenliggende taak blijft de sectie weg.
+-      - heading: "Subtaak van"
+-        source: bovenliggende_taak
+-        display: cards
+-        hide_empty: true
+-        fields:
+-          - property: status
+-            label: 'Status'
+-      - heading: "Valt onder"
+-        source: onderdeel_van
+-        display: cards
+-        fields:
+-          - property: status
+-            label: 'Status'
+-        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
++          - property: prioriteit
++            label: 'Prioriteit'
++          - property: vervaldatum
++            label: 'Vervaldatum'
++          - property: labels
++            label: 'Labels'
+       - heading: "Toegewezen aan"
+         source: verantwoordelijk_voor
+         display: list
+@@ -3920,9 +3916,25 @@
+             label: 'Bijlagen'
+             render: input
+             span: 12
++      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
++      # Alleen op een subtaak; zonder bovenliggende taak blijft de sectie weg.
++      - heading: "Subtaak van"
++        source: bovenliggende_taak
++        display: list
++        hide_empty: true
++        fields:
++          - property: status
++            label: 'Status'
++      - heading: "Valt onder"
++        source: onderdeel_van
++        display: list
++        fields:
++          - property: status
++            label: 'Status'
++        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
+       - heading: "Gaat over"
+         source: overige_onderwerpen
+-        display: cards
++        display: list
+         fields:
+           - property: status
+             label: 'Status'
+@@ -3966,29 +3978,14 @@
+         display: properties
+         render: input
+         fields:
+-          - property: vervaldatum
+-            label: 'Vervaldatum'
+-            span: 6
+-          - property: status
+-            label: 'Status'
+-            render: input
+-            span: 6
+-      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
+-      # Alleen op een subtaak; zonder bovenliggende taak blijft de sectie weg.
+-      - heading: "Subtaak van"
+-        source: bovenliggende_taak
+-        display: cards
+-        hide_empty: true
+-        fields:
+-          - property: status
+-            label: 'Status'
+-      - heading: "Valt onder"
+-        source: onderdeel_van
+-        display: cards
+-        fields:
+           - property: status
+             label: 'Status'
+-        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
++          - property: prioriteit
++            label: 'Prioriteit'
++          - property: vervaldatum
++            label: 'Vervaldatum'
++          - property: labels
++            label: 'Labels'
+       - heading: "Toegewezen aan"
+         source: verantwoordelijk_voor
+         display: list
+@@ -4010,9 +4007,25 @@
+             label: 'Bijlagen'
+             render: input
+             span: 12
++      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
++      # Alleen op een subtaak; zonder bovenliggende taak blijft de sectie weg.
++      - heading: "Subtaak van"
++        source: bovenliggende_taak
++        display: list
++        hide_empty: true
++        fields:
++          - property: status
++            label: 'Status'
++      - heading: "Valt onder"
++        source: onderdeel_van
++        display: list
++        fields:
++          - property: status
++            label: 'Status'
++        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
+       - heading: "Gaat over"
+         source: overige_onderwerpen
+-        display: cards
++        display: list
+         fields:
+           - property: status
+             label: 'Status'
+@@ -4056,29 +4069,14 @@
+         display: properties
+         render: input
+         fields:
+-          - property: vervaldatum
+-            label: 'Vervaldatum'
+-            span: 6
+           - property: status
+             label: 'Status'
+-            render: input
+-            span: 6
+-      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
+-      # Alleen op een subtaak; zonder bovenliggende taak blijft de sectie weg.
+-      - heading: "Subtaak van"
+-        source: bovenliggende_taak
+-        display: cards
+-        hide_empty: true
+-        fields:
+-          - property: status
+-            label: 'Status'
+-      - heading: "Valt onder"
+-        source: onderdeel_van
+-        display: cards
+-        fields:
+-          - property: status
+-            label: 'Status'
+-        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
++          - property: prioriteit
++            label: 'Prioriteit'
++          - property: vervaldatum
++            label: 'Vervaldatum'
++          - property: labels
++            label: 'Labels'
+       - heading: "Toegewezen aan"
+         source: verantwoordelijk_voor
+         display: list
+@@ -4100,9 +4098,25 @@
+             label: 'Bijlagen'
+             render: input
+             span: 12
++      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
++      # Alleen op een subtaak; zonder bovenliggende taak blijft de sectie weg.
++      - heading: "Subtaak van"
++        source: bovenliggende_taak
++        display: list
++        hide_empty: true
++        fields:
++          - property: status
++            label: 'Status'
++      - heading: "Valt onder"
++        source: onderdeel_van
++        display: list
++        fields:
++          - property: status
++            label: 'Status'
++        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
+       - heading: "Gaat over"
+         source: overige_onderwerpen
+-        display: cards
++        display: list
+         fields:
+           - property: status
+             label: 'Status'
+@@ -9935,11 +9949,11 @@
+       - label: 'Meldingen'
+         icon: bell
+         pile: Meldingen
+-      # Alle taakvarianten. Een lijst noemt één type, dus een dashboard;
+-      # dat kan geen flyout en geen telling tonen.
++      # Het dashboard toont alle taakvarianten in één uitklappaneel.
+       - label: 'Mijn taken'
+         icon: done
+         dashboard: mijn_taken
++        open: flyout
+       - label: 'Tijdlijn'
+         icon: gantt
+         gantt: portfolio
+@@ -10024,11 +10038,11 @@
+       - label: 'Meldingen'
+         icon: bell
+         pile: Meldingen
+-      # Alle taakvarianten. Een lijst noemt één type, dus een dashboard;
+-      # dat kan geen flyout en geen telling tonen.
++      # Het dashboard toont alle taakvarianten in één uitklappaneel.
+       - label: 'Mijn taken'
+         icon: done
+         dashboard: mijn_taken
++        open: flyout
+       - page: isms_taken
+       - label: 'Tijdlijn'
+         icon: gantt
+@@ -10160,11 +10174,11 @@
+       - label: 'Meldingen'
+         icon: bell
+         pile: Meldingen
+-      # Alle taakvarianten. Een lijst noemt één type, dus een dashboard;
+-      # dat kan geen flyout en geen telling tonen.
++      # Het dashboard toont alle taakvarianten in één uitklappaneel.
+       - label: 'Mijn taken'
+         icon: done
+         dashboard: mijn_taken
++        open: flyout
+       - page: avg_taken
+       - label: 'Tijdlijn'
+         icon: gantt
+@@ -10205,11 +10219,11 @@
+       - label: 'Meldingen'
+         icon: bell
+         pile: Meldingen
+-      # Alle taakvarianten. Een lijst noemt één type, dus een dashboard;
+-      # dat kan geen flyout en geen telling tonen.
++      # Het dashboard toont alle taakvarianten in één uitklappaneel.
+       - label: 'Mijn taken'
+         icon: done
+         dashboard: mijn_taken
++        open: flyout
+       - page: crm_taken
+       - label: 'Tijdlijn'
+         icon: gantt
+@@ -10270,11 +10284,11 @@
+       - label: 'Meldingen'
+         icon: bell
+         pile: Meldingen
+-      # Alle taakvarianten. Een lijst noemt één type, dus een dashboard;
+-      # dat kan geen flyout en geen telling tonen.
++      # Het dashboard toont alle taakvarianten in één uitklappaneel.
+       - label: 'Mijn taken'
+         icon: done
+         dashboard: mijn_taken
++        open: flyout
+       - page: organisatie_taken
+       - label: 'Tijdlijn'
+         icon: gantt
+@@ -10823,6 +10837,28 @@
+ # ui.sail screens that read them by name. Edit freely.
+ ui:
+   sail:
++    types:
++      persoon: {icon: user}
++      organisatie: {icon: users}
++      verantwoordelijkheidsgebied: {icon: folder}
++      initiatief: {icon: star}
++      project:
++        icon: folder
++        relations: {onderdeel_van: inline, projectmanagers: inline, onderwerpen: list, taken: list}
++      terugkerend: {icon: clock}
++      isms.taak: &task_relations
++        icon: checklist
++        relations:
++          verantwoordelijk_voor: inline
++          onderdeel_van: list
++          geinitieerd_door: inline
++          overige_onderwerpen: list
++          subtaken: list
++          bovenliggende_taak: inline
++      projecten.taak: *task_relations
++      avg.taak: *task_relations
++      crm.taak: *task_relations
++      organisatie.taak: *task_relations
+     screens:
+       actieve_behandelplannen:
+         title: Actieve behandelplannen
+@@ -12489,6 +12525,10 @@
+         direction: incoming
+   projecten_taken_bord:
+     entity_type: projecten.taak
++    params:
++      verantwoordelijke:
++        relation: verantwoordelijk_voor
++        direction: incoming
+     facets:
+       - labels
+       - status

@@ -367,7 +367,7 @@ func (b *boardDef) loadTargets(ctx context.Context, in Input) (uihost.LiveSub, e
 	}
 	b.board.Columns = b.board.Columns[:0]
 	for _, r := range rows {
-		lane := laneCfg{entity: &r, Value: r.ID, Label: orStr(r.Title, r.ID)}
+		lane := laneCfg{entity: &r, Value: r.ID, Label: recordTitle(in, r.Title, r.ID)}
 		if cf.StyleFrom != "" {
 			lane.Tone = vals.Tone(b.target, cf.StyleFrom, r.Properties[cf.StyleFrom])
 		}
@@ -662,7 +662,7 @@ func (kb *boardBuild) card(e *rowEntity, col string, classes map[string]halyard.
 			title = s
 		}
 	}
-	block := card.block(e.ID, orStr(title, e.ID))
+	block := card.block(e.ID, recordTitle(kb.in, title, e.ID))
 	if e.Versions != nil {
 		block.V = e.Versions.Properties
 	}
@@ -729,7 +729,7 @@ func (kb *boardBuild) cardField(e *rowEntity, f uiconf.KanbanCardField, vals Val
 		text := kb.relatedText(e, f, vals)
 		return baseline.Field{Label: orStr(label, f.DisplayLabel()), Value: text}, text != ""
 	case f.Relation != "":
-		text := calendarRelationText(*e, f, b.schema, kb.included)
+		text := calendarRelationText(kb.in.Lang, *e, f, b.schema, kb.included)
 		return baseline.Field{Field: f.Relation, Label: orStr(label, relationLabel(b.schema, f)), Value: text}, text != ""
 	case f.Property != "":
 		if label == "" {
@@ -907,7 +907,7 @@ func (kb *boardBuild) formBase() url.Values {
 // the title and the card's property fields, and the filter controls.
 func (kb *boardBuild) queryForm() []formInput {
 	b, q := kb.b, kb.in.Target.Query
-	form := []formInput{{Name: "q", Label: Tf(kb.in, "Search %s", strings.ToLower(orStr(b.def.LabelPlural, b.plural))),
+	form := []formInput{{Name: "q", Label: Tf(kb.in, "Search %s", pluralCaption(b.def.LabelPlural, b.plural)),
 		Type: "text", Value: q.Get("q")}}
 	sortIn := formInput{Name: "sort", Label: T(kb.in, "Sort"), Type: "choice", Value: "",
 		Choices: []choice{{Value: "", Label: T(kb.in, "Default")}}}

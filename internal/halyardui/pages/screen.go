@@ -405,7 +405,7 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 	if anchor != "" {
 		p.Facts = itemFacts(in, item.schema, sc.For, item.e, in.Sail.Facts(sc.For, id))
 	}
-	if len(p.Blocks) == 0 && p.Lens != vocab.TypeThreadV1 {
+	if len(p.Blocks) == 0 && p.Lens != vocab.TypeThreadV1 && p.Lens != vocab.TypeBoardV1 {
 		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "Nothing here"), T(ctx, "This view is empty.")))
 	}
 	tabPath := func(t v1.SidebarPageTab) string {
@@ -494,9 +494,6 @@ func screenFormSubmit(submit SubmitFunc, next string) SubmitFunc {
 			o.Dismiss = false
 			if o.To == "" {
 				o.To, o.Intent = next, "replace"
-				if o.Focus != "" {
-					o.Warnings = append(o.Warnings, halyard.Problem{Code: "info", Detail: Tf(ctx, "Created %s.", o.Focus)})
-				}
 			}
 		}
 		return o, err

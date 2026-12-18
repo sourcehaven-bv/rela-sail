@@ -86,7 +86,8 @@ func buildTabs(ctx context.Context, in Input) (Built, error) {
 	if item.e != nil {
 		p.Facts = itemFacts(in, item.schema, cfg.EntityType, item.e, in.Sail.Facts(cfg.EntityType, ""))
 	}
-	if len(p.Blocks) == 0 {
+	// An empty board still has its lanes. A text sibling invalidates the board lens.
+	if len(p.Blocks) == 0 && p.Lens != vocab.TypeBoardV1 {
 		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "Nothing here"), T(ctx, "This view is empty.")))
 	}
 
@@ -299,7 +300,7 @@ func tabAnchor(ctx context.Context, in Input, cfg uiconf.Page,
 	if err != nil {
 		return anchorItem{}, ReadError(err)
 	}
-	if e.Title != "" {
+	if e.Title != "" && e.Title != e.ID {
 		title = e.Title
 	}
 	if b := viewValue(e.Properties[cfg.Badge]); cfg.Badge != "" && b != "" {

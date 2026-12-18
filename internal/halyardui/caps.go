@@ -3,6 +3,7 @@ package halyardui
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 
@@ -17,6 +18,22 @@ import (
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/pages"
 )
 
+// Mirror the optional group property in halyard-components until the
+// pinned Go vocabulary includes it. Never mutate the shared catalog.
+var componentCatalog = func() *manifest.Catalog {
+	m := *vocab.Manifest
+	group := *m.Markup["group@1"]
+	if group.Props["relationList"] != nil {
+		return vocab.Catalog
+	}
+	m.Markup = maps.Clone(m.Markup)
+	group.Props = maps.Clone(group.Props)
+	group.Props["relationList"] = &manifest.Member{Type: "string", Default: []byte(`""`),
+		Doc: "Linked records on an item page. inline shows linked titles on one line when they fit. list shows a row per record with fields. Other values use the ordinary group."}
+	m.Markup["group@1"] = &group
+	return manifest.MustCatalog(&m)
+}()
+
 // serverOptions configures the Halyard binding. The binding applies the
 // type fallback to every page, stream frame and outcome frame: each block,
 // markup entry or link of a type outside the caps becomes the fallback
@@ -29,7 +46,7 @@ import (
 func serverOptions(hub *server.Hub, heartbeat time.Duration, logger *slog.Logger,
 	labels func(context.Context) vocab.Labels) server.Options {
 	return server.Options{Hub: hub, Heartbeat: heartbeat, Logger: logger, MaxUpload: pages.MaxUpload,
-		Catalog: vocab.Catalog, Fallbacks: vocab.FallbacksWith(labels)}
+		Catalog: componentCatalog, Fallbacks: vocab.FallbacksWith(labels)}
 }
 
 // restrict does what the binding's fallback does not: it drops a lens
@@ -45,7 +62,7 @@ func restrict(p *halyard.Page, caps manifest.Caps) {
 	if !caps.Has(halyard.UploadCap) {
 		dropFileInputs(p)
 	}
-	fit.TrimDecor(p, vocab.Catalog, caps)
+	fit.TrimDecor(p, componentCatalog, caps)
 }
 
 // dropFileInputs removes the optional file input blocks of every form: a

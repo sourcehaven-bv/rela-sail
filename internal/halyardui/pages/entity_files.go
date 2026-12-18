@@ -49,7 +49,11 @@ func (ec *entityCtx) fileBlocks(pb *pageBuild, i int, f v1.SectionField) []halya
 	if prop.Max != nil {
 		text += " (" + strconv.Itoa(len(files)) + " / " + strconv.Itoa(*prop.Max) + ")"
 	}
-	head := halyard.Block{ID: id, Type: baseline.TypeEntryV1, Label: f.Label,
+	label := f.Label
+	if label == ec.view.Sections[i].Heading {
+		label = ""
+	}
+	head := halyard.Block{ID: id, Type: baseline.TypeEntryV1, Label: label,
 		Props: baseline.EntryV1{Fields: []baseline.Field{}, Text: strings.TrimSpace(text)}.Encode()}
 	editable := f.Render != "display" && !ec.past && ec.e.Actions["update"]
 	if editable && (prop.Max == nil || len(files) < *prop.Max) {
@@ -71,7 +75,7 @@ func (ec *entityCtx) fileBlocks(pb *pageBuild, i int, f v1.SectionField) []halya
 		}
 		bid := "file:" + f.Property + ":" + name
 		b := halyard.Block{ID: bid, Type: baseline.TypeEntryV1, Label: cmpOr(a.FileName, name),
-			Props: baseline.EntryV1{Fields: []baseline.Field{{Label: T(ec.in, "Size"), Value: sizeText(a.Size)}}}.Encode()}
+			Props: baseline.EntryV1{Fields: []baseline.Field{{Field: "size", Label: T(ec.in, "Size"), Value: sizeText(a.Size)}}}.Encode()}
 		if editable {
 			b.Class = fileClass
 			pb.page.Classes[fileClass] = halyard.Class{Actions: []string{actDetach}}
@@ -80,7 +84,7 @@ func (ec *entityCtx) fileBlocks(pb *pageBuild, i int, f v1.SectionField) []halya
 			}
 			pb.files[bid] = fileRef{prop: f.Property, name: name}
 			if !pb.hasAction(actDetach) {
-				pb.page.Actions = append(pb.page.Actions, halyard.Action{ID: actDetach, Label: T(ec.in, "Remove file"),
+				pb.page.Actions = append(pb.page.Actions, halyard.Action{ID: actDetach, Label: T(ec.in, "Remove file"), Props: halyard.Props{"icon": "unlink"},
 					Weight: "danger", Confirm: T(ec.in, "Remove this file?"), Kind: halyard.KindSubmit,
 					Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"class": fileClass}}}})
 			}

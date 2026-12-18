@@ -140,6 +140,8 @@ var nl = map[string]string{
 	"Before":                             "Voor",
 	"Type":                               "Type",
 	"Title":                              "Titel",
+	"Untitled":                           "Zonder titel",
+	"Linked items changed":               "Gekoppelde items gewijzigd",
 	"Status":                             "Status",
 	"Total":                              "Totaal",
 	"Count":                              "Aantal",
@@ -671,6 +673,8 @@ var nl = map[string]string{
 	"Model: %s.":                      "Model: %s.",
 	"It also proposes %d new records; create them on their own forms.": "Het stelt ook %d nieuwe records voor; maak die aan op hun eigen formulier.",
 	"Review: %s":       "Beoordelen: %s",
+	"Latest":           "Laatste",
+	"Version %d":       "Versie %d",
 	"Compare from v%d": "Vergelijken vanaf v%d",
 	"This entity has no %s face, so it has no history in that world.": "Dit item heeft geen %s-gezicht en heeft daarom geen geschiedenis in die wereld.",
 	// Confirm questions (core 6.1.5).
@@ -687,10 +691,8 @@ var nl = map[string]string{
 
 	// Outcomes and the Changes section (R16).
 	"%s %s was deleted.":            "%s %s is verwijderd.",
-	"Created %s.":                   "%s aangemaakt.",
 	"Step %d":                       "Stap %d",
 	"This action needs more input.": "Deze actie heeft meer invoer nodig.",
-	"Saved.":                        "Opgeslagen.",
 	"unknown":                       "onbekend",
 	"Created":                       "Aangemaakt",
 	"Rename group":                  "Groep hernoemen",
@@ -738,10 +740,9 @@ var nl = map[string]string{
 	"**Legend:** %s": "**Legenda:** %s",
 	// Create forms: "Create and add another" and the template choice, as
 	// the SPA words them.
-	"Create and add another":                            "Aanmaken en nog een toevoegen",
-	"Created %s. The form is cleared for the next one.": "%s aangemaakt. Het formulier is leeggemaakt voor het volgende item.",
-	"Template":     "Sjabloon",
-	"Use template": "Sjabloon gebruiken",
+	"Create and add another": "Aanmaken en nog een toevoegen",
+	"Template":               "Sjabloon",
+	"Use template":           "Sjabloon gebruiken",
 	// Short facts of a record@1.
 	"Kind":    "Soort",
 	"Lease":   "Bewerking",

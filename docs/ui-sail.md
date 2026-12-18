@@ -366,3 +366,36 @@ a group. The move menu provides the same destinations using a keyboard.
 Move a card to the ungrouped lane to remove the link. Creating a group
 and moving the two cards are separate writes. If a move fails, check
 the new group before retrying.
+
+## Relation lists on item pages
+
+Choose the widget for each related field under the parent entity type.
+Use the view section's `source` (the traversal's `collect_as`), so two fields
+pointing to the same entity type can use different widgets. Choose the icon
+on the linked type. For example, a task can show its owners in one row and
+its subtasks with status and due date.
+
+```yaml
+ui:
+  sail:
+    version: 1
+    types:
+      task:
+        icon: checklist
+        relations:
+          owners: inline
+          subtasks: list
+      person:
+        icon: user
+```
+
+- `inline` shows linked titles with icons and wraps them as needed.
+- `list` shows each record's fields with the link action below the records.
+- Omitting a source keeps its usual layout. Flat, headed related sections
+  with display `cards`, `list` or `table` support these choices. Nested trees
+  keep their structure.
+
+An absent or unrecognised icon falls back to a link symbol. Hover or focus
+a record to reveal unlink. Touch devices show it directly. The actions are
+available only when rela permits them. Unlink removes the relationship and
+keeps the entity.

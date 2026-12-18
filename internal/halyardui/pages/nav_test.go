@@ -58,6 +58,9 @@ func (f *fakeAPI) Do(_ context.Context, method, path string, in, out any) error 
 		return nil
 	}
 	v, ok := f.gets[path]
+	if !ok && path == "/api/v1/_me" {
+		v, ok = meResponse{User: "ann"}, true
+	}
 	if !ok {
 		return &source.APIError{Status: http.StatusNotFound}
 	}
@@ -251,6 +254,12 @@ func ticketRow(id, status string, flag bool) v1.Entity {
 	return e
 }
 
+func TestPluralCaption(t *testing.T) {
+	if pluralCaption("", "projecten.taken") != "taken" || pluralCaption("Acties", "projecten.taken") != "acties" {
+		t.Fatal("search must use the plural label or the unqualified plural")
+	}
+}
+
 func TestListPage(t *testing.T) {
 	rest := "/api/v1/tickets?field_verdicts=flag&filter%5Bstatus%5D%5Bin%5D=open%2Cdoing&list_id=t&per_page=2&sort=-status"
 	api := &fakeAPI{schema: navSchema(), gets: map[string]any{
@@ -282,6 +291,19 @@ func TestListPage(t *testing.T) {
 	if cls.Select != "ticket" {
 		t.Errorf("row class select = %q, want the entity type", cls.Select)
 	}
+
+	// One protected row must also prevent a bulk delete containing it.
+	api.gets["/api/v1/_me"] = map[string]any{"person": map[string]string{"type": "ticket", "id": "T-1"}}
+	own := build(t, api, listCfg(), "/list/t?sort=-status&filter_status=open&filter_status=doing")
+	for _, request := range []halyard.Submit{
+		{Action: "delete", Subject: "T-1"},
+		{Action: "delete", Subjects: []string{"T-2", "T-1"}},
+	} {
+		if got := submitOn(t, own, request); got.Outcome != halyard.Refused || len(api.writes) != 0 {
+			t.Fatalf("self delete = %+v, writes %+v", got, api.writes)
+		}
+	}
+	delete(api.gets, "/api/v1/_me")
 
 	// The toggle writes the boolean with the row's token.
 	out := submitOn(t, b, halyard.Submit{Action: "set:flag", Subject: "T-1", Field: "flag",
@@ -706,8 +728,9 @@ func TestShellSearchPalette(t *testing.T) {
 // actions as main page actions (vocabulary 11.1, 17.1).
 func TestSidePageFlyoutMainQuick(t *testing.T) {
 	api := &fakeAPI{schema: navSchema(), gets: map[string]any{
+		"/api/v1/_piles": v1.PileList{Piles: []v1.PileSummary{{ID: "p1", Name: "Later"}}},
 		"/api/v1/_sidebar?space=ops": v1.SidebarResponse{
-			Space: "ops",
+			Space: "ops", PilesAvailable: true,
 			Navigation: []v1.SidebarGroup{{Items: []v1.SidebarItem{
 				{Label: "Mine", Href: "/list/mine", Flyout: &v1.SidebarFlyout{List: "mine"}, Weight: "main"},
 				{Label: "Open", Href: "/list/open", Weight: "main"},
@@ -722,6 +745,11 @@ func TestSidePageFlyoutMainQuick(t *testing.T) {
 		},
 	}}
 	p := build(t, api, &v1.Config{}, "/s/ops/_side").Page
+	api.gets["/api/v1/_piles"] = v1.PileList{}
+	after := build(t, api, &v1.Config{}, "/s/ops/_side").Page
+	if act(after, "go:pile-name:Later") != nil {
+		t.Fatal("lost access but named pile still offered")
+	}
 	weight := map[string]string{}
 	for _, bl := range contentBlocks(p) {
 		weight[bl.ID] = "other"
@@ -967,5 +995,35 @@ func TestPrivatePileMoveNeedsCapabilityAndFaces(t *testing.T) {
 	pile["locked"] = true
 	if act(open().Page, "move") != nil {
 		t.Fatal("locked pile offered move")
+	}
+}
+
+func TestRecordTitle(t *testing.T) {
+	for _, label := range []string{"", "T-1"} {
+		if got := recordTitle(LangNL, label, "T-1"); got != "Zonder titel" {
+			t.Errorf("caption %q", got)
+		}
+	}
+	if got := recordTitle(LangNL, "First", "T-1"); got != "First" {
+		t.Errorf("caption %q", got)
+	}
+}
+
+func TestNamedDashboardFlyout(t *testing.T) {
+	api := &fakeAPI{schema: navSchema(), gets: map[string]any{
+		"/api/v1/_sidebar?space=ops": v1.SidebarResponse{
+			Space: "ops",
+			Navigation: []v1.SidebarGroup{{Items: []v1.SidebarItem{
+				{Label: "Mine", Href: "/dashboard/mine", Flyout: &v1.SidebarFlyout{Dashboard: "mine"}},
+				{Label: "Team", Href: "/dashboard/team"},
+			}}},
+		},
+	}}
+	p := build(t, api, &v1.Config{}, "/s/ops/_side").Page
+	if a := act(p, "go:href:/dashboard/mine"); a == nil || a.Region != PeekRegion || a.To != "/s/ops/dashboard/mine?panel=peek" || a.Key != "1" {
+		t.Errorf("dashboard flyout = %+v", a)
+	}
+	if a := act(p, "go:href:/dashboard/team"); a == nil || a.Region != "" || a.To != "/s/ops/dashboard/team" {
+		t.Errorf("dashboard page = %+v", a)
 	}
 }

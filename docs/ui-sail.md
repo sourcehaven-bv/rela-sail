@@ -90,6 +90,36 @@ Standalone tabs can also embed a configured list or board directly. Omit
 `show` to keep that view's own data selection. This lets a team reuse
 existing views alongside query tabs without declaring another query.
 
+Reuse the same calendar, weekly grid or Sankey diagram in several
+standalone screens. For example, put the calendar alongside the board
+that schedules the work.
+
+```yaml
+planning:
+  title: Planning
+  tabs:
+    - {id: dates, label: Calendar, calendar: shipped}
+    - {id: work, label: Board, kanban: idea_board}
+    - {id: time, label: Hours, grid: hours}
+    - {id: flow, label: Flow, sankey: stages}
+```
+
+These three views use their own sources. Omit `show`. Their identifiers
+are checked when the tab opens. Changing weeks or months stays on the
+same screen.
+
+A team can put a standalone document next to search and the current
+reader's inbox. Each tool retains its own controls and permissions.
+
+```yaml
+desk:
+  title: Team desk
+  tabs:
+    - {id: report, label: Report, document: team_report}
+    - {id: find, label: Find, tool: search}
+    - {id: mail, label: Inbox, tool: inbox}
+```
+
 A standalone tab can also open a create form. For example, put
 `- {id: capture, label: Capture, form: create_idea, after_save: triage}` before the review
 tabs below. Use the name of a create form in `forms`. The form keeps
@@ -146,6 +176,19 @@ Each entry of `tabs` has an `id`, an optional
 - `show` with `via`: the rows of a query that hang on the item over that anchor
   of the query. Add `list: <id>` or `kanban: <id>` to show them as that
   configured view does; `show` then has no `as`, `group` or `fields`.
+- `item: comments` gives the conversation its own tab. For example, add
+  `- {id: talk, label: Discuss, item: comments}`. Enable comments on the
+  entity type in rela and grant readers the relevant comment permissions.
+  Text anchors stay on Details. A reader without comment access can still
+  switch tabs.
+- `item: channels` opens the item's channels. Inbox links and the channel
+  list keep the reader on the item screen.
+- `document: <id>` renders a document whose `entity_type` matches `for`.
+  Document IDs are checked when the tab opens. If the document has an
+  `edit` form, readers who can update the item can open that form and
+  return to the refreshed document after saving.
+- `item: history` opens version history for the current item. The storage
+  backend must support history to compare versions.
 - `form: <id>` edits the current item using a configured form for its type.
   For example, add `- {id: revise, label: Revise, form: edit_project}` to
   the project screen. The user needs update access to save changes.

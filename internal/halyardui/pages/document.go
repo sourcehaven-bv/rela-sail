@@ -63,6 +63,10 @@ func buildDocument(ctx context.Context, in Input) (Built, error) {
 	}}
 	p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "refresh", Label: T(ctx, "Refresh"), Weight: "main", Scope: halyard.Scope{Level: halyard.LevelPage},
 		To: viewPath(in.Target, url.Values{"refresh": {"1"}}, append([]string{"document"}, segs[1:]...)...)})
+	if edit := cfg.Edit; edit != nil && entity != "" && in.Target.Read.AsOf == "" && documentEditable(ctx, in, cfg.EntityType, entity) {
+		p.Actions = append(p.Actions, halyard.Action{ID: "edit", Label: orStr(edit.Label, T(ctx, "Edit")), Kind: halyard.KindOpen,
+			Scope: halyard.Scope{Level: halyard.LevelPage}, Intent: "task", To: viewPath(in.Target, nil, "form", edit.Form, entity)})
+	}
 	if len(cfg.Command) == 0 && in.Target.Read.AsOf == "" {
 		var transforms []struct {
 			Name     string `json:"name"`
@@ -96,4 +100,13 @@ func exportName(name, entity, transform string) string {
 		}
 		return r
 	}, stem) + "." + transform
+}
+
+func documentEditable(ctx context.Context, in Input, typ, entity string) bool {
+	schema, err := in.Reads.Schema(ctx)
+	if err != nil || schema.Entities[typ].Plural == "" {
+		return false
+	}
+	entry, err := in.Reads.Entity(ctx, schema.Entities[typ].Plural, entity, in.Target.Read)
+	return err == nil && entry.Actions["update"]
 }

@@ -132,6 +132,8 @@ type Input struct {
 	Lang Lang
 	// Sail is the operator's `ui.sail:` block; never nil.
 	Sail *sailconf.Config
+	// separateComments keeps text anchors on Details when the screen gives the conversation its own tab.
+	separateComments bool
 	// router builds other pages, for the action form page.
 	router *Router
 }

@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"net/url"
 	"slices"
@@ -349,9 +350,38 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 	}
 	switch {
 	case open < offset:
+		in.separateComments = slices.ContainsFunc(sc.Tabs, func(t sailconf.Tab) bool { return t.Item == "comments" })
 		embed(url.Values{}, "entity", sc.For, anchor)
+	case kind == "tool" && anchor == "":
+		embed(url.Values{}, vid)
+	case kind == "document":
+		if in.Config == nil {
+			return Built{}, server.ErrNotFound
+		}
+		doc, ok := in.Config.Documents[vid]
+		if !ok || doc.EntityType != sc.For {
+			return Built{}, server.ErrNotFound
+		}
+		if anchor == "" {
+			embed(url.Values{}, "document", vid)
+		} else {
+			embed(url.Values{}, "document", vid, anchor)
+		}
 	case kind != "" && anchor == "":
 		embed(url.Values{}, kind, vid)
+	case kind == "item" && vid == "comments":
+		embed(url.Values{}, "entity", sc.For, anchor, "comments")
+		if errors.Is(err, server.ErrNotFound) {
+			// The reader can open the item even when comments are unavailable.
+			inner, err = Built{Page: admNoticePage(T(ctx, "Comments"), T(ctx, "Comments are unavailable."))}, nil
+		}
+	case kind == "item" && vid == "channels":
+		embed(url.Values{}, "entity", sc.For, anchor, "channels")
+		if errors.Is(err, server.ErrNotFound) {
+			inner, err = Built{Page: admNoticePage(T(ctx, "Channels"), T(ctx, "No channels here."))}, nil
+		}
+	case kind == "item" && vid == "history":
+		embed(url.Values{}, "history", sc.For, anchor)
 	case kind == "form":
 		embed(url.Values{}, "form", vid, anchor)
 	case kind == "dashboard":
@@ -374,7 +404,7 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 	if anchor != "" {
 		p.Facts = itemFacts(in, item.schema, sc.For, item.e, in.Sail.Facts(sc.For, id))
 	}
-	if len(p.Blocks) == 0 {
+	if len(p.Blocks) == 0 && p.Lens != vocab.TypeThreadV1 {
 		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "Nothing here"), T(ctx, "This view is empty.")))
 	}
 	tabPath := func(t v1.SidebarPageTab) string {
@@ -426,6 +456,27 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 	if innerBase != "" {
 		outer := inSpace(in.Target.Space, tabRel(tabs[open]))
 		rebaseTab(&inner, innerBase, outer)
+	}
+	if open < offset {
+		for i, t := range sc.Tabs {
+			target := inSpace(in.Target.Space, tabRel(tabs[i+offset]))
+			switch t.Item {
+			case "history":
+				rebaseTab(&inner, viewPath(Target{Space: in.Target.Space}, nil, "history", sc.For, anchor), target)
+			case "channels":
+				rebaseTab(&inner, viewPath(Target{Space: in.Target.Space}, nil, "entity", sc.For, anchor, "channels"), target)
+			}
+		}
+	}
+	if kind == "item" {
+		// The entity link should lead to details even when this tab opens by default.
+		details := inSpace(in.Target.Space, tabRel(tabs[0]))
+		rebaseTab(&inner, EntityPath(in, sc.For, anchor), details)
+		for i := range p.Actions {
+			if p.Actions[i].ID == "entity" {
+				p.Actions[i].Label = tabs[0].Label
+			}
+		}
 	}
 	if anchor != "" {
 		p.Actions = anchorCreateActions(ctx, in, sc.For, anchor, p.Actions)

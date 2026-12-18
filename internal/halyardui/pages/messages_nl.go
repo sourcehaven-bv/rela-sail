@@ -178,6 +178,7 @@ var nl = map[string]string{
 	"Appearance":                         "Weergave",
 	"Settings":                           "Instellingen",
 	"Comment":                            "Reageren",
+	"Comments are unavailable.":          "Reacties zijn niet beschikbaar.",
 	"Comments":                           "Reacties",
 	"Changes":                            "Wijzigingen",
 	"Versions":                           "Versies",

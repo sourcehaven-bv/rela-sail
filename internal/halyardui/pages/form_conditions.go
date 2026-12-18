@@ -10,8 +10,9 @@ import (
 
 // Only expose parsed conditions whose operands are actually on this form.
 type draftRules struct {
-	Kinds map[string]string `json:"kinds"`
-	Rules []draftRule       `json:"rules"`
+	Prefix string            `json:"prefix"`
+	Kinds  map[string]string `json:"kinds"`
+	Rules  []draftRule       `json:"rules"`
 }
 type draftRule struct {
 	Name     string           `json:"name"`
@@ -33,7 +34,7 @@ func bothConditions(a, b string) string {
 }
 
 func (fc *formCtx) prepareConditions() {
-	d := draftRules{Kinds: map[string]string{}}
+	d := draftRules{Prefix: inProp, Kinds: map[string]string{}}
 	fields := map[string]formField{}
 	for _, st := range fc.d.steps {
 		for _, f := range st.fields {

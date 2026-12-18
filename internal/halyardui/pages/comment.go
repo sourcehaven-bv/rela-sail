@@ -139,6 +139,9 @@ func (ec *entityCtx) commentBlocks(page *halyard.Page, cs []comment) []halyard.B
 	for _, c := range cs {
 		m := vocab.MessageV1{Author: vocab.Person{Name: c.Author}, At: c.CreatedAt, Text: c.Body, Markdown: c.Body,
 			Edited: c.UpdatedAt != "" && c.UpdatedAt != c.CreatedAt, Reactions: []vocab.Reaction{}}
+		if c.Anchor.Kind == "text" && !c.Resolved && !c.Detached {
+			m.Mark = commentMarkID(c.ID)
+		}
 		label := c.Author
 		if on := anchorLabel(c.Anchor); on != "" {
 			label += " · " + T(ec.in, "On") + " " + on

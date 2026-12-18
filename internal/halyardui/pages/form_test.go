@@ -502,6 +502,12 @@ func TestConditionalSubmit(t *testing.T) {
 				values["p:status"] = "open"
 			}
 			b := formBuild(t, f, cfg, ctx, "/form/edit_ticket/TKT-1")
+			if policy != "unavailable" {
+				rules, ok := actionByID(b.Page, "save").Props["halyard-components.conditions"].(draftRules)
+				if !ok || rules.Prefix != "p:" || len(rules.Rules) == 0 || rules.Rules[0].Name != "p:title" {
+					t.Fatalf("missing shared draft rules: %+v", rules)
+				}
+			}
 			send := func() *halyard.Outcome {
 				return submit(t, ctx, b, halyard.Submit{Action: "save", Subject: formID("save"), Values: values})
 			}

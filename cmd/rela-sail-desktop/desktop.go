@@ -1,0 +1,116 @@
+//go:build desktop
+
+package main
+
+import (
+	"context"
+	_ "embed"
+	"html/template"
+	"log"
+	"net/http"
+	"sync"
+
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
+	"github.com/Sourcehaven-BV/rela-sail/internal/localproject"
+)
+
+//go:embed welcome.html
+var welcomeHTML string
+var welcome = template.Must(template.New("welcome").Parse(welcomeHTML))
+
+type desktop struct {
+	ctx      context.Context
+	pick     func(folder bool) (string, error)
+	buffered bool
+	problem  string
+	mu       sync.Mutex
+	project  *localproject.Project
+	choosing bool
+	closed   bool
+}
+
+func (d *desktop) open(path string) error {
+	p, err := localproject.Open(d.ctx, path)
+	if err != nil {
+		return err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return p.Close()
+	}
+	d.project = p
+	return nil
+}
+
+func (d *desktop) close() {
+	d.mu.Lock()
+	d.closed = true
+	p := d.project
+	d.project = nil
+	d.mu.Unlock()
+	if p != nil {
+		if err := p.Close(); err != nil {
+			log.Printf("closing project: %v", err)
+		}
+	}
+}
+
+func (d *desktop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	d.mu.Lock()
+	p, closed := d.project, d.closed
+	d.mu.Unlock()
+	if closed {
+		http.Error(w, "Sail is closing", http.StatusServiceUnavailable)
+		return
+	}
+	if p != nil {
+		// The pinned WebView2 writer buffers the entire response. Use Halyard's
+		// static response so it never buffers an unbounded event stream.
+		if d.buffered && r.URL.Path == halyardui.Prefix+"/stream" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		p.ServeHTTP(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	switch {
+	case r.Method == http.MethodGet && r.URL.Path == "/":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if err := welcome.Execute(w, d.problem); err != nil {
+			log.Printf("welcome: %v", err)
+		}
+	case r.Method == http.MethodPost && (r.URL.Path == "/open/folder" || r.URL.Path == "/open/document"):
+		d.choose(w, r.URL.Path == "/open/folder")
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// A web request can ask for a dialog, never supply a path. Avoid holding
+// the project lock while the native dialog is waiting for user input.
+func (d *desktop) choose(w http.ResponseWriter, folder bool) {
+	d.mu.Lock()
+	if d.choosing || d.closed || d.project != nil {
+		d.mu.Unlock()
+		http.Error(w, "Already opening a project", http.StatusConflict)
+		return
+	}
+	d.choosing = true
+	d.mu.Unlock()
+	defer func() { d.mu.Lock(); d.choosing = false; d.mu.Unlock() }()
+	path, err := d.pick(folder)
+	if err == nil && path == "" {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err == nil {
+		err = d.open(path)
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}

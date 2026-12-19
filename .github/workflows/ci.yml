@@ -49,6 +49,9 @@ jobs:
       - name: Release binary builds
         run: CGO_ENABLED=0 go build -tags postgres -trimpath -o /tmp/rela-sail ./cmd/rela-sail
 
+      - name: Build terminal client
+        run: CGO_ENABLED=0 go build -trimpath -o /tmp/rela-sail-tui ./cmd/rela-sail-tui
+
       - name: go.mod and go.sum are tidy
         run: |
           go mod tidy
@@ -90,3 +93,32 @@ jobs:
             echo "$DIRTY"
             exit 1
           fi
+
+
+  swift:
+    name: iOS and macOS
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install XcodeGen 2.46.0 (pinned by hash)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
+          echo "4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+      - run: ./swift/generate.sh
+      - name: Build macOS
+        working-directory: swift
+        run: xcodebuild -quiet -project Sail.xcodeproj -scheme Sail-macOS -destination platform=macOS -derivedDataPath .build/Xcode CODE_SIGNING_ALLOWED=NO build
+      - name: Build iOS
+        working-directory: swift
+        run: xcodebuild -quiet -project Sail.xcodeproj -scheme Sail-iOS -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/Xcode CODE_SIGNING_ALLOWED=NO build
+      - name: Run Swift tests against Sail
+        run: ./scripts/check-swift-fixture

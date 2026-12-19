@@ -1,0 +1,116 @@
+name: Sail Desktop
+on:
+  pull_request:
+    paths:
+      - .github/workflows/desktop.yml
+      - build/desktop/**
+      - cmd/rela-sail-desktop/**
+      - internal/localproject/**
+      - internal/halyardui/**
+      - scripts/*desktop
+      - swift/Resources/**
+      - go.mod
+      - go.sum
+  workflow_dispatch:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: internal/halyardui/web/package-lock.json
+      - name: Check and bundle the web client
+        working-directory: internal/halyardui/web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run test:run
+          npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sail-web
+          path: internal/halyardui/web/dist/
+          if-no-files-found: error
+
+  build:
+    needs: web
+    name: Desktop (${{ matrix.os }}-${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, os: darwin, arch: arm64}
+          - {runner: macos-15, os: darwin, arch: amd64}
+          - {runner: windows-latest, os: windows, arch: amd64}
+          - {runner: ubuntu-24.04, os: linux, arch: amd64}
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Install Linux webview headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: sail-web
+          path: internal/halyardui/web/dist
+      - name: Test native dialogs and the local binding
+        if: runner.os == 'macOS' && matrix.arch == 'arm64'
+        env:
+          CGO_LDFLAGS: -framework UniformTypeIdentifiers
+        run: go test -tags desktop,sqlite ./cmd/rela-sail-desktop
+      - name: Build and package
+        env:
+          GOARCH: ${{ matrix.arch }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            export VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          ./scripts/build-desktop
+          ./scripts/package-desktop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sail-desktop-${{ matrix.os }}-${{ matrix.arch }}
+          path: bin/release/*
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: sail-desktop-*
+          merge-multiple: true
+          path: release
+      - name: Publish packages and SHA-256 checksums
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prefix="rela-sail-desktop_${GITHUB_REF_NAME#v}"
+          files=("${prefix}_darwin_arm64.dmg" "${prefix}_darwin_amd64.dmg" "${prefix}_windows_amd64.zip" "${prefix}_linux_amd64.tar.gz")
+          sha256sum "${files[@]}" > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Sail Desktop $GITHUB_REF_NAME" --generate-notes "${files[@]}" SHA256SUMS

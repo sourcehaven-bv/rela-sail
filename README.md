@@ -1,6 +1,6 @@
 # rela-sail
 
-rela-sail is a web UI for [rela](https://github.com/Sourcehaven-BV/rela) built
+rela-sail provides web, terminal, iPhone, iPad and Mac clients for [rela](https://github.com/Sourcehaven-BV/rela) built
 on [Halyard](https://github.com/vloothuis-lieuwes/halyard). It runs rela's HTTP
 server with the Halyard UI: the Halyard API at `/api/halyard/` next to rela's
 own API, and the embedded web client at `/`.
@@ -42,6 +42,101 @@ The `ui.sail:` block of a project's `app.yaml` defines screens over rela's named
 queries. See [docs/ui-sail.md](docs/ui-sail.md), also for converting an existing
 project with `sail-convert`.
 See [Editing project configuration](docs/configure.md) for the Configure page.
+
+All clients use the same screens. Sail sends the rules for conditional fields, recurrence
+inputs and links from comments to highlighted passages. Clients choose the
+controls. For example, Ctrl+R opens the recurrence editor in the terminal.
+Unsupported recurrence rules remain editable as text. SwiftUI leaves fields
+visible for complex regular expressions. Sail validates the submitted values.
+
+## Terminal
+
+```bash
+just build-tui
+bin/rela-sail-tui --server https://sail.example.com
+bin/rela-sail-tui --project ./tickets
+```
+
+Choose one connection per run. Both accept `--open /list/all_tickets`,
+`--images=false` and `--palette safe`. The remote client accepts a server
+root or the full Halyard endpoint and reads an optional bearer token from
+`HALYARD_TOKEN`. Use HTTPS, except for loopback development servers.
+
+Local mode opens a project folder or a single .rela document with rela's
+desktop backend. It runs the project's background jobs and serves requests
+in process without a listening socket. Only open trusted projects. It uses
+desktop access to the files and ignores the remote token. To apply a
+server's identity and ACL rules, use `--server`. Close other local writers
+before opening the same project.
+
+## Sail Desktop (Wails)
+
+Sail Desktop bundles the web UI and opens one local project per launch.
+Choose a project folder or a `.rela` document in the opening window, or
+pass its path directly. Use trusted projects with an existing `app.yaml`.
+Like the local terminal client, it runs project jobs with desktop access
+to your files. It opens no HTTP port. On Windows the WebView2 adapter
+buffers responses, so the app uses static pages. Reload to see changes
+from other clients.
+
+Build on the target OS with Go (see `go.mod`), Node 22, just and Bash.
+On macOS install Xcode command line tools. On Ubuntu install
+`build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev`.
+On Windows use Git Bash, PowerShell and the WebView2 runtime.
+
+```sh
+just build-desktop
+bin/rela-sail-desktop --project /path/to/project
+just test-desktop
+just package-desktop
+```
+
+The macOS build also creates `bin/Sail Desktop.app`. Packages land in
+`bin/release/`. Run **Sail Desktop** in GitHub Actions for preview artifacts.
+Pushing a tag like `v1.2.3` publishes a GitHub release with macOS 14+
+DMGs (Apple silicon and Intel), a Windows x64 ZIP, a Linux x64 tarball
+and `SHA256SUMS`. The macOS app is ad hoc signed and unnotarized.
+The Windows executable is unsigned.
+
+## iPhone, iPad and Mac
+
+Install Xcode and XcodeGen, then run `just swift-project` and open
+`swift/Sail.xcodeproj`. Choose Sail-iOS or Sail-macOS. The command-line
+builds are `just build-ios` (simulator) and `just build-macos`. Device and
+distribution builds need an Apple development team and signing credentials.
+
+Enter the server address in Settings. Sail appends `/api/halyard` if needed.
+HalyardSettings keeps the address in user defaults and optional tokens in
+the Keychain per origin. A link such as `rela-sail://open/list/all_tickets`
+asks to open a page on the current server. It cannot change the server.
+Debug builds accept `HALYARD_URL` and `HALYARD_PATH` for testing.
+
+## Client development
+
+Sail owns the entry points, server defaults, app identity, page links and
+local project lifecycle. Halyard supplies the client runtimes, protocol
+and Swift settings. The renderers and generic reference clients live in
+[halyard-components](https://github.com/vloothuis-lieuwes/halyard-components).
+Keep project-specific behaviour in the project configuration.
+The Swift components package lives in a repository subdirectory.
+`swift/generate.sh` fetches its pinned revision into an ignored directory.
+Keep its Halyard dependency aligned with `swift/project.yml`.
+
+`go test ./cmd/rela-sail-tui` opens a temporary copy of `testdata/client`.
+`just check-swift` runs the Swift unit tests. `just check-swift-fixture`
+also starts a disposable Sail server and checks its ticket with the Swift
+client. To compare the web and terminal clients with the same project,
+run the following after building both binaries.
+
+```bash
+project=$(mktemp -d)
+cp -R testdata/client/. "$project/"
+bin/rela-sail -project "$project" -port 8080
+```
+
+Open [the fixture ticket](http://127.0.0.1:8080/entity/ticket/TKT-001) in a browser.
+In another terminal run `bin/rela-sail-tui --server http://127.0.0.1:8080 --open /entity/ticket/TKT-001`.
+Both should show “Check the compass”.
 
 ## Working across repositories
 

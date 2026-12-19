@@ -21,6 +21,8 @@ app.renderers = w.renderers;
 app.fetch = w.fetch;
 app.asset = w.asset;
 app.footer = () => html`<hyc-theme-switch></hyc-theme-switch>`;
+// A Wails custom scheme has no HTTP origin for path-based history.
+if (location.protocol === "wails:") app.routing = "hash";
 app.server = w.base;
 await import("@sourcehaven/halyard/lit/app");
 

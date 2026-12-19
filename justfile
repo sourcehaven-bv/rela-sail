@@ -57,3 +57,13 @@ check-swift: swift-project
 
 check-swift-fixture: swift-project
     ./scripts/check-swift-fixture
+
+# Wails with the embedded web client and local SQLite document support.
+build-desktop: build-web
+    ./scripts/build-desktop
+
+package-desktop: build-desktop
+    ./scripts/package-desktop
+
+test-desktop:
+    {{if os() == "macos" { "CGO_LDFLAGS='-framework UniformTypeIdentifiers' MACOSX_DEPLOYMENT_TARGET=14.0" } else { "" }}} go test -tags desktop,sqlite ./cmd/rela-sail-desktop

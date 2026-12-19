@@ -128,3 +128,6 @@ func distFS() fs.FS {
 	// coverage-ignore-end
 	return sub
 }
+
+// HasWebClient lets a packaged desktop build fail early if the SPA is missing.
+func HasWebClient() bool { return isFile(distFS(), shellFile) }

@@ -38,7 +38,23 @@ export interface AppWiring {
 
 /** Builds the wiring of the app. */
 export function wire(loc: Pick<Location, "href" | "origin">, inner: typeof fetch): AppWiring {
-  const base = new URL(API_PATH, loc.href).href;
+  const binding = new URL(API_PATH, loc.href);
+  if (binding.protocol === "wails:" && binding.host === "localhost") {
+    // Halyard accepts HTTP(S) base URLs. Use a reserved origin for URL
+    // construction and send only requests for this binding to the webview.
+    const base = "https://sail.invalid" + API_PATH;
+    return {
+      base,
+      renderers: renderers(),
+      asset: (path) => binding.href + path,
+      fetch: async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input));
+        if (!url.href.startsWith(base + "/")) throw new Error("Unexpected desktop URL");
+        return inner(new URL(url.pathname + url.search, binding).href, init);
+      },
+    };
+  }
+  const base = binding.href;
   return {
     base,
     fetch: originFetch(loc.origin, inner),

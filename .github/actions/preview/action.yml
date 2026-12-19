@@ -1,0 +1,63 @@
+name: Sail preview
+description: Package a local app and optional synthetic fixtures into one downloadable rela preview
+inputs:
+  project:
+    description: Project folder in the checkout
+    default: .
+  data:
+    description: Directory containing synthetic entities and relations. Omit for an empty project.
+    default: ''
+  instructions:
+    description: Plain text shown in Sail Desktop
+    default: ''
+  sail-pr:
+    description: Require a particular Sail Desktop PR
+    default: '0'
+  sail-commit:
+    description: Optional full Sail PR head commit
+    default: ''
+outputs:
+  url:
+    description: Download the standalone .rela file
+    value: ${{ steps.upload.outputs.artifact-url }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      with:
+        go-version-file: ${{ github.action_path }}/../../../go.mod
+        cache: false
+    - shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        DATA: ${{ inputs.data }}
+        INSTRUCTIONS: ${{ inputs.instructions }}
+        SAIL_PR: ${{ inputs.sail-pr }}
+        SAIL_COMMIT: ${{ inputs.sail-commit }}
+        APP_PR: ${{ github.event.pull_request.number || 0 }}
+        APP_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        GOWORK: 'off'
+      run: |
+        set -euo pipefail
+        sail="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
+        go build -C "$sail" -tags sqlite -o "$RUNNER_TEMP/sail" ./cmd/rela-sail
+        "$RUNNER_TEMP/sail" package --preview --project "$PROJECT" --data "$DATA" \
+          --output "$RUNNER_TEMP/preview.rela" --repo "$GITHUB_REPOSITORY" \
+          --pr "$APP_PR" --commit "$APP_COMMIT" --instructions "$INSTRUCTIONS" \
+          --sail-pr "$SAIL_PR" --sail-commit "$SAIL_COMMIT"
+    - id: upload
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        path: ${{ runner.temp }}/preview.rela
+        archive: false
+        if-no-files-found: error
+    - shell: bash
+      env:
+        URL: ${{ steps.upload.outputs.artifact-url }}
+        SAIL_PR: ${{ inputs.sail-pr }}
+      run: |
+        runtime=https://github.com/sourcehaven-bv/rela-sail/releases/latest
+        if [[ "$SAIL_PR" != 0 ]]; then
+          runtime="https://github.com/sourcehaven-bv/rela-sail/pull/$SAIL_PR/checks"
+        fi
+        echo "Open [preview.rela]($URL) with [Sail Desktop]($runtime). Changes are discarded on close." >> "$GITHUB_STEP_SUMMARY"

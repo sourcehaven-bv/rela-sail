@@ -1,0 +1,30 @@
+#!/bin/bash
+# Test the native client against a disposable copy of the same project as the TUI.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+cleanup() {
+  if [[ -n ${pid:-} ]]; then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" || true
+  fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+cp -R testdata/client "$tmp/project"
+go build -o "$tmp/server" ./cmd/rela-sail
+port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+"$tmp/server" -project "$tmp/project" -bind 127.0.0.1 -port "$port" &
+pid=$!
+export TEST_RUNNER_SAIL_FIXTURE="http://127.0.0.1:$port"
+for i in {1..100}; do
+  kill -0 "$pid"
+  if curl -sf -H "Origin: $TEST_RUNNER_SAIL_FIXTURE" "$TEST_RUNNER_SAIL_FIXTURE/api/halyard/shell" >/dev/null; then
+    cd swift
+    xcodebuild -project Sail.xcodeproj -scheme SailTests -destination platform=macOS -derivedDataPath .build/Xcode test
+    exit 0
+  fi
+  sleep .2
+done
+echo 'Fixture server did not start' >&2
+exit 1

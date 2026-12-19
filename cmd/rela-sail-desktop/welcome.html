@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sail Desktop</title>
+<style>
+:root {color-scheme:light dark; font:16px/1.5 system-ui,sans-serif}
+body {display:grid;place-items:center;min-height:100vh;margin:0;background:light-dark(#f5f7fb,#15181e)}
+main {width:min(24rem,85vw)}
+h1 {font-size:2rem;letter-spacing:-.04em;margin:12px 0 4px}
+p {margin:0 0 24px;color:light-dark(#525d70,#bcc4d3)}
+button {display:block;width:100%;border:1px solid #7d879855;border-radius:10px;font:inherit;font-weight:550;padding:12px;margin:10px 0;background:Canvas;cursor:pointer}
+main > button:first-of-type {color:white;background:#225bc9;border-color:transparent}
+button:hover {filter:brightness(.93)}
+button:disabled {opacity:.65;cursor:wait}
+#problem {color:light-dark(#b32932,#ff9297);overflow-wrap:anywhere;font-size:.9rem}
+.recent{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:5px 0;padding:8px 12px}
+small{opacity:.68;font-size:.8rem}h2{font-size:.92rem;margin:24px 0 8px}
+</style></head>
+<body><main>
+<svg width="66" height="66" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#225bc9" rx="22"/><path fill="white" d="M24 65Q43 40 55 15Q62 40 52 62ZM17 71Q48 70 82 63Q60 89 30 81Z"/><path fill="#80f6e5" d="M59 60Q64 47 64 28L79 57Z"/></svg>
+<h1>Sail Desktop</h1>
+<p>Open a trusted project or preview. Preview changes are discarded when you close the app.</p>
+<button data-kind="folder">Open project folder</button>
+<button data-kind="document">Open .rela document</button>
+<p id="problem" role="alert">{{.Problem}}</p>
+{{if .Update}}<button data-kind="update">Get compatible build ↗</button>{{end}}
+{{if .Recent}}<h2>Recent projects</h2>{{range $i,$r:=.Recent}}
+<button class="recent" data-kind="recent/{{$i}}">{{if $r.Preview}}<small>Preview · </small>{{end}}{{$r.Name}}</button>
+{{end}}{{end}}
+<small>Sail Desktop {{.Version}}</small>
+</main><script>
+const buttons=document.querySelectorAll("button"), problem=document.querySelector("#problem");
+for(const button of buttons)button.onclick=async()=>{
+  buttons.forEach(b=>b.disabled=true);
+  problem.textContent="";
+  try {
+    const res=await fetch("/open/"+button.dataset.kind,{method:"POST"});
+    if(res.status===200)location.reload();
+    else if(!res.ok)problem.textContent=await res.text();
+  } catch { problem.textContent="Could not open this project. Please try again."; }
+  finally { buttons.forEach(b=>b.disabled=false); }
+}
+</script></body></html>

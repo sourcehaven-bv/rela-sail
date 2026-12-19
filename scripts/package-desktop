@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Package the matching output from build-desktop for a release or CI preview.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+os=$(go env GOOS)
+arch=$(go env GOARCH)
+name="rela-sail-desktop_${VERSION:-dev}_${os}_$arch"
+mkdir -p bin/release
+case "$os" in
+  darwin)
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    ditto "bin/Sail Desktop.app" "$tmp/Sail Desktop.app"
+    ln -s /Applications "$tmp/Applications"
+    cp LICENSE "$tmp/"
+    hdiutil create -ov -format UDZO -volname 'Sail Desktop' -srcfolder "$tmp" "bin/release/$name.dmg"
+    hdiutil verify "bin/release/$name.dmg"
+    ;;
+  linux)
+    tar czf "bin/release/$name.tar.gz" LICENSE -C bin rela-sail-desktop -C ../build/desktop install-linux.sh
+    ;;
+  windows)
+    cp LICENSE build/desktop/register-windows.cmd bin/
+    # shellcheck disable=SC2016 # PowerShell expands its own variables.
+    (cd bin && SAIL_ZIP="release/$name.zip" powershell.exe -NoProfile -Command '$ErrorActionPreference="Stop"; Compress-Archive -Path rela-sail-desktop.exe,LICENSE,register-windows.cmd -Force -DestinationPath $env:SAIL_ZIP')
+    ;;
+  *) exit 1 ;;
+esac

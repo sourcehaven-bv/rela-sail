@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Build from the current web dist. Use just build-desktop to build both.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+test -s internal/halyardui/web/dist/index.html || { echo 'Run just build-web first' >&2; exit 1; }
+version=${VERSION:-dev}
+if [[ "$version" != dev && ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Expected a numeric MAJOR.MINOR.PATCH version" >&2
+  exit 1
+fi
+os=$(go env GOOS)
+mkdir -p bin
+exe=bin/rela-sail-desktop
+pkg=github.com/Sourcehaven-BV/rela-sail/internal/sailversion
+ldflags="-s -w"
+if [[ $version != dev ]]; then ldflags+=" -X $pkg.Version=$version"; fi
+if [[ -n ${SAIL_PR:-} ]]; then
+  [[ $SAIL_PR =~ ^[1-9][0-9]*$ && ${SAIL_COMMIT:-} =~ ^[0-9a-f]{40}$ ]] || exit 1
+  ldflags+=" -X $pkg.PR=$SAIL_PR -X $pkg.Commit=$SAIL_COMMIT"
+fi
+case "$os" in
+  darwin)
+    export CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=14.0
+    export CGO_LDFLAGS="-framework UniformTypeIdentifiers"
+    ;;
+  linux) export CGO_ENABLED=1 ;;
+  windows)
+    export CGO_ENABLED=0
+    exe+=.exe
+    ldflags+=" -H windowsgui"
+    ;;
+  *) echo "Unsupported desktop OS: $os" >&2; exit 1 ;;
+esac
+go build -tags desktop,production,sqlite -trimpath -ldflags "$ldflags" -o "$exe" ./cmd/rela-sail-desktop
+
+if [[ $os == darwin ]]; then
+  app="bin/Sail Desktop.app"
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  icons=swift/Resources/Assets.xcassets/AppIcon.appiconset
+  mkdir -p "$tmp/Sail.iconset" "$app/Contents/MacOS" "$app/Contents/Resources"
+  for n in 16 32 128 256 512; do
+    cp "$icons/mac-$n.png" "$tmp/Sail.iconset/icon_${n}x$n.png"
+    cp "$icons/mac-$((2*n)).png" "$tmp/Sail.iconset/icon_${n}x$n@2x.png"
+  done
+  iconutil -c icns "$tmp/Sail.iconset" -o "$app/Contents/Resources/Sail.icns"
+  bundle_version=$version
+  if [[ $version == dev ]]; then bundle_version=0.0.0; fi
+  sed "s/VERSION/$bundle_version/g" build/desktop/Info.plist > "$app/Contents/Info.plist"
+  cp "$exe" "$app/Contents/MacOS/"
+  codesign --force --sign - "$app"
+  codesign --verify --strict "$app"
+fi

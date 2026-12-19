@@ -11,6 +11,11 @@ build: build-web
     @mkdir -p {{build_dir}}
     CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o {{build_dir}}/rela-sail ./cmd/rela-sail
 
+# Separate SQLite-enabled CLI for packaging documents.
+build-preview:
+    @mkdir -p {{build_dir}}/preview
+    CGO_ENABLED=0 go build -tags sqlite -trimpath -o {{build_dir}}/preview/rela-sail ./cmd/rela-sail
+
 # Build rela-sail for PostgreSQL-backed projects
 build-postgres: build-web
     @mkdir -p {{build_dir}}
@@ -36,3 +41,34 @@ test:
 # Run rela-sail on a project (default: the current directory)
 run project=".": build
     {{build_dir}}/rela-sail -project {{project}}
+
+# Build the standalone terminal client, including local project support.
+build-tui:
+    @mkdir -p {{build_dir}}
+    CGO_ENABLED=0 go build -tags sqlite -trimpath -o {{build_dir}}/rela-sail-tui ./cmd/rela-sail-tui
+
+# Generate the shared iPhone, iPad and Mac project with XcodeGen.
+swift-project:
+    ./swift/generate.sh
+
+build-macos: swift-project
+    cd swift && xcodebuild -quiet -project Sail.xcodeproj -scheme Sail-macOS -destination platform=macOS -derivedDataPath .build/Xcode build
+
+build-ios: swift-project
+    cd swift && xcodebuild -quiet -project Sail.xcodeproj -scheme Sail-iOS -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/Xcode build
+
+check-swift: swift-project
+    cd swift && xcodebuild -quiet -project Sail.xcodeproj -scheme SailTests -destination platform=macOS -derivedDataPath .build/Xcode test
+
+check-swift-fixture: swift-project
+    ./scripts/check-swift-fixture
+
+# Wails with the embedded web client and local SQLite document support.
+build-desktop: build-web
+    ./scripts/build-desktop
+
+package-desktop: build-desktop
+    ./scripts/package-desktop
+
+test-desktop:
+    {{if os() == "macos" { "CGO_LDFLAGS='-framework UniformTypeIdentifiers' MACOSX_DEPLOYMENT_TARGET=14.0" } else { "" }}} go test -tags desktop,sqlite ./cmd/rela-sail-desktop

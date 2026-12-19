@@ -574,7 +574,7 @@ func (fc *formCtx) page(ctx context.Context) *halyard.Page {
 		Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit}
 	save.Props = halyard.Props{"halyard.saveBeforeLeave": true}
 	if len(fc.conditions.Rules) > 0 {
-		save.Props["rela.conditions"] = fc.conditions
+		save.Props["halyard-components.conditions"] = fc.conditions
 	}
 	v := fc.versions()
 	for name := range v {

@@ -4,6 +4,7 @@ import "./sail.css";
 import "./atlas.css";
 import { html } from "lit";
 import { wire } from "./client";
+import { desktopPreview, previewFooter } from "./preview";
 import { inspectorEnabled } from "./inspector";
 
 // The Halyard web client with the halyard-components renderers, on rela's
@@ -20,7 +21,10 @@ const app = document.querySelector("halyard-app")!;
 app.renderers = w.renderers;
 app.fetch = w.fetch;
 app.asset = w.asset;
-app.footer = () => html`<hyc-theme-switch></hyc-theme-switch>`;
+const preview = await desktopPreview(location);
+app.footer = () => html`${previewFooter(preview)}<hyc-theme-switch></hyc-theme-switch>`;
+// A Wails custom scheme has no HTTP origin for path-based history.
+if (location.protocol === "wails:") app.routing = "hash";
 app.server = w.base;
 await import("@sourcehaven/halyard/lit/app");
 

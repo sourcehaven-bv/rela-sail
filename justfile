@@ -11,6 +11,11 @@ build: build-web
     @mkdir -p {{build_dir}}
     CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o {{build_dir}}/rela-sail ./cmd/rela-sail
 
+# Separate SQLite-enabled CLI for packaging documents.
+build-preview:
+    @mkdir -p {{build_dir}}/preview
+    CGO_ENABLED=0 go build -tags sqlite -trimpath -o {{build_dir}}/preview/rela-sail ./cmd/rela-sail
+
 # Build rela-sail for PostgreSQL-backed projects
 build-postgres: build-web
     @mkdir -p {{build_dir}}
@@ -40,7 +45,7 @@ run project=".": build
 # Build the standalone terminal client, including local project support.
 build-tui:
     @mkdir -p {{build_dir}}
-    CGO_ENABLED=0 go build -trimpath -o {{build_dir}}/rela-sail-tui ./cmd/rela-sail-tui
+    CGO_ENABLED=0 go build -tags sqlite -trimpath -o {{build_dir}}/rela-sail-tui ./cmd/rela-sail-tui
 
 # Generate the shared iPhone, iPad and Mac project with XcodeGen.
 swift-project:

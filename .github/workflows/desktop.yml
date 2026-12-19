@@ -1,16 +1,6 @@
 name: Sail Desktop
 on:
   pull_request:
-    paths:
-      - .github/workflows/desktop.yml
-      - build/desktop/**
-      - cmd/rela-sail-desktop/**
-      - internal/localproject/**
-      - internal/halyardui/**
-      - scripts/*desktop
-      - swift/Resources/**
-      - go.mod
-      - go.sum
   workflow_dispatch:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
@@ -19,6 +9,45 @@ permissions:
   contents: read
 
 jobs:
+  demo:
+    name: Preview document
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Package the synthetic Sail project
+        env:
+          PR: ${{ github.event.pull_request.number || 0 }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          go test -tags sqlite ./internal/localproject ./cmd/rela-sail ./internal/sailversion
+          runtime=()
+          ldflags=""
+          if [[ "$PR" != 0 ]]; then
+            runtime=(--sail-pr "$PR" --sail-commit "$COMMIT")
+            pkg=github.com/Sourcehaven-BV/rela-sail/internal/sailversion
+            ldflags="-X $pkg.PR=$PR -X $pkg.Commit=$COMMIT"
+          fi
+          go run -tags sqlite -ldflags "$ldflags" ./cmd/rela-sail package --preview --project testdata/client \
+            --data testdata/client --output demo.rela --repo "$GITHUB_REPOSITORY" \
+            --pr "$PR" --commit "$COMMIT" "${runtime[@]}" --instructions "Open Tickets and edit Check the compass."
+          SAIL_TEST_PREVIEW="$PWD/demo.rela" SAIL_TEST_ROUTE=/entity/ticket/TKT-001 \
+            SAIL_TEST_TEXT="Check the compass" go test -count=1 -tags sqlite -ldflags "$ldflags" ./internal/localproject -run TestPreviewArtifact
+      - id: demo
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: demo.rela
+          archive: false
+          if-no-files-found: error
+      - name: Testing instructions
+        env:
+          URL: ${{ steps.demo.outputs.artifact-url }}
+        run: |
+          echo "Download [demo.rela]($URL) and the Sail Desktop build for your platform below. Extract the desktop package and open the document. Edit **Check the compass** in Tickets. Reset preview to start again." >> "$GITHUB_STEP_SUMMARY"
+
   web:
     runs-on: ubuntu-latest
     steps:
@@ -77,6 +106,8 @@ jobs:
         run: go test -tags desktop,sqlite ./cmd/rela-sail-desktop
       - name: Build and package
         env:
+          SAIL_PR: ${{ github.event.pull_request.number }}
+          SAIL_COMMIT: ${{ github.event.pull_request.head.sha }}
           GOARCH: ${{ matrix.arch }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
@@ -84,12 +115,17 @@ jobs:
           fi
           ./scripts/build-desktop
           ./scripts/package-desktop
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      - id: package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: sail-desktop-${{ matrix.os }}-${{ matrix.arch }}
           path: bin/release/*
           if-no-files-found: error
           compression-level: 0
+      - name: Link desktop build
+        env:
+          URL: ${{ steps.package.outputs.artifact-url }}
+        run: echo "[Download Sail Desktop for ${{ matrix.os }} ${{ matrix.arch }}]($URL)" >> "$GITHUB_STEP_SUMMARY"
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')

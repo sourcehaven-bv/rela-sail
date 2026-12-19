@@ -98,6 +98,89 @@ DMGs (Apple silicon and Intel), a Windows x64 ZIP, a Linux x64 tarball
 and `SHA256SUMS`. The macOS app is ad hoc signed and unnotarized.
 The Windows executable is unsigned.
 
+### Testing pull requests
+
+Open **Checks → Sail Desktop** on a Sail PR. Download `demo.rela` and
+the desktop artifact for your OS from the same run. Extract the desktop
+package and open the document in Sail. The preview names the PR and gives
+testing instructions. **Reset preview** or close and reopen to discard
+changes. A preview uses a temporary copy. Ordinary projects save in place.
+
+On macOS open the app once to register it with Finder. On Linux run
+`./install-linux.sh` from the extracted folder (requires shared-mime-info
+and desktop-file-utils). On Windows run `register-windows.cmd`. These
+add **Open With** choices. Choose Sail Desktop as your default to open by
+double-clicking. Keep the extracted folder in place. The app remembers
+the six most recent paths locally.
+
+### Publishing app previews
+
+For a project hosted on GitHub, add a workflow like this. Pin the action
+to a reviewed Sail commit when testing a dependency change.
+
+```yaml
+name: App preview
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: sourcehaven-bv/rela-sail/.github/actions/preview@main
+        with:
+          project: .
+          data: preview
+          instructions: "Open the project list and edit a task."
+          # sail-pr: 123
+          # sail-commit: full lowercase head SHA of that PR
+```
+
+For other CI systems or local use, build the SQLite CLI with
+`just build-preview`. Run it against a project folder and an explicit
+directory of synthetic Markdown fixtures.
+
+```sh
+bin/preview/rela-sail package --preview --project testdata/client \
+  --data testdata/client --output demo.rela
+```
+
+Omit `--data` for an empty project. Use `--repo`, `--pr`, `--commit` and
+`--instructions` for provenance. Use `--sail-pr` and optionally
+`--sail-commit` for paired changes. Sail PR demos pin both automatically.
+Manual workflow runs produce unpinned demos. Only publish the resulting
+`.rela` file.
+
+The packager keeps declarative schema and UI configuration, skips automation
+and credential files and imports only the specified fixture data. Preview
+mode disables background jobs and external commands. Review fixtures,
+instructions and configuration for sensitive values before sharing.
+Only run trusted builds and documents. The preview restrictions do not
+provide a sandbox for arbitrary PR code. Test server ACLs and integrations
+separately.
+
+### Runtime requirements
+
+Set a minimum Sail release in the project's `app.yaml` independently
+of the configuration format version.
+
+```yaml
+ui:
+  sail:
+    version: 1
+    requires: ">=0.1.0"
+```
+
+Only `>=MAJOR.MINOR.PATCH` is supported. Omit it for no minimum.
+Desktop, the local TUI and the server check it before opening the project.
+The server also validates the UI block when loading configuration.
+Remote clients use the server's runtime. Development builds currently
+target 0.1.0. Release builds stamp the tag's numeric version.
+Older builds predating this check cannot display the upgrade prompt.
+
 ## iPhone, iPad and Mac
 
 Install Xcode and XcodeGen, then run `just swift-project` and open

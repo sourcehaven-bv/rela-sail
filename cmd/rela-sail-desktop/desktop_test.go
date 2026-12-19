@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/Sourcehaven-BV/rela/pkg/localbackend"
+	"github.com/Sourcehaven-BV/rela/pkg/relaapp"
 )
 
 func request(d *desktop, method, path string) *httptest.ResponseRecorder {
@@ -79,5 +80,36 @@ func TestCancelAndRetry(t *testing.T) {
 		if got := request(d, "POST", "/open/folder"); got.Code != http.StatusNoContent {
 			t.Fatal(got.Code)
 		}
+	}
+}
+
+func TestResetAndRecent(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Example.rela")
+	if err := localbackend.NewPreview(t.Context(), "../../testdata/client", "../../testdata/client", path, relaapp.Preview{PR: 3}); err != nil {
+		t.Fatal(err)
+	}
+	d := &desktop{ctx: t.Context(), history: filepath.Join(dir, "recent.json"), pick: func(bool) (string, error) { return path, nil }}
+	defer d.close()
+	if got := request(d, "POST", "/open/document"); got.Code != 200 || d.project == nil {
+		t.Fatal(got.Code, d.problem)
+	}
+	first := d.project
+	if got := request(d, "GET", "/_sail/preview"); !strings.Contains(got.Body.String(), `"pr":3`) {
+		t.Fatal(got.Body.String())
+	}
+	if request(d, "GET", "/api/v1/entities").Code != 404 {
+		t.Fatal("exposed raw API")
+	}
+	d.confirm = func(string, string, string) bool { return false }
+	if request(d, "POST", "/_sail/reset").Code != 204 || d.project != first {
+		t.Fatal("cancelled reset")
+	}
+	d.confirm = func(string, string, string) bool { return true }
+	if request(d, "POST", "/_sail/reset").Code != 200 || d.project == first {
+		t.Fatal("reset failed")
+	}
+	if len(d.recent) != 1 || !d.recent[0].Preview {
+		t.Fatal(d.recent)
 	}
 }

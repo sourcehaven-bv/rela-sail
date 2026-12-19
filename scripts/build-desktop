@@ -11,7 +11,13 @@ fi
 os=$(go env GOOS)
 mkdir -p bin
 exe=bin/rela-sail-desktop
-ldflags="-s -w -X main.version=$version"
+pkg=github.com/Sourcehaven-BV/rela-sail/internal/sailversion
+ldflags="-s -w"
+if [[ $version != dev ]]; then ldflags+=" -X $pkg.Version=$version"; fi
+if [[ -n ${SAIL_PR:-} ]]; then
+  [[ $SAIL_PR =~ ^[1-9][0-9]*$ && ${SAIL_COMMIT:-} =~ ^[0-9a-f]{40}$ ]] || exit 1
+  ldflags+=" -X $pkg.PR=$SAIL_PR -X $pkg.Commit=$SAIL_COMMIT"
+fi
 case "$os" in
   darwin)
     export CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=14.0

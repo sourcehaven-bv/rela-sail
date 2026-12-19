@@ -1,6 +1,4 @@
 import { panelTools } from "./atlas";
-import { formPresentation } from "./conditions";
-import { recurrence } from "./recurrence";
 import { HalyardClient } from "@sourcehaven/halyard";
 import { Renderers } from "@sourcehaven/halyard/lit";
 import { clientCaps, registerComponents, registerMarkdownEditor } from "@sourcehaven/halyard-components";
@@ -60,7 +58,5 @@ function renderers(): Renderers {
   const r = registerComponents(new Renderers());
   panelTools(r, import.meta.env.VITE_SAIL_THEME === "atlas");
   registerMarkdownEditor(r);
-  r.formPresentation("rela.conditions", formPresentation);
-  r.input("longtext", recurrence, { format: "x-rrule" });
   return r;
 }

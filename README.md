@@ -43,6 +43,14 @@ queries. See [docs/ui-sail.md](docs/ui-sail.md), also for converting an existing
 project with `sail-convert`.
 See [Editing project configuration](docs/configure.md) for the Configure page.
 
+The terminal client (`go/tuilens/cmd/rela-tui`) and SwiftUI app
+(`swift/RelaApp`) in [halyard-components](https://github.com/vloothuis-lieuwes/halyard-components)
+use the same screens. Sail sends the rules for conditional fields, recurrence
+inputs and links from comments to highlighted passages. Clients choose the
+controls. For example, Ctrl+R opens the recurrence editor in the terminal.
+Unsupported recurrence rules remain editable as text. SwiftUI leaves fields
+visible for complex regular expressions. Sail validates the submitted values.
+
 ## Working across repositories
 
 `go.mod` pins rela at a specific commit as a pseudo-version, so a plain

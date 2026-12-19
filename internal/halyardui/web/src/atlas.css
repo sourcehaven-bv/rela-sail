@@ -91,16 +91,9 @@
   padding-inline: var(--panel-inset);
 }
 
-.hy-atlas .sail-exports .hy-menu-item { display: flex; align-items: center; gap: 8px; }
-.hy-atlas .hy-screen:has(> .hy-header .sail-exports) > .hy-page [data-hy-section="tab:export"],
-.hy-atlas .hy-region:has(> .hy-region-tools .sail-exports) > .hy-region-page [data-hy-section="tab:export"],
-.hy-atlas .hy-region-header:has(.sail-exports) + .hy-region-page [data-hy-section="tab:export"] {
+.hy-atlas .hyc-exports .hy-menu-item { display: flex; align-items: center; gap: 8px; }
+.hy-atlas .hy-screen:has(> .hy-header .hyc-exports) > .hy-page [data-hy-section="tab:export"],
+.hy-atlas .hy-region:has(> .hy-region-tools .hyc-exports) > .hy-region-page [data-hy-section="tab:export"],
+.hy-atlas .hy-region-header:has(.hyc-exports) + .hy-region-page [data-hy-section="tab:export"] {
   display: none;
-}
-
-.sail-mark-comment {
-  overflow-wrap: anywhere;
-  margin-block: 0 1rem;
-  max-height: 45dvh;
-  overflow: auto;
 }

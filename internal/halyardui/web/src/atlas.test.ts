@@ -1,6 +1,6 @@
 import type { Page } from "@sourcehaven/halyard";
 import type { Host } from "@sourcehaven/halyard/lit";
-import { commentContent, panelTools, exportMenu, toolbar } from "./atlas";
+import { panelTools, exportMenu, toolbar } from "./atlas";
 import { render } from "lit";
 import { describe, expect, it, vi } from "vitest";
 
@@ -78,7 +78,7 @@ describe("Atlas export menu", () => {
   });
 
   it("leaves unsupported links to the original section", () => {
-    expect(menu("https://example.com/file").root.querySelector(".sail-exports")).toBeNull();
+    expect(menu("https://example.com/file").root.querySelector(".hyc-exports")).toBeNull();
   });
 });
 
@@ -94,20 +94,4 @@ it("offers full-page navigation in a flyout without the Atlas theme", () => {
   ] }), root);
   root.querySelector<HTMLButtonElement>('[aria-label="Open as page"]')!.click();
   expect(open).toHaveBeenCalledWith("/list/tasks?q=test");
-});
-
-it("shows only the matching passage comment and clears missing messages", () => {
-  const page = { blocks: [
-    { type: "halyard-components.message@1", id: "c:a", props: { text: "Other" } },
-    { type: "halyard-components.message@1", id: "c:b", props: { markdown: "**Reply**" } },
-  ] } as unknown as Page;
-  const root = document.createElement("div");
-  const show = (id: string) => render(commentContent(page, id, {} as Host), root);
-  show("cm:b");
-  expect(root.querySelector("strong")?.textContent).toBe("Reply");
-  expect(root.textContent).not.toContain("Other");
-  show("cm:a");
-  expect(root.textContent).toBe("Other");
-  show("cm:missing");
-  expect(root.textContent).toBe("");
 });

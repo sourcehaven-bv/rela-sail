@@ -36,3 +36,24 @@ test:
 # Run rela-sail on a project (default: the current directory)
 run project=".": build
     {{build_dir}}/rela-sail -project {{project}}
+
+# Build the standalone terminal client, including local project support.
+build-tui:
+    @mkdir -p {{build_dir}}
+    CGO_ENABLED=0 go build -trimpath -o {{build_dir}}/rela-sail-tui ./cmd/rela-sail-tui
+
+# Generate the shared iPhone, iPad and Mac project with XcodeGen.
+swift-project:
+    ./swift/generate.sh
+
+build-macos: swift-project
+    cd swift && xcodebuild -quiet -project Sail.xcodeproj -scheme Sail-macOS -destination platform=macOS -derivedDataPath .build/Xcode build
+
+build-ios: swift-project
+    cd swift && xcodebuild -quiet -project Sail.xcodeproj -scheme Sail-iOS -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/Xcode build
+
+check-swift: swift-project
+    cd swift && xcodebuild -quiet -project Sail.xcodeproj -scheme SailTests -destination platform=macOS -derivedDataPath .build/Xcode test
+
+check-swift-fixture: swift-project
+    ./scripts/check-swift-fixture

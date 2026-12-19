@@ -56,6 +56,12 @@ func TestBody_CommentMarks(t *testing.T) {
 	if body.Props["text"] != "The café token expires." {
 		t.Fatalf("body text = %q", body.Props["text"])
 	}
+	for id, want := range map[string]string{"c:k1": "cm:k1", "c:k2": "", "c:k7": ""} {
+		msg := block(b.Page, id)
+		if msg == nil || msg.Props["mark"] != want {
+			t.Fatalf("expected %s to reference %q, got %+v", id, want, msg)
+		}
+	}
 	ms := halyard.Marks(body)
 	if len(ms) != 2 || ms[0].ID != "cm:k1" || ms[0].Start != 9 || ms[0].End != 14 || ms[0].Label != "Comment by ann" ||
 		ms[0].Class != markResolveClass || ms[1].ID != "cm:k5" || ms[1].Class != "" {

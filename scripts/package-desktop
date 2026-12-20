@@ -13,7 +13,11 @@ case "$os" in
     ditto "bin/Sail Desktop.app" "$tmp/Sail Desktop.app"
     ln -s /Applications "$tmp/Applications"
     cp LICENSE "$tmp/"
-    hdiutil create -ov -format UDZO -volname 'Sail Desktop' -srcfolder "$tmp" "bin/release/$name.dmg"
+    # Automatic sizing can fill the mounted image during the app copy.
+    # Measure apparent bytes (including compressed files) and leave room
+    # for filesystem metadata. UDZO compresses the unused space.
+    size_kib=$(/usr/bin/du -skA "$tmp" | cut -f1)
+    hdiutil create -ov -size "$((size_kib + 65536))k" -format UDZO -volname 'Sail Desktop' -srcfolder "$tmp" "bin/release/$name.dmg"
     hdiutil verify "bin/release/$name.dmg"
     ;;
   linux)

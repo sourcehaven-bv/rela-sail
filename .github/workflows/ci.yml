@@ -116,9 +116,9 @@ jobs:
       - run: ./swift/generate.sh
       - name: Build macOS
         working-directory: swift
-        run: xcodebuild -quiet -project Sail.xcodeproj -scheme Sail-macOS -destination platform=macOS -derivedDataPath .build/Xcode CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -quiet -onlyUsePackageVersionsFromResolvedFile -project Sail.xcodeproj -scheme Sail-macOS -destination platform=macOS -derivedDataPath .build/Xcode CODE_SIGNING_ALLOWED=NO build
       - name: Build iOS
         working-directory: swift
-        run: xcodebuild -quiet -project Sail.xcodeproj -scheme Sail-iOS -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/Xcode CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -quiet -onlyUsePackageVersionsFromResolvedFile -project Sail.xcodeproj -scheme Sail-iOS -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/Xcode CODE_SIGNING_ALLOWED=NO build
       - name: Run Swift tests against Sail
         run: ./scripts/check-swift-fixture

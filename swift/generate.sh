@@ -15,3 +15,6 @@ if [[ ! -d "$dir/swift" ]]; then
   mv "$tmp" "$dir"
 fi
 COMPONENTS_PATH="$dir/swift" xcodegen generate
+pins=Sail.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+mkdir -p "$pins"
+cp Package.resolved "$pins/"

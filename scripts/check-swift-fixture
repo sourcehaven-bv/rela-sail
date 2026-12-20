@@ -21,7 +21,7 @@ for i in {1..100}; do
   kill -0 "$pid"
   if curl -sf -H "Origin: $TEST_RUNNER_SAIL_FIXTURE" "$TEST_RUNNER_SAIL_FIXTURE/api/halyard/shell" >/dev/null; then
     cd swift
-    xcodebuild -project Sail.xcodeproj -scheme SailTests -destination platform=macOS -derivedDataPath .build/Xcode test
+    xcodebuild -onlyUsePackageVersionsFromResolvedFile -project Sail.xcodeproj -scheme SailTests -destination platform=macOS -derivedDataPath .build/Xcode test
     exit 0
   fi
   sleep .2

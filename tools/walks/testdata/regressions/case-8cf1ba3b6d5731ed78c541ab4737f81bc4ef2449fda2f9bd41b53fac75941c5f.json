@@ -1,0 +1,17 @@
+{
+  "property": "stored inputs/save",
+  "trace": {
+    "seed": 0,
+    "steps": [
+      {
+        "actor": 1,
+        "action": "save",
+        "subject": "form:save",
+        "values": {
+          "p:points": "8"
+        },
+        "from": "/form/edit_ticket/TKT-1"
+      }
+    ]
+  }
+}

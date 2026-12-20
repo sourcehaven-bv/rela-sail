@@ -57,3 +57,19 @@ configuration before asking, so use trusted files even at the picker.
   the user's configuration directory in `Sail Desktop/recent.json`.
 - Test refusal of incompatible builds, cancellation, replacement during
   confirmation, successful reset and unchanged originals before release.
+
+## Stored view preferences
+
+The web client keeps view preferences in local storage for the origin. A
+browser profile or the Desktop origin can be shared across projects and OS
+users of the same account, so stored items should not hold record data.
+
+- `sail:view:<list path>` holds the chosen sort and group fields only.
+  Search terms, filter values and recent items stay in memory.
+- `hy-table:<path>` (Halyard components) holds column widths and the ids of
+  collapsed groups. For lists grouped by value, an id contains that field
+  value, so it can hold a person's name or other record text. This is a
+  residual risk until Halyard components stores only non-value groups.
+  Clear site data to remove it.
+- A `#sail=` link only reopens panels that the page itself offers as open
+  actions. rela checks access again on every fetch, so a link grants nothing.

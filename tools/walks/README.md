@@ -6,7 +6,7 @@ are served, on loopback with a temporary home. No web bundle is needed.
 
 ```sh
 git clone https://github.com/vloothuis-lieuwes/halyard ../walk-driver
-git -C ../walk-driver checkout c66fc8a5d6c6f1c2c5c6b9358a5dd6872050f483
+git -C ../walk-driver checkout 1c301fcfc731d04e4661d42cf97c4dd7d02d2d88
 bash tools/walks/check.sh ../walk-driver short pinned ../walk-output
 ```
 
@@ -40,3 +40,33 @@ without restoring storage. Writing checks restart Sail on a new project via
 a private reset socket. Inspect cases/ for minimized property examples.
 For a product regression, confirm it against a clean build and review the
 case before adding it under testdata/regressions.
+
+## Generated writes and simultaneous submissions
+
+A short campaign also runs ten generated actions. Full runs use five 32-action
+sequences on fresh stores. A model tracks list labels, submitted field values
+and relationships across creates, edits, deletes and undo. New tickets have
+symbolic numbers so a fresh run can bind them to new server IDs. On a model
+difference the runner removes actions that are unnecessary to reproduce the
+same check. The relation mutant must yield a smaller case that passes on clean
+Sail. To replay a saved sequence, set SAIL_WRITES to its absolute JSON path
+when invoking check.sh in short mode. This replaces the lifecycle phase.
+
+Full runs also test two title saves and a title plus points save. Each pair
+runs three times in both serial orders and with simultaneous release. An
+explicit stale refusal is possible under contention even for disjoint edits.
+The log identifies these separately. The test rejects unexpected refusals,
+both writes being refused, stale overwrites and any mismatch between the
+acknowledged edits and the persisted values.
+
+## Live coverage
+
+Four additional 40-step walks sample cumulative Go statement ranges in
+internal/halyardui after each action. These ranges are a guidance signal,
+not a percentage of branches covered. Only the dedicated sailwalks build
+includes the file-based sampling loop. Halyard retains short prefixes that
+reach new ranges in corpus.json and can replay them on the next walk.
+Actions caches these for matching Sail and driver revisions and server mode.
+For exact replay of a warmed run, copy initial-corpus.json to corpus.json
+in a new directory and set SAIL_CORPUS to its absolute path. Leave the
+variable unset for a cold run.

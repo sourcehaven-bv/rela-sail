@@ -44,6 +44,11 @@ func TestPicker(t *testing.T) {
 				return path, nil
 			}}
 			defer d.close()
+			d.confirm = func(string, string, string) bool { return false }
+			if got := request(d, "POST", "/open/"+kind); got.Code != 204 || d.project != nil {
+				t.Fatal("cancelled project opened")
+			}
+			d.confirm = func(string, string, string) bool { return true }
 			if got := request(d, "POST", "/open/"+kind+"?path=/ignored"); got.Code != 200 {
 				t.Fatalf("open: %d %s", got.Code, got.Body)
 			}
@@ -56,7 +61,7 @@ func TestPicker(t *testing.T) {
 				t.Fatal(got.Code)
 			}
 			request(d, "POST", "/open/"+kind)
-			if picks != 1 {
+			if picks != 2 {
 				t.Fatal("picker still available after loading")
 			}
 			d.close()

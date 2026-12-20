@@ -5,9 +5,11 @@ package main
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"html/template"
 	"log"
 	"net/http"
+	"path/filepath"
 	"sync"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
@@ -20,6 +22,7 @@ var welcome = template.Must(template.New("welcome").Parse(welcomeHTML))
 
 type desktop struct {
 	ctx      context.Context
+	confirm  func(string, string, string) bool
 	pick     func(folder bool) (string, error)
 	buffered bool
 	problem  string
@@ -29,18 +32,33 @@ type desktop struct {
 	closed   bool
 }
 
-func (d *desktop) open(path string) error {
+func (d *desktop) load(selectPath func() (string, error)) (bool, error) {
+	d.mu.Lock()
+	if d.choosing || d.closed || d.project != nil {
+		d.mu.Unlock()
+		return false, errors.New("already opening a project")
+	}
+	d.choosing = true
+	d.mu.Unlock()
+	defer func() { d.mu.Lock(); d.choosing = false; d.mu.Unlock() }()
+	path, err := selectPath()
+	if err != nil || path == "" {
+		return false, err
+	}
+	if d.confirm == nil || !d.confirm("Open "+filepath.Base(path)+"?", "This project can run jobs and change local files. Only open projects you trust.", "Open") {
+		return false, nil
+	}
 	p, err := localproject.Open(d.ctx, path)
 	if err != nil {
-		return err
+		return false, err
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.closed {
-		return p.Close()
+		return false, p.Close()
 	}
 	d.project = p
-	return nil
+	return true, nil
 }
 
 func (d *desktop) close() {
@@ -91,26 +109,12 @@ func (d *desktop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // A web request can ask for a dialog, never supply a path. Avoid holding
 // the project lock while the native dialog is waiting for user input.
 func (d *desktop) choose(w http.ResponseWriter, folder bool) {
-	d.mu.Lock()
-	if d.choosing || d.closed || d.project != nil {
-		d.mu.Unlock()
-		http.Error(w, "Already opening a project", http.StatusConflict)
-		return
-	}
-	d.choosing = true
-	d.mu.Unlock()
-	defer func() { d.mu.Lock(); d.choosing = false; d.mu.Unlock() }()
-	path, err := d.pick(folder)
-	if err == nil && path == "" {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	if err == nil {
-		err = d.open(path)
-	}
+	ok, err := d.load(func() (string, error) { return d.pick(folder) })
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+	} else if !ok {
+		w.WriteHeader(http.StatusNoContent)
+	} else {
+		w.WriteHeader(http.StatusOK)
 	}
-	w.WriteHeader(http.StatusOK)
 }

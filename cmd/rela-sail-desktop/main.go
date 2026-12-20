@@ -12,6 +12,7 @@ import (
 	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
 )
@@ -39,11 +40,6 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	host := &desktop{ctx: ctx, buffered: runtime.GOOS == "windows"}
-	if *project != "" {
-		if err := host.open(*project); err != nil {
-			host.problem = err.Error()
-		}
-	}
 	app := application.New(application.Options{
 		Name:        "Sail Desktop",
 		Description: "Sail Desktop " + version,
@@ -59,7 +55,32 @@ func main() {
 		}
 		return app.Dialog.OpenFileWithOptions(opts).PromptForSingleSelection()
 	}
-	app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "Sail Desktop", Width: 1280, Height: 840, MinWidth: 420, MinHeight: 400})
+	host.confirm = func(title, message, ok string) bool {
+		ch := make(chan bool, 1)
+		dialog := app.Dialog.Question().SetTitle(title).SetMessage(message)
+		dialog.AddButton(ok).OnClick(func() { ch <- true })
+		dialog.AddButton("Cancel").SetAsDefault().SetAsCancel().OnClick(func() { ch <- false })
+		dialog.Show()
+		select {
+		case answer := <-ch:
+			return answer
+		case <-ctx.Done():
+			return false
+		}
+	}
+	win := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "Sail Desktop", Width: 1280, Height: 840, MinWidth: 420, MinHeight: 400})
+	if *project != "" {
+		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) {
+			go func() {
+				ok, err := host.load(func() (string, error) { return *project, nil })
+				if err != nil {
+					app.Dialog.Info().SetTitle("Sail Desktop").SetMessage(err.Error()).Show()
+				} else if ok {
+					win.Reload()
+				}
+			}()
+		})
+	}
 	if err := app.Run(); err != nil {
 		host.close()
 		log.Fatal(err)

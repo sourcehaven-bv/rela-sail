@@ -3,6 +3,7 @@
 package localproject
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -23,12 +24,26 @@ func (p *Project) Close() error {
 	return p.project.Close()
 }
 
-func Open(ctx context.Context, path string) (*Project, error)        { return open(ctx, path, false) }
-func OpenPreview(ctx context.Context, path string) (*Project, error) { return open(ctx, path, true) }
-func open(ctx context.Context, path string, previewOnly bool) (result *Project, err error) {
+func Open(ctx context.Context, path string) (*Project, error) { return open(ctx, path, false, nil) }
+func OpenPreview(ctx context.Context, path string) (*Project, error) {
+	return open(ctx, path, true, nil)
+}
+
+// OpenConfirmed keeps a native prompt tied to the inspected configuration.
+// The backend also checks the preview metadata and app on the private copy.
+func OpenConfirmed(ctx context.Context, path string, expected relaapp.ProjectInfo) (*Project, error) {
+	return open(ctx, path, expected.Preview != nil, &expected)
+}
+
+func open(ctx context.Context, path string, previewOnly bool, expected *relaapp.ProjectInfo) (result *Project, err error) {
 	info, err := sailversion.Inspect(ctx, path)
 	if err != nil {
 		return nil, err
+	}
+	if expected != nil && (!bytes.Equal(info.App, expected.App) ||
+		(info.Preview != nil) != (expected.Preview != nil) ||
+		info.Preview != nil && *info.Preview != *expected.Preview) {
+		return nil, errors.New("project configuration changed while opening")
 	}
 	if previewOnly && info.Preview == nil {
 		return nil, errors.New("expected a preview document")

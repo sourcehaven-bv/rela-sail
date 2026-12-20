@@ -50,7 +50,7 @@ func (d *desktop) failure(err error) {
 
 // Serialize picker, Finder, recent-file and reset requests without holding a
 // lock across native dialogs. The existing project stays live until success.
-func (d *desktop) load(selectPath func() (string, error), reset, ask bool) (bool, error) {
+func (d *desktop) load(selectPath func() (string, error), reset bool) (bool, error) {
 	d.mu.Lock()
 	previous := d.project
 	if d.closed || d.choosing || reset != (previous != nil) || reset && previous.Preview == nil {
@@ -64,30 +64,29 @@ func (d *desktop) load(selectPath func() (string, error), reset, ask bool) (bool
 	if err != nil || path == "" {
 		return false, err
 	}
-	previewOnly := reset
-	if reset || ask {
-		info, e := sailversion.Inspect(d.ctx, path)
-		if e != nil {
-			return false, e
-		}
-		previewOnly = info.Preview != nil
-		if reset {
-			if info.Preview == nil || *info.Preview != *previous.Preview {
-				return false, errors.New("the original preview has changed")
-			}
-			if d.confirm != nil && !d.confirm("Reset preview?", "Discard your changes and reopen the original preview.", "Reset") {
-				return false, nil
-			}
-		} else if info.Preview == nil && d.confirm != nil && !d.confirm("Open "+filepath.Base(path)+"?", "This project can run jobs and change local files. Only open projects you trust.", "Open") {
-			return false, nil
-		}
+	if d.confirm == nil {
+		return false, errors.New("project confirmation unavailable")
 	}
-	var p *localproject.Project
-	if previewOnly {
-		p, err = localproject.OpenPreview(d.ctx, path)
-	} else {
-		p, err = localproject.Open(d.ctx, path)
+	info, err := sailversion.Inspect(d.ctx, path)
+	if err != nil {
+		return false, err
 	}
+	title, action := "Open "+filepath.Base(path)+"?", "Open"
+	message := "This project can run jobs and change local files. Only open projects you trust."
+	if info.Preview != nil {
+		message = "Only open previews from a source you trust. Changes go to a temporary copy. Sail does not verify the publisher."
+	}
+	if reset {
+		if info.Preview == nil || *info.Preview != *previous.Preview {
+			return false, errors.New("the original preview has changed")
+		}
+		title, action = "Reset preview?", "Reset"
+		message = "Discard your changes and reopen the preview from disk. Only continue if you trust the file."
+	}
+	if !d.confirm(title, message, action) {
+		return false, nil
+	}
+	p, err := localproject.OpenConfirmed(d.ctx, path, info)
 	if err != nil {
 		return false, err
 	}
@@ -140,7 +139,7 @@ func (d *desktop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if p.Preview != nil {
 			if route == "/_sail/reset" && r.Method == "POST" {
-				ok, err := d.load(func() (string, error) { return path, nil }, true, false)
+				ok, err := d.load(func() (string, error) { return path, nil }, true)
 				respond(w, ok, err)
 				return
 			}
@@ -181,7 +180,7 @@ func (d *desktop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return items[i].Path, nil
 			}
 			return d.pick(route == "/open/folder")
-		}, false, true)
+		}, false)
 		if err != nil {
 			d.failure(err)
 			w.WriteHeader(200)

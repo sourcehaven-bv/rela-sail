@@ -29,7 +29,6 @@ func main() {
 	if !halyardui.HasWebClient() {
 		log.Fatal("Sail web assets missing. Run just build-desktop.")
 	}
-	positional := flag.NArg() == 1
 	if flag.NArg() == 1 && *project == "" {
 		*project = flag.Arg(0)
 	} else if flag.NArg() != 0 {
@@ -41,11 +40,6 @@ func main() {
 	defer cancel()
 	host := &desktop{ctx: ctx, buffered: runtime.GOOS == "windows"}
 	host.loadRecent()
-	if !positional && *project != "" {
-		if _, err := host.load(func() (string, error) { return *project, nil }, false, false); err != nil {
-			host.failure(err)
-		}
-	}
 	app := application.New(application.Options{
 		Name:        "Sail Desktop",
 		Description: "Sail Desktop " + sailversion.Version,
@@ -77,7 +71,7 @@ func main() {
 	}
 	win := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "Sail Desktop", Width: 1280, Height: 840, MinWidth: 420, MinHeight: 400})
 	openFile := func(path string) {
-		ok, err := host.load(func() (string, error) { return path, nil }, false, true)
+		ok, err := host.load(func() (string, error) { return path, nil }, false)
 		if err != nil {
 			host.failure(err)
 			host.mu.Lock()
@@ -93,7 +87,7 @@ func main() {
 		}
 	}
 	app.Event.OnApplicationEvent(events.Common.ApplicationOpenedWithFile, func(e *application.ApplicationEvent) { go openFile(e.Context().Filename()) })
-	if positional {
+	if *project != "" {
 		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) { go openFile(*project) })
 	}
 	if err := app.Run(); err != nil {

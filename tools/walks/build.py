@@ -13,6 +13,13 @@ def build(name, file=None, needle=None, replacement=None):
     args = ["go", "build"]
     if os.environ["SERVER"] == "main":
         args += ["-modfile", root / "go.mod"]
+    if name == "covered":
+        args += [
+            "-tags=sailwalks",
+            "-cover",
+            "-covermode=atomic",
+            "-coverpkg=./cmd/rela-sail,./internal/halyardui/...",
+        ]
     if file:
         src = pages / file
         text = src.read_text()
@@ -30,6 +37,7 @@ def build(name, file=None, needle=None, replacement=None):
 build("clean")
 if os.environ["MODE"] == "short":
     sys.exit(0)
+build("covered")
 build(
     "duplicate",
     "form.go",

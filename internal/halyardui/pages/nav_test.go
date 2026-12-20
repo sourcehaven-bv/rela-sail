@@ -1027,3 +1027,17 @@ func TestNamedDashboardFlyout(t *testing.T) {
 		t.Errorf("dashboard page = %+v", a)
 	}
 }
+
+func TestFlyoutScreen(t *testing.T) {
+	for _, tt := range []struct{ region, path, want string }{
+		{PeekRegion, "/dashboard/mine?panel=peek", "/dashboard/mine"},
+		{PeekRegion, "/list/tasks?q=a%26b&panel=peek&edit_body=1", "/list/tasks?q=a%26b"},
+		{InspectorRegion, "/item?panel=1", ""},
+		{PeekRegion, "/list/tasks", ""},
+		{PeekRegion, "//host?panel=peek", ""},
+	} {
+		if got := FlyoutScreen(tt.region, tt.path); got != tt.want {
+			t.Errorf("%s: got %q want %q", tt.path, got, tt.want)
+		}
+	}
+}

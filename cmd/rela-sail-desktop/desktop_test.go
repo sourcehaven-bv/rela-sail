@@ -45,6 +45,11 @@ func TestPicker(t *testing.T) {
 				return path, nil
 			}}
 			defer d.close()
+			d.confirm = func(string, string, string) bool { return false }
+			if got := request(d, "POST", "/open/"+kind); got.Code != 204 || d.project != nil {
+				t.Fatal("cancelled project opened")
+			}
+			d.confirm = func(string, string, string) bool { return true }
 			if got := request(d, "POST", "/open/"+kind+"?path=/ignored"); got.Code != 200 {
 				t.Fatalf("open: %d %s", got.Code, got.Body)
 			}
@@ -57,7 +62,7 @@ func TestPicker(t *testing.T) {
 				t.Fatal(got.Code)
 			}
 			request(d, "POST", "/open/"+kind)
-			if picks != 1 {
+			if picks != 2 {
 				t.Fatal("picker still available after loading")
 			}
 			d.close()
@@ -91,6 +96,19 @@ func TestResetAndRecent(t *testing.T) {
 	}
 	d := &desktop{ctx: t.Context(), history: filepath.Join(dir, "recent.json"), pick: func(bool) (string, error) { return path, nil }}
 	defer d.close()
+	if ok, err := d.load(func() (string, error) { return path, nil }, false); ok || err == nil {
+		t.Fatal("missing confirmation must fail closed")
+	}
+	d.confirm = func(_, message, _ string) bool {
+		if !strings.Contains(message, "trust") {
+			t.Fatal(message)
+		}
+		return false
+	}
+	if got := request(d, "POST", "/open/document"); got.Code != 204 || d.project != nil || len(d.recent) != 0 {
+		t.Fatal("cancelled preview opened or recorded")
+	}
+	d.confirm = func(string, string, string) bool { return true }
 	if got := request(d, "POST", "/open/document"); got.Code != 200 || d.project == nil {
 		t.Fatal(got.Code, d.problem)
 	}
@@ -111,5 +129,28 @@ func TestResetAndRecent(t *testing.T) {
 	}
 	if len(d.recent) != 1 || !d.recent[0].Preview {
 		t.Fatal(d.recent)
+	}
+}
+
+func TestRecentPreviewChangedDuringConfirmation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "preview.rela")
+	write := func(pr int) {
+		if err := localbackend.NewPreview(t.Context(), "../../testdata/client", "../../testdata/client", path, relaapp.Preview{PR: pr}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(1)
+	d := &desktop{ctx: t.Context(), recent: []recent{{Path: path, Preview: true}}}
+	defer d.close()
+	d.confirm = func(string, string, string) bool {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		write(2)
+		return true
+	}
+	request(d, "POST", "/open/recent/0")
+	if d.project != nil || !strings.Contains(d.problem, "changed") {
+		t.Fatal("changed preview accepted", d.problem)
 	}
 }

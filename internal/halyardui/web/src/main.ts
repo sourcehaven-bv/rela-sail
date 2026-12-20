@@ -1,3 +1,4 @@
+import { navigationTools } from "./navigation";
 import type {} from "@sourcehaven/halyard/lit/app";
 import "@sourcehaven/halyard-components/style.css";
 import "./sail.css";
@@ -18,6 +19,8 @@ if (import.meta.env.VITE_SAIL_THEME === "atlas") document.documentElement.classL
 const inspect = inspectorEnabled();
 const w = wire(location, globalThis.fetch.bind(globalThis));
 const app = document.querySelector("halyard-app")!;
+app.navigationTools = navigationTools();
+app.setAttribute("data-table-preferences", "");
 app.renderers = w.renderers;
 app.fetch = w.fetch;
 app.asset = w.asset;

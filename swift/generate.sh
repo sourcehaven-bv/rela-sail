@@ -3,7 +3,7 @@
 # resolve it by repository URL. Fetch only the pinned tree for XcodeGen.
 set -euo pipefail
 cd "$(dirname "$0")"
-revision=7d50b4d3d158e6d56003324ed603fbe2a72c54f3
+revision=e9cbd7c01a5ecb2febabd6b8c89d0024caaf5a46
 dir=".build/$revision"
 if [[ ! -d "$dir/swift" ]]; then
   mkdir -p .build

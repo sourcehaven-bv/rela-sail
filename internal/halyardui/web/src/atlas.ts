@@ -6,10 +6,14 @@ import { T, downloadMenu, expandOnly, panelActions, type PanelShortcut } from "@
 export function panelTools(registry: Renderers, atlas: boolean) {
   const flyout = registry.regionOptions(T.flyout);
   if (flyout) {
-    const overlay = { ...flyout, tools: atlas ? toolbar : expandOnly };
+    const overlay = { ...flyout, adjacent: true, tools: atlas ? toolbar : expandOnly };
     registry.region(T.flyout, overlay);
   }
-  if (!atlas) return;
+  if (!atlas) {
+    const inspector = registry.regionOptions(T.inspector);
+    if (inspector) registry.region(T.inspector, { ...inspector, adjacent: true });
+    return;
+  }
   const options = registry.regionOptions(T.inspector);
   if (!options) return;
   const inspector = { ...options, adjacent: true, tools: toolbar };

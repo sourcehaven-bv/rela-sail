@@ -9,7 +9,7 @@ packages:
     path: ${COMPONENTS_PATH}
   Halyard:
     url: https://github.com/vloothuis-lieuwes/halyard
-    revision: a74889671b8f659570199cd0c890b4f3b9aa680f
+    revision: d4e3db7357c6a652cdfeb4fd9a15b004a9275c3b
 settings:
   base:
     SWIFT_VERSION: "6.0"

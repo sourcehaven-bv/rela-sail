@@ -13,9 +13,11 @@ import (
 	"strings"
 
 	"github.com/vloothuis-lieuwes/halyard-components/go/tuilens"
+	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
 	"github.com/vloothuis-lieuwes/halyard/go/client/tui"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/pages"
 )
 
 func main() {
@@ -49,7 +51,10 @@ func run(args []string) error {
 		opts = append(opts, tuilens.WithPalette(p))
 	}
 	r := tui.NewRenderers()
+	opts = append(opts, tuilens.WithDashboardFieldMinWidth("_context", 100), tuilens.WithDashboardFieldMinWidth("_source", 72))
 	tuilens.Register(r, opts...)
+	r.MenuScreen = pages.FlyoutScreen
+	tui.Block(r, vocab.TypeRecordV1, vocab.DecodeRecordV1, sailRecord)
 	cfg := tui.Config{Start: *start, NoImages: !*images, Renderers: r, HTTP: tui.HTTPClient()}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
@@ -88,4 +93,27 @@ func (t originTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	r := req.Clone(req.Context())
 	r.Header.Set("Origin", t.origin)
 	return t.next.RoundTrip(r)
+}
+
+// sailRecord keeps the selectable subject row, using its kind when the
+// title is already in the frame. Name-only relations need just one line.
+func sailRecord(it tui.Item[vocab.RecordV1]) string {
+	fs := it.Props.Fields
+	if it.Titled && len(fs) == 1 && fs[0].Field == "_kind" && fs[0].Value != "" {
+		b := *it.Block
+		b.Label = fs[0].Value
+		it.Block = &b
+		it.Props.Fields = nil
+	} else if strings.HasPrefix(it.Block.ID, "r:") && len(fs) > 0 {
+		var name []string
+		for _, f := range fs {
+			if f.Field != "_kind" && f.Value != "" {
+				name = append(name, f.Value)
+			}
+		}
+		if len(name) > 0 && strings.Join(name, " ") == it.Block.Label {
+			it.Props.Fields = nil
+		}
+	}
+	return tuilens.ViewRecord(it)
 }

@@ -3,7 +3,7 @@ module github.com/Sourcehaven-BV/rela-sail
 go 1.27.5
 
 require (
-	github.com/Sourcehaven-BV/rela v0.0.0-20261219115717-9aa28e141ce8
+	github.com/Sourcehaven-BV/rela v0.0.0-20261219160522-b20bbc8083c8
 	github.com/vloothuis-lieuwes/halyard-components/go v0.1.3-0.20261219090256-7d50b4d3d158
 	github.com/vloothuis-lieuwes/halyard-components/go/tuilens v0.0.0-20261220081410-53386b13913c
 	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261218232305-c72892a7c128
@@ -111,7 +111,7 @@ require (
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/pjbgf/sha1cd v0.8.0 // indirect
-	github.com/reearth/ygo v1.60.0 // indirect
+	github.com/reearth/ygo v1.62.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/riverqueue/river v0.51.2 // indirect
 	github.com/riverqueue/river/riverdriver v0.51.2 // indirect

@@ -22,7 +22,8 @@ import (
 
 func main() {
 	if err := run(os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
-		fmt.Fprintln(os.Stderr, "rela-sail-tui:", err)
+		// Errors can quote project files; strip terminal controls.
+		fmt.Fprintln(os.Stderr, "rela-sail-tui:", tui.Line(err.Error()))
 		os.Exit(1)
 	}
 }

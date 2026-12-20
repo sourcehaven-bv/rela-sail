@@ -171,8 +171,11 @@ func (d *dashboardBuilder) agendaGroups(rows []agendaRow, today time.Time) {
 	}
 }
 
-// Table cards only contain scalar properties. Join a single list read by key
-// for the optional relation column, never adding rows or displaying raw IDs.
+// Table cards only contain scalar properties. The optional relation column
+// comes from one read of the card's list: its own filters and sort, no card
+// or user filters, and at most the card's limit of rows. The rows are joined
+// to the card's rows by key. A card row outside that first page gets no
+// context. The join never adds rows and never shows a raw ID.
 func (d *dashboardBuilder) agendaContexts(ctx context.Context, c v1.DashboardCardEntry, a sailconf.Agenda) map[string]rec {
 	if a.Context == "" {
 		return nil

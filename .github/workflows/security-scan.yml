@@ -2,8 +2,9 @@
 name: Scheduled security scan
 
 # Weekly secret scanning over the full history (gitleaks), SAST (semgrep),
-# dependency CVE checks for Go and npm (osv-scanner) and reachable Go
-# vulnerabilities (govulncheck). Adapted from rela's security-scan.yml.
+# dependency CVE checks for Go and npm (osv-scanner), reachable Go
+# vulnerabilities (govulncheck) and the pinned Swift packages (OSV API,
+# scripts/scan-swift.py). Adapted from rela's security-scan.yml.
 #
 # Scheduled, not on pull_request: a finding in code that is already merged
 # is not a defect of the PR in flight, so it must not block it.
@@ -13,7 +14,7 @@ name: Scheduled security scan
 # with write access can see. The tracking issue per tool ("Security scan:
 # <tool> findings") carries counts and links only, except for osv-scanner,
 # whose advisories are public anyway. Later runs update the issue; the first
-# clean run closes it. A govulncheck finding fails its job.
+# clean run closes it. A govulncheck or Swift finding fails its job instead.
 #
 # False positives:
 #   gitleaks     .gitleaksignore (fingerprints)
@@ -197,6 +198,9 @@ jobs:
         run: |
           govulncheck ./...
           govulncheck -tags postgres ./...
+          # Sail Desktop builds only with the desktop tag. Windows needs no
+          # GTK headers and uses the same Wails modules as the other targets.
+          GOOS=windows CGO_ENABLED=0 govulncheck -tags desktop,production,sqlite ./cmd/rela-sail-desktop
 
   swift:
     name: Swift dependencies (OSV)

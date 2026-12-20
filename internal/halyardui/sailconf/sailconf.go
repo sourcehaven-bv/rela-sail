@@ -95,6 +95,7 @@ func init() {
 // Config is `ui.sail:`. Its zero value is an absent block, which keeps
 // today's pages.
 type Config struct {
+	Agendas  map[string]Agenda    `yaml:"agendas"`
 	Groups   map[string][]Area    `yaml:"groups"`
 	Requires string               `yaml:"requires"`
 	Version  int                  `yaml:"version"`
@@ -103,6 +104,13 @@ type Config struct {
 	Menu     []MenuEntry          `yaml:"menu"`
 	// Queries are rela's `queries:`, which the screens name.
 	Queries map[string]uiconf.Query `yaml:"-"`
+}
+
+// Agenda combines the table cards of one dashboard by date.
+type Agenda struct {
+	Date    string `yaml:"date"`
+	Context string `yaml:"context"`
+	Tag     string `yaml:"tag"`
 }
 
 // TypeStyle is how records of one entity type look wherever they appear.
@@ -194,22 +202,25 @@ func (c *Config) Replacing(kind, id string) string {
 // configured list or board directly. With Show, that view supplies
 // presentation and the query supplies the rows.
 type Tab struct {
-	Document  string `yaml:"document"`
-	Tool      string `yaml:"tool"`
-	Item      string `yaml:"item"`
-	Calendar  string `yaml:"calendar"`
-	Grid      string `yaml:"grid"`
-	Sankey    string `yaml:"sankey"`
-	AfterSave string `yaml:"after_save"`
-	Prompt    string `yaml:"prompt"`
-	ID        string `yaml:"id"`
-	Label     string `yaml:"label"`
-	Show      Show   `yaml:"show"`
-	Dashboard string `yaml:"dashboard"`
-	Gantt     string `yaml:"gantt"`
-	Form      string `yaml:"form"`
-	List      string `yaml:"list"`
-	Kanban    string `yaml:"kanban"`
+	// PageTab reuses a relation-scoped list or board of a rela page.
+	PageTab      string            `yaml:"page_tab"`
+	RelationTags map[string]string `yaml:"relation_tags"`
+	Document     string            `yaml:"document"`
+	Tool         string            `yaml:"tool"`
+	Item         string            `yaml:"item"`
+	Calendar     string            `yaml:"calendar"`
+	Grid         string            `yaml:"grid"`
+	Sankey       string            `yaml:"sankey"`
+	AfterSave    string            `yaml:"after_save"`
+	Prompt       string            `yaml:"prompt"`
+	ID           string            `yaml:"id"`
+	Label        string            `yaml:"label"`
+	Show         Show              `yaml:"show"`
+	Dashboard    string            `yaml:"dashboard"`
+	Gantt        string            `yaml:"gantt"`
+	Form         string            `yaml:"form"`
+	List         string            `yaml:"list"`
+	Kanban       string            `yaml:"kanban"`
 }
 
 // Presents is the kind ("list" or "kanban") and id of the configured view
@@ -228,6 +239,8 @@ func (t Tab) Presents() (kind, id string) {
 // view the tab shows, or "", "" for a tab that shows a query.
 func (t Tab) Embedded() (kind, id string) {
 	switch {
+	case t.PageTab != "":
+		return "page_tab", t.PageTab
 	case t.Calendar != "":
 		return "calendar", t.Calendar
 	case t.Grid != "":
@@ -359,10 +372,10 @@ const (
 )
 
 var (
-	topKeys    = []string{"version", "requires", "types", "screens", "menu", "groups"}
+	topKeys    = []string{"version", "requires", "agendas", "types", "screens", "menu", "groups"}
 	typeKeys   = []string{"tones", "facts", "icon", "relations"}
 	screenKeys = []string{"layout", "title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
-	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
+	tabKeys    = []string{"id", "page_tab", "relation_tags", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
 	menuKeys   = []string{"label", "screen", "icon", "weight"}
 	tones      = []string{"neutral", "info", "active", "waiting", "success", "warning", "danger"}
@@ -398,6 +411,7 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	}
 	raw := asMap(rawValue(&node))
 	errs := uiconf.UnknownKeysIn("", raw, topKeys)
+	errs = append(errs, unknownIn(raw, "agendas", []string{"date", "context", "tag"})...)
 	errs = append(errs, unknownIn(raw, "types", typeKeys)...)
 	errs = append(errs, unknownIn(raw, "screens", screenKeys)...)
 	errs = append(errs, uiconf.UnknownKeysInList("menu", raw["menu"], menuKeys)...)
@@ -425,6 +439,15 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	}
 	if c.Version != Version {
 		errs = append(errs, fmt.Sprintf("version: must be %d", Version))
+	}
+	for _, name := range slices.Sorted(maps.Keys(c.Agendas)) {
+		a := c.Agendas[name]
+		if a.Date == "" {
+			errs = append(errs, "agendas."+name+".date: required")
+		}
+		if a.Tag != "" && a.Context == "" {
+			errs = append(errs, "agendas."+name+".tag: requires context")
+		}
 	}
 	for _, typ := range slices.Sorted(maps.Keys(c.Types)) {
 		for _, source := range slices.Sorted(maps.Keys(c.Types[typ].Relations)) {
@@ -638,7 +661,7 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []str
 		}
 		seen[t.ID] = true
 		set := 0
-		for _, ok := range []bool{t.Show.Query != "", t.Dashboard != "", t.Gantt != "", t.Form != "", t.Calendar != "", t.Grid != "", t.Sankey != "", t.Item != "", t.Document != "", t.Tool != ""} {
+		for _, ok := range []bool{t.PageTab != "", t.Show.Query != "", t.Dashboard != "", t.Gantt != "", t.Form != "", t.Calendar != "", t.Grid != "", t.Sankey != "", t.Item != "", t.Document != "", t.Tool != ""} {
 			if ok {
 				set++
 			}
@@ -659,6 +682,13 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []str
 			}
 			if t.Show.As != "" || t.Show.Via != "" || len(t.Show.Fields) > 0 || len(t.Show.Params) > 0 || t.Show.Group != "" {
 				errs = append(errs, fmt.Sprintf("%s.show: a %s tab has no show", tat, kind))
+			}
+			if kind == "page_tab" {
+				page, tab, _ := strings.Cut(vid, "/")
+				if !item || page == "" || tab == "" || strings.Contains(tab, "/") {
+					errs = append(errs, tat+".page_tab: use page/tab on an item screen")
+				}
+				continue
 			}
 			if kind == "tool" {
 				if item || (vid != "search" && vid != "inbox") {

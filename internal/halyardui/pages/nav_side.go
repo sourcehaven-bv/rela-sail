@@ -145,14 +145,15 @@ func (b *sideBuild) href(h string) string {
 // `to`. A badge of 0 or more is a Count field, which the nav lens draws
 // as a badge; -1 is none. tone colours the entry and its badge.
 func (b *sideBuild) item(base, label, icon, to string, badge int, tone string) string {
-	return b.itemLabeled(base, label, icon, to, badge, tone, "")
+	return b.itemLabeled(base, label, icon, to, badge, tone, "", "")
 }
 
 // itemLabeled is item with a badge text, such as "2 te laat", drawn in
 // place of the count.
-func (b *sideBuild) itemLabeled(base, label, icon, to string, badge int, tone, badgeLabel string) string {
+func (b *sideBuild) itemLabeled(base, label, icon, to string, badge int, tone, badgeLabel, initial string) string {
 	id := b.ids.next(base)
 	r := rec{Tone: tone, Icon: icon}
+	r.field("initial", T(b.in, "Initial"), initial)
 	if badge >= 0 {
 		r.field("count", T(b.in, "Count"), orStr(badgeLabel, strconv.Itoa(badge)))
 	}
@@ -397,7 +398,7 @@ func (b *sideBuild) addItem(it v1.SidebarItem) error {
 		if icon == "" {
 			icon = hrefIcon(it.Href)
 		}
-		id := b.itemLabeled("href:"+it.Href, it.Label, icon, b.href(it.Href), badge, tone, badgeLabel)
+		id := b.itemLabeled("href:"+it.Href, it.Label, icon, b.href(it.Href), badge, tone, badgeLabel, "")
 		if b.top && isViewHref(it.Href) {
 			b.numbered = append(b.numbered, "go:"+id)
 		}
@@ -667,7 +668,7 @@ func (b *sideBuild) addGenerated(g v1.SidebarGroup) {
 		if e.Status != nil {
 			badge, tone = e.Status.Count, toneOf(e.Status.Tone)
 		}
-		b.item("gen:"+e.Type+"/"+e.ID, e.Label, "document", b.href(hrefOf(e, g.ItemsPage)), badge, tone)
+		b.itemLabeled("gen:"+e.Type+"/"+e.ID, e.Label, "document", b.href(hrefOf(e, g.ItemsPage)), badge, tone, "", e.Initial)
 		for _, c := range e.Children {
 			b.itemAt("gen:"+c.Type+"/"+c.ID, c.Label, "", b.href(hrefOf(c, g.ItemsChildPage)), true, "")
 		}

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mijn taken · Vier ontwerpen</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f3f7;color:#232732;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(1120px,94%);margin:4vh auto;display:grid;grid-template-columns: minmax(240px,1fr) minmax(400px,620px);gap:5vw;align-items:start}
+aside{padding:42px 0;position:sticky;top:3vh}
+small{font-size:12px;color:#71798c}
+aside>small{font-weight:600;letter-spacing:1.6px}
+h1{font-size:32px;line-height:1.13;letter-spacing:-.9px;margin:15px 0 24px}
+button,a{color:inherit;font:inherit;cursor:pointer}
+a{display:flex;align-items:center;text-decoration:none;padding:14px 12px;gap:14px;border:1px solid transparent;border-radius:10px;margin-bottom:5px}
+a:hover{background:#ffffff80}
+a[aria-current=true]{background:white;border-color:#dbe2ef;box-shadow:0 2px 6px #0f244909}
+a b{display:grid;place-items:center;border-radius:8px;flex:none;width:32px;height:32px;background:#e4e8f0;color:#58617a}
+a[aria-current=true] b{color:white;background:#497cf0}
+a strong{display:block;font-weight:600;font-size:15px}
+p{color:#606b80;line-height:1.6;max-width:39ch}
+aside footer{border-top:1px solid #d5dae5;margin-top:24px;padding-top:14px}
+article{background:white;border-radius:12px;box-shadow:0 10px 40px #18325e11,0 1px 5px #18325e14;overflow:hidden}
+header,.tools,summary,.row,.meta,.line,header div{display:flex;align-items:center;gap:10px}
+header{height:74px;padding:0 28px;border-bottom:1px solid #e8ebf1}
+h2{font-size:21px;letter-spacing:-.5px;font-weight:600}
+header div{margin-left:auto;color:#7a8296;gap:18px}
+svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.tools #count{margin-right:auto}.tools{margin:21px 28px;color:#717b90;font-size:13px}
+.tools button{background:none;border:0;color:#4674da;font-size:13px}
+#tasks{padding:0 28px 28px}
+details{margin-top:22px}
+summary{list-style:none;cursor:pointer;font-weight:600;font-size:14px;margin-bottom:5px}
+summary::-webkit-details-marker{display:none}
+summary svg{width:14px;color:#8891a5;transform:rotate(-90deg)}
+details[open] summary svg{transform:none}
+summary small{font-weight:400}
+.row{border-bottom:1px solid #edf0f5;padding:13px 0;align-items:flex-start}
+.row:hover{background:#f8faff}
+.title{flex:1;min-width:0}
+time,.status{font-size:12px;line-height:20px;white-space:nowrap;color:#70798d}
+.late{color:#c44842}
+.today{color:#3164cc}
+.status{display:inline-flex;align-items:center;gap:6px}
+i{background:var(--tone);height:8px;width:8px;border-radius:50%;display:inline-block}
+.meta{margin-top:6px;font-size:12px;color:#727c91;flex-wrap:wrap;gap:8px}
+.tag{background:#e8f1ff;color:#3266bb;padding:2px 7px;border-radius:4px}
+.tag.ops{background:#e6f7ee;color:#177453}
+.tag.audit{background:#f1ebff;color:#7955b3}
+#tasks.a .row{padding-block:10px}
+#tasks.a .meta{margin-top:3px;gap:6px}
+.project{display:inline-flex;align-items:center;gap:5px;color:#177453;background:#e6f7ee;padding:1px 6px;border-radius:4px}
+.project svg{width:13px;height:13px}
+#tasks.compact .meta{display:none}
+#tasks.c details{border:1px solid #e3e7ed;border-radius:8px;overflow:hidden;margin-top:14px}
+#tasks.c summary{padding:11px 14px;background:#f8f9fc;margin:0}
+#tasks.c .row{margin:0 14px}
+#tasks.c .row:last-child{border:0}
+#tasks.d .lead{background:#f0f5ff;border:1px solid #dce7fe;padding:16px 18px;border-radius:10px;margin:20px 0 30px}
+#tasks.d .lead .row{border:0;font-size:17px;font-weight:500;padding:12px 0 0}
+#tasks.d .lead small{color:#3565c5;font-weight:600}
+#tasks.d .lead .meta{font-weight:400}
+@media(max-width:800px){main{display:block;margin:10px auto}aside{padding:10px 0;position:static}nav{display:flex;justify-content:space-between}a{padding:6px;gap:5px}a strong{font-size:12px}a small,aside>small,aside footer,h1{display:none}a b{height:22px;width:22px}p{margin:6px;max-width:none;font-size:13px}header{padding:0 16px;height:58px}.tools #count{margin-right:auto}.tools{margin:16px}#tasks{padding:0 16px 24px}.row{gap:7px}}
+@media(max-width:410px){a b{display:none}}
+</style>
+<main>
+<aside><small>ATLAS PROJECTS &nbsp; / &nbsp; ONTWERP</small><h1>Mijn taken</h1>
+<nav></nav><p id="note"></p>
+<footer><small>Dezelfde negen taken met voorbeelddata voor zaterdag 19 december. Klik op de groepsnamen om de lijsten in en uit te klappen. Projecten en statussen zijn voorbeelden.</small></footer>
+</aside>
+<article><header><h2>Mijn taken</h2><div aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M10 5h9v9M4 13v7h7"/></svg><svg viewBox="0 0 24 24"><path d="M4 4l16 16M4 20 20 4"/></svg></div></header>
+<div class="tools"><span id="count"></span><button id="density">Compact</button><button id="fold">Alles inklappen</button></div><section id="tasks"></section></article>
+</main>
+<script>
+const variants=[
+ ['Datum','Op deadline · Wat moet eerst?', 'De deadline bepaalt de volgorde. Bekijk de ruimte en de context onder de titel, of kies Compact om alleen de deadlines en taken te zien.'],
+ ['Status','Met context · Waar zit beweging in?', 'Zie direct waar je aan werkt en waar je op wacht. Onder elke taak staan de context en de deadline.'],
+ ['Werkgebied','Per onderwerp · Wat hoort bij elkaar?', 'Handig voor overleg of een blok geconcentreerd werk. Elke groep heeft een eigen lijst met status en datum.'],
+ ['Focus','Eén uitgelichte taak · Wat pak ik nu op?', 'Eén voorstel met de eerstvolgende stap. De rest staat in een korte daglijst, met later werk ingeklapt.']
+];
+const rows=[
+ ['Check-in GGD Hollands Noorden',10,'Wachten','Accountmanagement','Antwoord van de klant afwachten'],
+ ['Check-in Gemeente Leiden',15,'Bezig','Accountmanagement','Bespreek de openstaande punten met de klant'],
+ ['Initiatief in beweging brengen: Back-ups versleutelen',18,'Te doen','Informatiebeveiliging','Plan een eerste hersteltest'],
+ ['Opdracht in beweging brengen: Interne audit Q1',19,'Bezig','Audits','Stem de scope af met het auditteam'],
+ ['Initiatief in beweging brengen: ISO 27001 hercertificering',19,'Te doen','Informatiebeveiliging','Leg de planning vast'],
+ ['Check-in Gemeente Zaanstad',20,'Te doen','Accountmanagement','Bereid het gesprek voor'],
+ ['Opdracht in beweging brengen: Leverancierscontracten toetsen',22,'Wachten','Audits','Wacht op de contracten'],
+ ['Initiatief in beweging brengen: Wachtwoordbeleid vernieuwen',23,'Te doen','Informatiebeveiliging','Bekijk het huidige beleid'],
+ ['Initiatief in beweging brengen: Centrale logging en detectie',0,'Te doen','Informatiebeveiliging','Inventariseer de bronnen']
+];
+// Illustrative links for the detailed date view.
+const contexts=[
+ ['ISMS','Accountmanagement'], ['ISMS','Accountmanagement'],
+ ['Projecten','Back-ups versleutelen',true], ['ISMS','Interne audit Q1'],
+ ['Projecten','ISO 27001 hercertificering'], ['ISMS','Accountmanagement'],
+ ['ISMS','Leveranciersbeheer'], ['Projecten','Wachtwoordbeleid vernieuwen',true],
+ ['Projecten','Centrale logging en detectie',true]
+];
+const density=document.querySelector('#density');
+density.onclick=()=>{
+ const compact=tasks.classList.toggle('compact');
+ density.textContent=compact?'Meer details':'Compact';
+};
+const groups=[
+ [['Verlopen',0,1,2],['Vandaag',3,4],['Binnenkort',5,6,7],['Geen datum',8]],
+ [['Bezig',1,3],['Te doen',2,4,5,7,8],['Wachten',0,6]],
+ [['Accountmanagement',0,1,5],['Informatiebeveiliging',2,4,7,8],['Audits',3,6]],
+ [['Ook vandaag',2,3,4],['Wacht op anderen',0,6],['Later',5,7,8]]
+];
+const colors={'Bezig':'#3979f3','Te doen':'#9da7bb','Wachten':'#e69430'};
+const tasks=document.querySelector('#tasks'),fold=document.querySelector('#fold');
+function dot(s){return '<i style="--tone:'+colors[s]+'"></i>'}
+function row(i,v,lead=false){
+ const [name,d,status,area,next]=rows[i];
+ const date='<time class="'+(!d||d>19?'':d===19?'today':'late')+'">'+(!d?'Geen datum':d===19?'Vandaag':d===20?'Morgen':d+' dec')+'</time>';
+ const badge='<span class="tag '+(area==='Audits'?'audit':area==='Accountmanagement'?'ops':'')+'">'+area+'</span>';
+ const state='<span class="status">'+dot(status)+status+'</span>';
+ const [kind,context,project]=contexts[i];
+ const info=kind+'<span aria-hidden="true">·</span>'+(project?'<span class="project"><svg viewBox="0 0 24 24" aria-label="Project"><path d="M3 7V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11H3Z"/></svg>'+context+'</span>':context);
+ const sub=v===0?info:lead?next:v===1?badge+date:v===2?state:'';
+ return '<div class="row"><span class="title">'+name+(sub?'<span class="meta">'+sub+'</span>':'')+'</span>'+(v===1?'':date)+'</div>';
+}
+function count(){document.querySelector('#count').textContent=rows.length+' open taken'}
+function folding(){fold.textContent=tasks.querySelector('details[open]')?'Alles inklappen':'Alles uitklappen'}
+function draw(){
+ const v=Math.max(0,'abcd'.indexOf(location.hash.slice(1,2)));
+ document.querySelector('nav').innerHTML=variants.map(([title,desc],i)=>'<a aria-current="'+(i===v)+'" href="#'+'abcd'[i]+'"><b>'+'ABCD'[i]+'</b><span><strong>'+title+'</strong><small>'+desc+'</small></span></a>').join('');
+ document.querySelector('#note').textContent=variants[v][2];
+ density.hidden=v!==0;
+ tasks.className='abcd'[v]+(v===0&&density.textContent==='Meer details'?' compact':'');
+ tasks.innerHTML=(v===3?'<div class="lead"><small>Nu oppakken</small>'+row(1,3,true)+'</div>':'')+groups[v].map(([title,...ids])=>'<details '+(title==='Later'?'':'open')+'><summary><svg viewBox="0 0 20 20"><path d="m4 7 6 6 6-6"/></svg>'+(v===1?dot(title):'')+title+'<small>'+ids.length+'</small></summary>'+ids.map(i=>row(i,v)).join('')+'</details>').join('');
+ count();folding()
+}
+fold.onclick=()=>{const open=!tasks.querySelector('details[open]');tasks.querySelectorAll('details').forEach(el=>el.open=open)};
+tasks.addEventListener('toggle',folding,true);
+window.onhashchange=draw;draw();
+</script></html>

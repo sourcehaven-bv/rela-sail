@@ -51,7 +51,19 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 	if err != nil {
 		return Built{}, ReadError(err)
 	}
-	p := &halyard.Page{Title: orStr(pile.Name, T(ctx, "Pile")), Lens: vocab.TypeTableV1, Blocks: []halyard.Block{},
+	live := []uihost.LiveSub{{Key: "pile", Path: apiPath(worldOnly(t.Read.World), "_piles", id)}}
+	title := orStr(pile.Name, T(ctx, "Pile"))
+	if len(pile.Items) == 0 {
+		label, text := T(ctx, "This pile is empty."), ""
+		if pile.ReadState {
+			label, text = T(ctx, "You're all caught up"), T(ctx, "New notifications will appear here.")
+		} else if !pile.Locked {
+			text = T(ctx, "Use Add to pile in an item's action menu to save it here.")
+		}
+		p := &halyard.Page{Title: title, Blocks: []halyard.Block{viewText("empty:pile", label, text)}}
+		return Built{Page: withPanel(p, t), Live: live}, nil
+	}
+	p := &halyard.Page{Title: title, Lens: vocab.TypeTableV1, Blocks: []halyard.Block{},
 		Props: vocab.TableV1{Columns: []vocab.Column{
 			{Field: "title", Label: T(ctx, "Title")}, {Field: "type", Label: T(ctx, "Type")}, {Field: "added", Label: T(ctx, "Added")},
 		}}.Encode()}
@@ -85,9 +97,6 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 		if it.Type != "" {
 			p.Actions = append(p.Actions, inPanel(navAction("open:"+bid, T(ctx, "Open"), bid, inSpace(t.Space, entityHref(it.Type, address)))))
 		}
-	}
-	if len(pile.Items) == 0 {
-		p.Blocks = append(p.Blocks, noteBlock("empty", T(ctx, "This pile is empty.")))
 	}
 	if !pile.Locked {
 		p.Classes = map[string]halyard.Class{"item": {Actions: []string{"remove"}}}
@@ -161,7 +170,6 @@ func buildPile(ctx context.Context, in Input) (Built, error) {
 		}
 		return Stored(s.Subject, nil), nil
 	}
-	live := []uihost.LiveSub{{Key: "pile", Path: apiPath(worldOnly(t.Read.World), "_piles", id)}}
 	return Built{Page: withPanel(p, t), Submit: submit, Live: live}, nil
 }
 
@@ -178,17 +186,31 @@ func (lb *listBuild) loadPiles(ctx context.Context) {
 	lb.pileIn = stackInput(ctx, lb.in.API)
 }
 
-func stackInput(ctx context.Context, api API) *formInput {
+// A declared notification pile may coexist with a legacy personal pile
+// of the same name. Neither is a manual destination. Keep the old pile
+// intact so its contents remain available by ID.
+func pileChoices(ctx context.Context, api API) []choice {
 	pl, err := getJSON[v1.PileList](ctx, api, "/api/v1/_piles")
 	if err != nil {
 		return nil
 	}
-	in := formInput{Name: "pile", Label: T(ctx, "Stack"), Type: "choice"}
+	notifications := make(map[string]bool)
 	for _, p := range pl.Piles {
-		if !p.Locked {
-			in.Choices = append(in.Choices, choice{Value: p.ID, Label: orStr(p.Name, p.ID)})
+		if p.Locked && p.ReadState && p.Name != "" {
+			notifications[strings.ToLower(p.Name)] = true
 		}
 	}
+	var choices []choice
+	for _, p := range pl.Piles {
+		if !p.Locked && !notifications[strings.ToLower(p.Name)] {
+			choices = append(choices, choice{Value: p.ID, Label: orStr(p.Name, p.ID)})
+		}
+	}
+	return choices
+}
+
+func stackInput(ctx context.Context, api API) *formInput {
+	in := formInput{Name: "pile", Label: T(ctx, "Stack"), Type: "choice", Choices: pileChoices(ctx, api)}
 	if len(in.Choices) == 0 {
 		return nil
 	}

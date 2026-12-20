@@ -97,3 +97,67 @@
 .hy-atlas .hy-region-header:has(.hyc-exports) + .hy-region-page [data-hy-section="tab:export"] {
   display: none;
 }
+
+/* When there is one destination the top menu or paperclip owns upload. */
+.hy-atlas :is(.hy-screen:has(> .hy-header .hy-add-file),.hy-region:has(.hy-region-tools [data-action^="attach:"])) .hy-lens--item [data-hy-block^="files:"] > .hy-actions { display: none; }
+.hy-atlas .hy-lens--item .hy-item-section:has(> [data-hy-block^="files:"]):not(:has(.hy-attachment, .hy-has-problem)) {
+  &:not(:has([data-action^="attach:"])) { display: none; }
+}
+.hy-atlas :is(.hy-screen:has(> .hy-header .hy-add-file),.hy-region:has(.hy-region-tools [data-action^="attach:"])) .hy-lens--item .hy-item-section:has(> [data-hy-block^="files:"]):not(:has(.hy-attachment,.hy-has-problem)) { display: none; }
+
+.hy-atlas .hy-regions-trailing > .hy-region:has([data-hy-section="tab:comments"]) { padding-bottom: 0; }
+.hy-atlas [data-hy-section="tab:comments"] {
+  & > .hy-message ~ .hy-message { margin-top: 24px; }
+  & > .hy-message .hy-message-main > :is(.hy-markdown,.hy-message-text) { margin-inline-start: 12px; }
+  &:has([data-hy-form="form:comment"]) > :is(.hy-mhead, .hy-block--entry) { display: none; }
+  & [data-hy-form="form:comment"] {
+    margin: 0;
+    & .hy-markup-header, & .hy-input:has(input[name="body"]) label, & .hy-row:first-child label { display: none; }
+    & .hy-input, & .hy-row, & .hy-blocks { margin: 0; }
+    & .hy-input input[type=text] { min-height: 46px; width: 100%; padding-inline: 16px; }
+    &:not(:focus-within):has(input:placeholder-shown):not(:has(.hy-invalid)) :is(.hy-row:not(:first-child), .hy-buttons) { display:none; }
+  }
+  & .hy-message ~ :has(> [data-hy-form="form:comment"]), & .hy-message ~ [data-hy-form="form:comment"] { margin-top: 20px; }
+}
+.hy-atlas .hy-message:has(.hy-message-target) + .hy-links:has(.hy-link--related:only-child) { display:none; }
+.hy-atlas .hy-row[data-hy-id="empty:pile"] {
+  margin: clamp(48px, 16vh, 160px) auto;
+  text-align: center;
+  color: var(--hya-label);
+  & .hy-block { padding: 0; border: 0; box-shadow: none; background: transparent; text-align: center; }
+  & .hy-block-head { justify-content: center; }
+  & .hy-title { flex: none; font-size: 19px; font-weight: 600; color: var(--rl-color-text); }
+  & .hy-content::before {
+    content: ""; display: block; width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 18px;
+    background: #5482ed14 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235482ed' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-5-8M8 11l4 4 9-10'/%3E%3C/svg%3E") center/32px no-repeat;
+  }
+}
+
+/* A dashboard agenda keeps the table's row links and accessible column
+   labels. The secondary line holds the source space and parent. */
+.hy-atlas .hy-tile[data-hy-markup^="agenda:"] {
+  border: 0; padding: 0; background: transparent; box-shadow: none;
+  & .hy-tile-head { padding: 0 0 6px; border: 0; }
+  & .hy-tile-title { font-size: 14px; font-weight: 600; }
+  & .hy-tile-table { display: block; font-size: 14px; }
+  & thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  & tbody { display: block; }
+  & .hy-tile-body .hy-tile-table tbody tr {
+    height: auto;
+    display: grid; grid-template-columns: fit-content(40%) minmax(0,1fr) max-content;
+    align-items: baseline; gap: 3px 0; padding: 10px 0;
+    border-bottom: 1px solid var(--rl-color-border);
+  }
+  & tbody :is(th,td) { padding: 0; border: 0; width: auto; overflow-wrap: anywhere; white-space: normal; }
+  & tbody th { grid-column: 1 / 3; grid-row: 1; }
+  & .hy-tile-link { font-weight: 400; color: var(--rl-color-text); text-align: left; }
+  & td { font-size: 12px; line-height: 1.5; color: var(--hya-label); }
+  & [data-field="_due"] { grid-row: 1; grid-column: 3; margin-left: 12px; white-space: nowrap; }
+  & [data-field="_source"] { grid-row: 2; grid-column: 1; }
+  & [data-field="_context"] { grid-row: 2; grid-column: 2 / 4; }
+  & tr:not(:has([data-field="_source"])) [data-field="_context"] { grid-column: 1 / 3; }
+  & tr:has([data-field="_source"]) [data-field="_context"]::before { content: "·"; margin-inline: 6px; }
+  & .hy-tag { font-size: 12px; font-weight: 400; }
+  &[data-hy-markup="agenda:0"] [data-field="_due"] { color: var(--rl-color-danger, #c44842); }
+  &[data-hy-markup="agenda:1"] [data-field="_due"] { color: var(--rl-color-primary, #4674da); }
+}

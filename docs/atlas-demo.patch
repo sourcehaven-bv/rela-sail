@@ -375,8 +375,8 @@
 -          - property: vervaldatum
 -            label: 'Vervaldatum'
 -            span: 6
-           - property: status
-             label: 'Status'
+-          - property: status
+-            label: 'Status'
 -            render: input
 -            span: 6
 -      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
@@ -386,8 +386,8 @@
 -        display: cards
 -        hide_empty: true
 -        fields:
--          - property: status
--            label: 'Status'
+           - property: status
+             label: 'Status'
 -      - heading: "Valt onder"
 -        source: onderdeel_van
 -        display: cards
@@ -449,14 +449,14 @@
 -        display: cards
 -        hide_empty: true
 -        fields:
--          - property: status
--            label: 'Status'
+           - property: status
+             label: 'Status'
 -      - heading: "Valt onder"
 -        source: onderdeel_van
 -        display: cards
 -        fields:
-           - property: status
-             label: 'Status'
+-          - property: status
+-            label: 'Status'
 -        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
 +          - property: prioriteit
 +            label: 'Prioriteit'
@@ -501,8 +501,8 @@
 -          - property: vervaldatum
 -            label: 'Vervaldatum'
 -            span: 6
-           - property: status
-             label: 'Status'
+-          - property: status
+-            label: 'Status'
 -            render: input
 -            span: 6
 -      # Zelfde naam als het formulierveld, zodat je terugvindt wat je koppelt.
@@ -518,8 +518,8 @@
 -        source: onderdeel_van
 -        display: cards
 -        fields:
--          - property: status
--            label: 'Status'
+           - property: status
+             label: 'Status'
 -        empty_message: 'Niet gekoppeld aan een initiatief, verantwoordelijkheidsgebied, opdracht of project'
 +          - property: prioriteit
 +            label: 'Prioriteit'
@@ -557,12 +557,94 @@
          fields:
            - property: status
              label: 'Status'
-@@ -9935,11 +9949,11 @@
+@@ -7001,6 +7015,43 @@
+     edit_form: edit_projecten_taak
+     page_size: 100
+     group_by: *taken_onder_group_by
++  projecten_taken_initiatief:
++    entity_type: projecten.taak
++    title: 'Taken'
++    filters: *taken_onder_filters
++    sort: *taken_onder_sort
++    columns:
++      - property: titel
++        label: 'Titel'
++        sortable: true
++      - relation: bestaat_uit
++        direction: incoming
++        label: 'Project'
++      - relation: verantwoordelijk_voor
++        direction: incoming
++        label: 'Verantwoordelijke'
++      - property: vervaldatum
++        label: 'Vervaldatum'
++        sortable: true
++      - property: labels
++        label: 'Labels'
++      - property: prioriteit
++        label: 'Prioriteit'
++        sortable: true
++    filter_controls: *taken_onder_filter_controls
++    # Geen create_form, dus geen New-knop: taken maak je via het Create-menu
++    # van de space, dat op een entiteitspagina de taak zelf koppelt.
++    edit_form: edit_projecten_taak
++    page_size: 100
++    group_by:
++      property: status
++      groups:
++        - {value: inbox, label: 'Inbox', color: grey}
++        - {value: planning, label: 'Planning', color: grey}
++        - {value: todo, label: 'Te doen', color: blue}
++        - {value: bezig, label: 'Bezig', color: green}
++        - {value: review, label: 'Review', color: orange}
++        - {value: wachten, label: 'Wachten', color: red}
+   avg_taken_onder:
+     entity_type: avg.taak
+     title: 'Privacytaken'
+@@ -9703,16 +9754,16 @@
+     # (docs/projecttaken.md): projecten en projecten.taak. Daarom één bord,
+     # niet een per taakvariant.
+     tabs:
+-      - id: overzicht
+-        label: 'Overzicht'
++      - id: tabel
++        label: 'Tabel'
+         icon: table
+-        dashboard: taken_onder_initiatief
+-        scope: root
++        list: projecten_taken_initiatief
++        scope: {along: [bestaat_uit*, heeft_subtaak*], max_depth: 12}
+       - id: bord
+         label: 'Bord'
+         icon: kanban
+         kanban: projecten_taken_bord
+-        scope: {relation: bestaat_uit, direction: outgoing}
++        scope: {along: [bestaat_uit*, heeft_subtaak*], max_depth: 12}
+       - id: tijdlijn
+         label: 'Tijdlijn'
+         icon: gantt
+@@ -9923,6 +9974,8 @@
+ # zodra er niets te doen is.
+ spaces:
+   - id: projecten
++    primary_for: [projecten.taak]
++    short_label: Projecten
+     label: 'Atlas Projects'
+     icon: target
+     home: {dashboard: mijn_taken}
+@@ -9930,16 +9983,16 @@
+     create: [projecten.taak, initiatief, verantwoordelijkheidsgebied, opdracht, project]
+     navigation:
+       # Kop van elke space, in de volgorde van het ontwerp (beepr#794):
+-      # Meldingen, Mijn taken, Tijdlijn. Meldingen is een eigen pile per
++      # Meldingen, Mijn taken, Tijdlijn. Meldingen is een gedeclareerde pile per
+       # gebruiker; de automation `meld-verantwoordelijke` vult hem.
        - label: 'Meldingen'
          icon: bell
-         pile: Meldingen
+-        pile: Meldingen
 -      # Alle taakvarianten. Een lijst noemt één type, dus een dashboard;
 -      # dat kan geen flyout en geen telling tonen.
++        pile: meldingen
 +      # Het dashboard toont alle taakvarianten in één uitklappaneel.
        - label: 'Mijn taken'
          icon: done
@@ -571,12 +653,22 @@
        - label: 'Tijdlijn'
          icon: gantt
          gantt: portfolio
-@@ -10024,11 +10038,11 @@
+@@ -10016,6 +10069,7 @@
+         icon: none
+         graph: true
+   - id: iso
++    primary_for: [isms.taak]
+     label: 'ISMS'
+     icon: shield-check
+     create: [isms.taak, ncr, incident, risico, behandelplan, voorziening, maatregel, beleidsafwijking, terugkerend]
+@@ -10023,12 +10077,12 @@
+       # Zelfde kop als Atlas Projects (beepr#794).
        - label: 'Meldingen'
          icon: bell
-         pile: Meldingen
+-        pile: Meldingen
 -      # Alle taakvarianten. Een lijst noemt één type, dus een dashboard;
 -      # dat kan geen flyout en geen telling tonen.
++        pile: meldingen
 +      # Het dashboard toont alle taakvarianten in één uitklappaneel.
        - label: 'Mijn taken'
          icon: done
@@ -585,12 +677,23 @@
        - page: isms_taken
        - label: 'Tijdlijn'
          icon: gantt
-@@ -10160,11 +10174,11 @@
+@@ -10152,6 +10206,8 @@
+             icon: none
+             list: all_documenten
+   - id: avg
++    primary_for: [avg.taak]
++    short_label: Privacy
+     label: 'Privacy (AVG)'
+     icon: fingerprint
+     create: [avg.taak, verwerking, betrokkenenverzoek, datalek]
+@@ -10159,12 +10215,12 @@
+       # Zelfde kop als Atlas Projects (beepr#794).
        - label: 'Meldingen'
          icon: bell
-         pile: Meldingen
+-        pile: Meldingen
 -      # Alle taakvarianten. Een lijst noemt één type, dus een dashboard;
 -      # dat kan geen flyout en geen telling tonen.
++        pile: meldingen
 +      # Het dashboard toont alle taakvarianten in één uitklappaneel.
        - label: 'Mijn taken'
          icon: done
@@ -599,12 +702,22 @@
        - page: avg_taken
        - label: 'Tijdlijn'
          icon: gantt
-@@ -10205,11 +10219,11 @@
+@@ -10196,6 +10252,7 @@
+             icon: none
+             list: all_betrokkenen
+   - id: crm
++    primary_for: [crm.taak]
+     label: 'CRM'
+     icon: handshake
+     home: {dashboard: sales}
+@@ -10204,12 +10261,12 @@
+       # Zelfde kop als Atlas Projects (beepr#794).
        - label: 'Meldingen'
          icon: bell
-         pile: Meldingen
+-        pile: Meldingen
 -      # Alle taakvarianten. Een lijst noemt één type, dus een dashboard;
 -      # dat kan geen flyout en geen telling tonen.
++        pile: meldingen
 +      # Het dashboard toont alle taakvarianten in één uitklappaneel.
        - label: 'Mijn taken'
          icon: done
@@ -613,12 +726,22 @@
        - page: crm_taken
        - label: 'Tijdlijn'
          icon: gantt
-@@ -10270,11 +10284,11 @@
+@@ -10262,6 +10319,7 @@
+             icon: none
+             list: all_producten
+   - id: organisatie
++    primary_for: [organisatie.taak]
+     label: 'Organisatie'
+     icon: organization
+     create: [organisatie.taak, persoon, groep, systeem, bedrijfsmiddel]
+@@ -10269,12 +10327,12 @@
+       # Zelfde kop als Atlas Projects (beepr#794).
        - label: 'Meldingen'
          icon: bell
-         pile: Meldingen
+-        pile: Meldingen
 -      # Alle taakvarianten. Een lijst noemt één type, dus een dashboard;
 -      # dat kan geen flyout en geen telling tonen.
++        pile: meldingen
 +      # Het dashboard toont alle taakvarianten in één uitklappaneel.
        - label: 'Mijn taken'
          icon: done
@@ -627,10 +750,15 @@
        - page: organisatie_taken
        - label: 'Tijdlijn'
          icon: gantt
-@@ -10823,6 +10837,28 @@
+@@ -10823,6 +10881,33 @@
  # ui.sail screens that read them by name. Edit freely.
  ui:
    sail:
++    agendas:
++      mijn_taken:
++        date: vervaldatum
++        context: bestaat_uit
++        tag: project
 +    types:
 +      persoon: {icon: user}
 +      organisatie: {icon: users}
@@ -656,7 +784,24 @@
      screens:
        actieve_behandelplannen:
          title: Actieve behandelplannen
-@@ -12489,6 +12525,10 @@
+@@ -11229,13 +11314,11 @@
+         tabs:
+           - id: overzicht
+             label: Overzicht
+-            dashboard: taken_onder_initiatief
++            page_tab: initiatief/tabel
++            relation_tags: {bestaat_uit: project}
+           - id: bord
+             label: Bord
+-            show:
+-              query: projecten_taken_bord
+-              via: bestaat_uit
+-            kanban: projecten_taken_bord
++            page_tab: initiatief/bord
+           - id: tijdlijn
+             label: Tijdlijn
+             gantt: portfolio
+@@ -12489,6 +12572,10 @@
          direction: incoming
    projecten_taken_bord:
      entity_type: projecten.taak
@@ -667,3 +812,43 @@
      facets:
        - labels
        - status
+--- a/schema.yaml
++++ b/schema.yaml
+@@ -5125,8 +5125,14 @@
+ # ──────────────────────────────────────────────
+ # Piles die elke gebruiker heeft. Favorieten vult de gebruiker met de ster
+ # naast de titel (app.yaml, piles.toggles; TASK-QD6EZ). Meldingen is
+-# nog een gewone pile op naam (flows.yaml, meld-verantwoordelijke).
++# een notificatiestapel die de triggers in flows.yaml vullen.
+ piles:
+   favorieten:
+     name: 'Favorieten'
+     icon: star
++  meldingen:
++    name: 'Meldingen'
++    icon: bell
++    on_repeat: bump
++    read_state: true
++    auto_read: on_open
+--- a/flows.yaml
++++ b/flows.yaml
+@@ -13,17 +13,14 @@
+       entity: [taak]
+       created: true
+     outputs:
+-      - script:
+-          file: meld-verantwoordelijke.lua
++      - notify: {pile: meldingen, to: {via: heeft_verantwoordelijke}}
+   meld-verantwoordelijke-wijziging:
+     description: 'Zet een gewijzigde taak op de Meldingen-pile van de verantwoordelijken'
+     on:
+       entity: [taak]
+       updated: true
+     outputs:
+-      - script:
+-          file: meld-verantwoordelijke.lua
+-          background: true
++      - notify: {pile: meldingen, to: {via: heeft_verantwoordelijke}}
+   # Koppelt de CISO-rolhouder als verantwoordelijke aan elke nieuwe
+   # wekelijkse validatie-reviewtaak (scripts/taak-validatie-review.lua).
+   # Via een automation met allow_acl_bypass i.p.v. rechtstreeks vanuit dat

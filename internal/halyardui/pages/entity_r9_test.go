@@ -28,6 +28,9 @@ func r9API() *entityFakeAPI {
 			Targets: []v1.ViewSectionCreateTarget{{EntityType: "concept", Label: "Concept"}}}}
 		return v, nil
 	}
+	f.handlers["GET /api/v1/_sidebar"] = func(url.Values, map[string]any) (any, error) {
+		return v1.SidebarResponse{Create: []v1.SidebarCreate{{Type: "concept"}}, PilesAvailable: true, HeaderButtons: v1.SidebarHeaderButtons{AddToPile: true}}, nil
+	}
 	f.handlers["GET /api/v1/_piles"] = func(url.Values, map[string]any) (any, error) {
 		return v1.PileList{Piles: []v1.PileSummary{{ID: "p1", Name: "Read later"}}}, nil
 	}

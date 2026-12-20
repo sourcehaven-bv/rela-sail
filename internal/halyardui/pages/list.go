@@ -614,7 +614,21 @@ func (lb *listBuild) build() {
 			// The table fills a cell from the field whose key matches the
 			// column; the class's edit list says which fields take edits.
 			f := baseline.Field{Field: colKey(c), Label: l.label(c), Value: lb.cell(e, c)}
-			if c.Relation == "" && !l.isToggle(c) && c.Property != "" {
+			if typ := lb.in.relationTags[c.Relation]; typ != "" && c.Relation != "" {
+				var names []string
+				for _, id := range e.Relations[lb.relKey(c)] {
+					related, ok := e.Included[id]
+					if !ok {
+						related = lb.res.Included[id]
+					}
+					if related.Type == typ && related.Title != "" && related.Title != id {
+						names = append(names, related.Title)
+						color := vocab.Picked(3)
+						lk.Tags = append(lk.Tags, vocab.Fieldtag{Field: colKey(c), Label: related.Title, Color: &color})
+					}
+				}
+				f.Value = strings.Join(names, ", ")
+			} else if c.Relation == "" && !l.isToggle(c) && c.Property != "" {
 				f = lb.vals.Field(l.typ, c.Property, l.label(c), e.Properties[c.Property], &lk)
 			}
 			if l.isToggle(c) && toggleWritable(e, c) {

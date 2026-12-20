@@ -65,7 +65,7 @@ func (ec *entityCtx) toolbar(ctx context.Context, pb *pageBuild) {
 			p.Actions = append(p.Actions, halyard.Action{ID: "delete", Label: T(ctx, "Delete"), Key: "Delete",
 				Weight: "danger", Confirm: T(ctx, "Delete this item?"), Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit})
 		}
-		p.Actions = append(p.Actions, ec.createActions()...)
+		p.Actions = append(p.Actions, contextCreateActions(ec.in, ec.schema, side, ec.view.Create, ec.typ, ec.addr)...)
 	}
 	p.Actions = append(p.Actions, ec.scopeActions(ctx)...)
 	p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "help", Label: T(ctx, "Help"), Key: "?",
@@ -161,22 +161,19 @@ func createFormPath(in Input, typ string) string {
 	return "/new/" + url.PathEscape(typ)
 }
 
-// createActions are the entity page's Create menu (B-24); see
-// [contextCreateActions].
-func (ec *entityCtx) createActions() []halyard.Action {
-	return contextCreateActions(ec.in, ec.schema, ec.view.Create, ec.typ, ec.addr)
-}
-
 // contextCreateActions are the Create menu of a page about entity typ/addr:
 // the types of the sections of its view that opted into `create:`, as rela
 // offers them in creates, each to its form with the new entity linked to
 // the entity.
-func contextCreateActions(in Input, schema *v1.Schema, creates []v1.ViewSectionCreate, typ, addr string) []halyard.Action {
+func contextCreateActions(in Input, schema *v1.Schema, side *v1.SidebarResponse, creates []v1.ViewSectionCreate, typ, addr string) []halyard.Action {
 	var out []halyard.Action
 	seen := map[string]bool{}
 	for _, c := range creates {
 		incoming := c.LinkAs == "to" // the new entity is the target: incoming for it
 		for _, t := range c.Targets {
+			if in.Target.Space != "" && (side == nil || !slices.ContainsFunc(side.Create, func(o v1.SidebarCreate) bool { return o.Type == t.EntityType })) {
+				continue
+			}
 			if t.EntityType == "" || seen[t.EntityType+"|"+t.FormID] {
 				continue
 			}

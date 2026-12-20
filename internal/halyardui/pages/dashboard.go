@@ -46,6 +46,8 @@ type dashboardBuilder struct {
 	page    *halyard.Page
 	live    []uihost.LiveSub
 	classes map[string]string
+	primary map[string]v1.SidebarSpace
+	side    *v1.SidebarResponse
 }
 
 func buildDashboard(ctx context.Context, in Input) (Built, error) {
@@ -90,11 +92,16 @@ func buildDashboard(ctx context.Context, in Input) (Built, error) {
 	}
 	// The SPA shows the description under the title: the page's view text.
 	d.page.Props = vocab.DashboardV1{Columns: dashboardColumns}.Encode()
-	d.parts(ctx, res.Cards, res.Validation)
-	leadText(d.page, "lead:description", T(ctx, "About"), res.Description)
+	if len(in.Config.Spaces) > 0 {
+		d.side, _ = getJSON[v1.SidebarResponse](ctx, in.API, sidebarPath(in.Target.Space))
+	}
+	if !d.agenda(ctx, res) {
+		d.parts(ctx, res.Cards, res.Validation)
+		leadText(d.page, "lead:description", T(ctx, "About"), res.Description)
+	}
 	d.page.Actions = append(d.page.Actions, d.openRowActions()...)
 	// The SPA's header "Create" menu: the space's create actions.
-	d.page.Actions = append(d.page.Actions, spaceCreateActions(ctx, in)...)
+	d.page.Actions = append(d.page.Actions, createFromSidebar(ctx, in, d.side)...)
 	return Built{Page: withPanel(d.page, in.Target), Live: capHeavyLive(d.live)}, nil
 }
 
@@ -385,7 +392,11 @@ func (d *dashboardBuilder) tableRow(card, id, typ, title string, props map[strin
 func (d *dashboardBuilder) openRowActions() []halyard.Action {
 	out := make([]halyard.Action, 0, len(d.classes))
 	for _, cls := range slices.Sorted(maps.Keys(d.classes)) {
-		p := viewEntityPattern(d.in.Target, d.classes[cls])
+		t := d.in.Target
+		if space := d.primary[d.classes[cls]]; space.ID != "" {
+			t.Space = space.ID
+		}
+		p := viewEntityPattern(t, d.classes[cls])
 		out = append(out, inPanelOf(d.in.Target, halyard.Action{Kind: halyard.KindOpen, ID: "open:" + cls, Label: T(d.in, "Open"),
 			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"class": cls}}},
 			To:    strings.Replace(p, "{id}", "{props.key}", 1)}))

@@ -22,15 +22,7 @@ const (
 // pileAction is the add-to-pile page action. A failed read of the piles
 // offers only a new pile.
 func (ec *entityCtx) pileAction(ctx context.Context) halyard.Action {
-	var choices []choice
-	if pl, err := getJSON[v1.PileList](ctx, ec.in.API, "/api/v1/_piles"); err == nil {
-		for _, p := range pl.Piles {
-			if p.Locked {
-				continue
-			}
-			choices = append(choices, choice{Value: p.ID, Label: orStr(p.Name, p.ID)})
-		}
-	}
+	choices := pileChoices(ctx, ec.in.API)
 	choices = append(choices, choice{Value: newPile, Label: T(ctx, "New pile")})
 	return withForm(halyard.Action{ID: actPile, Label: T(ctx, "Add to pile"), Kind: halyard.KindSubmit,
 		Scope: halyard.Scope{Level: halyard.LevelPage}},

@@ -35,7 +35,15 @@ demo. Apply it once to a fresh copy with
 and forms for all five task types. It also exposes the existing
 Verantwoordelijke filter on the project board through the named query.
 The Mijn taken sidebar entry uses `open: flyout` in each space. The Projects
-home still opens the full dashboard. Storage and permissions are unchanged.
+home still opens the full dashboard. The demo schema declares Meldingen as
+a read-state pile and the two assignment triggers use Rela's notify action.
+Existing personal piles are left intact.
+
+On an item screen, `page_tab: initiatief/tabel` embeds the visible list tab
+from the configured Rela page. The board uses `page_tab: initiatief/bord`.
+Rela applies the relation scope, including the walk through projects and
+subtasks. The list tab uses `relation_tags: {bestaat_uit: project}` to show
+only project names in that column.
 
 ## Attachment scans on macOS
 
@@ -65,3 +73,35 @@ small text attachment from the task panel and reopen it to check persistence.
 - In an isolated demo, delay one status save, restore the original value,
   then simulate a rejected request. Check that success preserves field
   positions and rejection identifies the affected input.
+
+## Mijn taken
+
+The demo combines the visible table cards of the named dashboard into
+one agenda. The date comes from a card column. For optional context, use
+a relation column on its backing list. The tag setting names the related
+entity type to highlight.
+
+```yaml
+spaces:
+  - id: iso
+    label: ISMS
+    primary_for: [isms.taak]
+  - id: projecten
+    label: Atlas Projects
+    short_label: Projecten
+    primary_for: [projecten.taak]
+ui:
+  sail:
+    version: 1
+    agendas:
+      mijn_taken:
+        date: vervaldatum
+        context: bestaat_uit
+        tag: project
+```
+
+Rela validates each primary type assignment. Sail uses only the spaces in
+the reader's switcher. Rows in mixed agendas use the short label, the
+space label or the ordinary type label, in that order. A dashboard whose
+sources all belong to one space omits the repeated label. Opening a task
+prefers its primary space, while the dashboard keeps its own Create menu.

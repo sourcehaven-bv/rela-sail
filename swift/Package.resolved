@@ -1,5 +1,5 @@
 {
-  "originHash" : "80be00ddb53dd2555b9f27240430ce7a0d0e857b629852a477206e4e7ce29112",
+  "originHash" : "7b68e2c0621f4465db758ec6673bbe9cc1ba345645a45bb624934fba552f0f81",
   "pins" : [
     {
       "identity" : "buttermilk",
@@ -14,7 +14,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/vloothuis-lieuwes/halyard",
       "state" : {
-        "revision" : "a74889671b8f659570199cd0c890b4f3b9aa680f"
+        "revision" : "d4e3db7357c6a652cdfeb4fd9a15b004a9275c3b"
       }
     },
     {

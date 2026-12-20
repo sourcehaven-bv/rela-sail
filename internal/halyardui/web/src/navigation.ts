@@ -14,7 +14,13 @@ function controls(query: URLSearchParams, allowed = preference) {
 function destinations(hash: string) {
   if (!hash.startsWith("#sail=")) return [];
   return new URLSearchParams(hash.slice(1)).getAll("sail")
-    .filter(p => p.startsWith("/") && !p.startsWith("//") && p.length <= 2048).slice(0, 4);
+    .filter(local).slice(0, 4);
+}
+
+// Only same-origin paths. "//" and "/\" are protocol-relative in browsers.
+function local(path: string) {
+  return /^\/(?![\/\\])/.test(path) && path.length <= 2048
+    && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(path);
 }
 
 export function navigationTools() {

@@ -53,3 +53,12 @@ it("keeps search and filter values out of the next project or user session", () 
   expect(navigationTools().menu(path)).toBe(path + "?group=status");
   expect(localStorage.getItem(key)).toBe("group=status");
 });
+
+it("restores only local paths from the fragment", () => {
+  const hostile = ["//evil.example/x", "/\\evil.example/x", "https://evil.example/", "javascript:alert(1)",
+    "/s/team/entity/task/one\nx", "/s/team/entity/task/one\u2028x", "/" + "a".repeat(2048)];
+  const params = new URLSearchParams(hostile.map(p => ["sail", p]));
+  params.append("sail", detail.path);
+  history.replaceState(null, "", list.path + "#" + params);
+  expect(navigationTools().restore(list, [])).toBe(detail.path);
+});

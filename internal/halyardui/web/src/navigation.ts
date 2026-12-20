@@ -3,10 +3,11 @@ import type { Page, SearchResult } from "@sourcehaven/halyard";
 type Visit = Pick<Page, "title" | "path">;
 const list = /^\/(?:s\/[^/]+\/)?(?:list|board|screen|dashboard)\//;
 const entity = /^\/(?:s\/[^/]+\/)?entity\/[^/]+\/[^/?]+$/;
-const preference = /^(q|sort|group|group_by|filter_.+)$/;
+const preference = /^(sort|group|group_by)$/;
+const transient = /^(q|filter_.+)$/;
 
-function controls(query: URLSearchParams) {
-  return new URLSearchParams([...query].filter(([key]) => preference.test(key)));
+function controls(query: URLSearchParams, allowed = preference) {
+  return new URLSearchParams([...query].filter(([key]) => allowed.test(key)));
 }
 
 // A fragment is client-only. Wails reserves its fragment for routing.
@@ -18,6 +19,8 @@ function destinations(hash: string) {
 
 export function navigationTools() {
   const recent: SearchResult[] = [];
+  // A browser profile or desktop origin can be shared across users and projects.
+  const filters = new Map<string, string>();
   let previous = "";
   let pending = destinations(location.hash);
   let emitted = location.hash;
@@ -28,6 +31,9 @@ export function navigationTools() {
     if (list.test(base)) {
       const params = new URLSearchParams(query);
       if (params.has("world")) return;
+      const current = controls(params, transient).toString();
+      if (current) filters.set(base, current);
+      else filters.delete(base);
       const key = "sail:view:" + base;
       const value = controls(params).toString();
       try {
@@ -48,11 +54,21 @@ export function navigationTools() {
     // Apply preferences only on a fresh menu choice. Shared URLs and Back win.
     menu(path: string) {
       if (!list.test(path) || path.includes("?")) return path;
+      const query = new URLSearchParams(filters.get(path));
       try {
-        const query = controls(new URLSearchParams(localStorage.getItem("sail:view:" + path) ?? ""));
-        if (query.size) return path + "?" + query;
+        const key = "sail:view:" + path;
+        const saved = localStorage.getItem(key);
+        if (saved) {
+          const layout = controls(new URLSearchParams(saved));
+          for (const [name, value] of layout) query.append(name, value);
+          // Drop search terms from older builds without replaying them.
+          if (layout.toString() !== saved) {
+            if (layout.size) localStorage.setItem(key, layout.toString());
+            else localStorage.removeItem(key);
+          }
+        }
       } catch { /* Private mode. */ }
-      return path;
+      return query.size ? path + "?" + query : path;
     },
     restore(_page: Visit, panels: Visit[]) {
       if (!web) return null;

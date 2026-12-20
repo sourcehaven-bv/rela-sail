@@ -41,3 +41,15 @@ it("keeps recent items local and omits form paths and panel parameters", () => {
   expect(nav.recent()).toEqual([{ path: "/s/team/entity/task/one", label: "Compass", detail: "Recent" }]);
   expect(navigationTools().recent()).toEqual([]);
 });
+
+it("keeps search and filter values out of the next project or user session", () => {
+  const path = "/s/team/list/work";
+  const key = "sail:view:" + path;
+  const nav = navigationTools();
+  nav.visit(list, []);
+  expect(localStorage.getItem(key)).toBe("sort=due");
+  expect(navigationTools().menu(path)).toBe(path + "?sort=due");
+  localStorage.setItem(key, "q=private&filter_owner=someone&group=status");
+  expect(navigationTools().menu(path)).toBe(path + "?group=status");
+  expect(localStorage.getItem(key)).toBe("group=status");
+});

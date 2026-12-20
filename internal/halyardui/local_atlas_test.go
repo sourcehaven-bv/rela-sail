@@ -149,7 +149,7 @@ func TestACL_RelatedTitlesFollowReadAccess(t *testing.T) {
 			t.Errorf("%s as bob = %s, want the task", path, raw)
 		}
 		if strings.Contains(raw, "Classified") || strings.Contains(raw, "SEC-1") {
-			t.Errorf("%s as bob shows a secret he may not read: %s", path, raw)
+			t.Errorf("%s as bob shows a secret bob may not read: %s", path, raw)
 		}
 	}
 }

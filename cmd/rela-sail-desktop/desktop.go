@@ -6,11 +6,14 @@ import (
 	"context"
 	_ "embed"
 	"errors"
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
 	"github.com/Sourcehaven-BV/rela-sail/internal/localproject"
@@ -45,7 +48,11 @@ func (d *desktop) load(selectPath func() (string, error)) (bool, error) {
 	if err != nil || path == "" {
 		return false, err
 	}
-	if d.confirm == nil || !d.confirm("Open "+filepath.Base(path)+"?", "This project can run jobs and change local files. Only open projects you trust.", "Open") {
+	full := path
+	if abs, err := filepath.Abs(path); err == nil {
+		full = abs
+	}
+	if d.confirm == nil || !d.confirm("Open "+shown(filepath.Base(full))+"?", shown(full)+"\n\nThis project can run jobs and change local files. Only open projects you trust.", "Open") {
 		return false, nil
 	}
 	p, err := localproject.Open(d.ctx, path)
@@ -59,6 +66,20 @@ func (d *desktop) load(selectPath func() (string, error)) (bool, error) {
 	}
 	d.project = p
 	return true, nil
+}
+
+// shown escapes characters that could disguise a path in a native prompt:
+// controls, line separators and bidi or other format characters.
+func shown(path string) string {
+	var sb strings.Builder
+	for _, r := range path {
+		if unicode.IsGraphic(r) && !unicode.Is(unicode.Cf, r) {
+			sb.WriteRune(r)
+		} else {
+			fmt.Fprintf(&sb, "\\u%04X", r)
+		}
+	}
+	return sb.String()
 }
 
 func (d *desktop) close() {

@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
-          cache: npm
+          cache: ${{ github.event_name != 'push' && 'npm' || '' }}
           cache-dependency-path: internal/halyardui/web/package-lock.json
       - name: Check and bundle the web client
         working-directory: internal/halyardui/web
@@ -65,6 +65,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
+          # Release builds must not restore a cache written by other runs.
+          cache: ${{ github.event_name != 'push' }}
       - name: Install Linux webview headers
         if: runner.os == 'Linux'
         run: |
@@ -113,7 +115,8 @@ jobs:
           pattern: sail-desktop-*
           merge-multiple: true
           path: release
-      - name: Publish packages and SHA-256 checksums
+      # A draft keeps the packages private until the release owner publishes them.
+      - name: Draft a release with packages and SHA-256 checksums
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -122,5 +125,5 @@ jobs:
           prefix="rela-sail-desktop_${GITHUB_REF_NAME#v}"
           files=("${prefix}_darwin_arm64.dmg" "${prefix}_darwin_amd64.dmg" "${prefix}_windows_amd64.zip" "${prefix}_linux_amd64.tar.gz")
           sha256sum "${files[@]}" > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "Sail Desktop $GITHUB_REF_NAME" --generate-notes "${files[@]}" SHA256SUMS

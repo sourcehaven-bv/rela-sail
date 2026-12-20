@@ -154,3 +154,38 @@ func TestRecentPreviewChangedDuringConfirmation(t *testing.T) {
 		t.Fatal("changed preview accepted", d.problem)
 	}
 }
+
+func TestShownEscapesDisguisingCharacters(t *testing.T) {
+	for in, want := range map[string]string{
+		"/home/a/project":              "/home/a/project",
+		"/tmp/evil\u202Eler.rela":      `/tmp/evil\u202Eler.rela`,
+		"/tmp/a\u2028b\u0085c\nd\x1be": `/tmp/a\u2028b\u0085c\u000Ad\u001Be`,
+		"/tmp/zero\u200Bwidth":         `/tmp/zero\u200Bwidth`,
+		"/tmp/caf\u00e9 \u00fc":        "/tmp/caf\u00e9 \u00fc",
+	} {
+		if got := shown(in); got != want {
+			t.Errorf("shown(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestLaunchArgumentNeedsConfirmation(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS("../../testdata/client")); err != nil {
+		t.Fatal(err)
+	}
+	var title, message string
+	d := &desktop{ctx: t.Context(), confirm: func(ti, m, _ string) bool { title, message = ti, m; return false }}
+	defer d.close()
+	ok, err := d.load(func() (string, error) { return dir, nil }, false)
+	if ok || err != nil || d.project != nil {
+		t.Fatalf("cancelled launch argument opened: %v %v", ok, err)
+	}
+	if !strings.Contains(title, filepath.Base(dir)) || !strings.Contains(message, dir) {
+		t.Fatalf("prompt does not name the project: %q %q", title, message)
+	}
+	d.confirm = nil
+	if ok, err := d.load(func() (string, error) { return dir, nil }, false); ok || err == nil || d.project != nil {
+		t.Fatal("launch argument opened without a confirmer")
+	}
+}

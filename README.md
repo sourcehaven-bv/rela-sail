@@ -93,7 +93,7 @@ just package-desktop
 
 The macOS build also creates `bin/Sail Desktop.app`. Packages land in
 `bin/release/`. Run **Sail Desktop** in GitHub Actions for preview artifacts.
-Pushing a tag like `v1.2.3` publishes a GitHub release with macOS 14+
+Pushing a tag like `v1.2.3` on main drafts a GitHub release with macOS 14+
 DMGs (Apple silicon and Intel), a Windows x64 ZIP, a Linux x64 tarball
 and `SHA256SUMS`. The macOS app is ad hoc signed and unnotarized.
 The Windows executable is unsigned. See the [Desktop threat model](docs/desktop-security.md)

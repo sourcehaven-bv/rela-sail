@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
 	"github.com/Sourcehaven-BV/rela-sail/internal/localproject"
@@ -71,7 +73,11 @@ func (d *desktop) load(selectPath func() (string, error), reset bool) (bool, err
 	if err != nil {
 		return false, err
 	}
-	title, action := "Open "+filepath.Base(path)+"?", "Open"
+	full := path
+	if abs, err := filepath.Abs(path); err == nil {
+		full = abs
+	}
+	title, action := "Open "+shown(filepath.Base(full))+"?", "Open"
 	message := "This project can run jobs and change local files. Only open projects you trust."
 	if info.Preview != nil {
 		message = "Only open previews from a source you trust. Changes go to a temporary copy. Sail does not verify the publisher."
@@ -83,7 +89,7 @@ func (d *desktop) load(selectPath func() (string, error), reset bool) (bool, err
 		title, action = "Reset preview?", "Reset"
 		message = "Discard your changes and reopen the preview from disk. Only continue if you trust the file."
 	}
-	if !d.confirm(title, message, action) {
+	if !d.confirm(title, shown(full)+"\n\n"+message, action) {
 		return false, nil
 	}
 	p, err := localproject.OpenConfirmed(d.ctx, path, info)
@@ -110,6 +116,20 @@ func closeProject(p *localproject.Project) {
 			log.Printf("closing project: %v", err)
 		}
 	}
+}
+
+// shown escapes characters that could disguise a path in a native prompt:
+// controls, line separators and bidi or other format characters.
+func shown(path string) string {
+	var sb strings.Builder
+	for _, r := range path {
+		if unicode.IsGraphic(r) && !unicode.Is(unicode.Cf, r) {
+			sb.WriteRune(r)
+		} else {
+			fmt.Fprintf(&sb, "\\u%04X", r)
+		}
+	}
+	return sb.String()
 }
 
 func (d *desktop) close() {

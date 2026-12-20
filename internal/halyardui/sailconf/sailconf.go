@@ -412,6 +412,7 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	raw := asMap(rawValue(&node))
 	errs := uiconf.UnknownKeysIn("", raw, topKeys)
 	errs = append(errs, unknownIn(raw, "agendas", []string{"date", "context", "tag"})...)
+	errs = append(errs, checkAgendaShapes(raw["agendas"])...)
 	errs = append(errs, unknownIn(raw, "types", typeKeys)...)
 	errs = append(errs, unknownIn(raw, "screens", screenKeys)...)
 	errs = append(errs, uiconf.UnknownKeysInList("menu", raw["menu"], menuKeys)...)
@@ -424,6 +425,7 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 				errs = append(errs, uiconf.UnknownKeysInList("screens."+id+".tabs", m["tabs"], keys)...)
 				tabs, _ := m["tabs"].([]any)
 				for i, t := range tabs {
+					errs = append(errs, checkStringMap(fmt.Sprintf("screens.%s.tabs[%d].relation_tags", id, i), asMap(t), "relation_tags")...)
 					errs = append(errs, uiconf.UnknownKeysIn(fmt.Sprintf("screens.%s.tabs[%d].show", id, i),
 						asMap(asMap(t)["show"]), showKeys)...)
 				}
@@ -447,6 +449,9 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		}
 		if a.Tag != "" && a.Context == "" {
 			errs = append(errs, "agendas."+name+".tag: requires context")
+		}
+		if _, ok := cfg.ViewEntityType("dashboard", name); !ok {
+			errs = append(errs, fmt.Sprintf("agendas.%s: unknown dashboard %q", name, name))
 		}
 	}
 	for _, typ := range slices.Sorted(maps.Keys(c.Types)) {
@@ -572,9 +577,10 @@ func checkFacts(at string, v any) []string {
 	return errs
 }
 
-// UnknownNames reports the entity types and properties that facts and
-// badges of c name and the schema lacks. rela does not hand [validate] the
-// schema, so the caller logs these instead. The summary merges the properties
+// UnknownNames reports the entity types, properties and relations that
+// facts, badges, agendas and relation tags of c name and the schema lacks.
+// rela does not hand [validate] the schema, so the caller logs these
+// instead. The summary merges the properties
 // of all types, so a property of another type passes here.
 func (c *Config) UnknownNames(sum uihost.SchemaSummary) []string {
 	if c == nil {
@@ -600,10 +606,33 @@ func (c *Config) UnknownNames(sum uihost.SchemaSummary) []string {
 			prop(fmt.Sprintf("types.%s.facts[%d]", t, i), f)
 		}
 	}
+	rel := func(at, name, target string) {
+		i := slices.IndexFunc(sum.Relations, func(r uihost.RelationSummary) bool { return r.Name == name })
+		switch {
+		case i < 0:
+			errs = append(errs, uiconf.UIMessagePath(UIName, fmt.Sprintf("%s: unknown relation %q", at, name)))
+		case target != "" && !slices.Contains(sum.EntityTypes, target):
+			errs = append(errs, uiconf.UIMessagePath(UIName, fmt.Sprintf("%s: unknown entity type %q", at, target)))
+		case target != "" && len(sum.Relations[i].TargetTypes) > 0 && !slices.Contains(sum.Relations[i].TargetTypes, target):
+			errs = append(errs, uiconf.UIMessagePath(UIName, fmt.Sprintf("%s: relation %q does not lead to %q", at, name, target)))
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(c.Agendas)) {
+		a := c.Agendas[name]
+		prop("agendas."+name+".date", a.Date)
+		if a.Context != "" {
+			rel("agendas."+name+".context", a.Context, a.Tag)
+		}
+	}
 	for _, id := range slices.Sorted(maps.Keys(c.Screens)) {
 		sc := c.Screens[id]
 		if len(sc.Facts) > 0 || sc.Badge != "" {
 			typ("screens."+id+".for", sc.For)
+		}
+		for i, t := range sc.Tabs {
+			for _, r := range slices.Sorted(maps.Keys(t.RelationTags)) {
+				rel(fmt.Sprintf("screens.%s.tabs[%d].relation_tags.%s", id, i, r), r, t.RelationTags[r])
+			}
 		}
 		for i, f := range sc.Facts {
 			prop(fmt.Sprintf("screens.%s.facts[%d]", id, i), f)
@@ -660,6 +689,11 @@ func checkTabs(at string, tabs []Tab, cfg *uiconf.Config, itemType string) []str
 			errs = append(errs, fmt.Sprintf("%s.id: must be set, unique and not %q", tat, DetailsTab))
 		}
 		seen[t.ID] = true
+		for _, rel := range slices.Sorted(maps.Keys(t.RelationTags)) {
+			if rel == "" || t.RelationTags[rel] == "" {
+				errs = append(errs, tat+".relation_tags: map each relation to an entity type")
+			}
+		}
 		set := 0
 		for _, ok := range []bool{t.PageTab != "", t.Show.Query != "", t.Dashboard != "", t.Gantt != "", t.Form != "", t.Calendar != "", t.Grid != "", t.Sankey != "", t.Item != "", t.Document != "", t.Tool != ""} {
 			if ok {
@@ -876,6 +910,53 @@ func rawValue(n *yaml.Node) any {
 		return n.Value
 	}
 	return v
+}
+
+// checkAgendaShapes names the agenda key whose value has the wrong YAML
+// type, before decoding reports it without a path.
+func checkAgendaShapes(v any) []string {
+	if v == nil {
+		return nil
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return []string{"agendas: map dashboard names to agendas"}
+	}
+	var errs []string
+	for _, name := range slices.Sorted(maps.Keys(m)) {
+		a, ok := m[name].(map[string]any)
+		if !ok {
+			errs = append(errs, "agendas."+name+": set date, context and tag")
+			continue
+		}
+		for _, k := range []string{"date", "context", "tag"} {
+			if x, set := a[k]; set {
+				if _, ok := x.(string); !ok {
+					errs = append(errs, "agendas."+name+"."+k+": must be a name")
+				}
+			}
+		}
+	}
+	return errs
+}
+
+// checkStringMap reports a value under key of parent that is not a map of
+// names to names.
+func checkStringMap(at string, parent map[string]any, key string) []string {
+	v, set := parent[key]
+	if !set || v == nil {
+		return nil
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return []string{at + ": map each relation to an entity type"}
+	}
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		if _, ok := m[k].(string); !ok {
+			return []string{at + ": map each relation to an entity type"}
+		}
+	}
+	return nil
 }
 
 func asMap(v any) map[string]any {

@@ -461,3 +461,67 @@ ui:
 		t.Fatal("bad widget accepted")
 	}
 }
+
+func TestAgendasAndRelationTags(t *testing.T) {
+	const head = queries + `
+dashboards:
+  mine: {title: Mine}
+ui:
+  sail:
+    version: 1
+`
+	cfg, sec := parse(t, head+`    agendas: {mine: {date: due, context: part_of, tag: project}}
+    screens:
+      p: {for: project, tabs: [{id: t, page_tab: project/tasks, relation_tags: {part_of: project}}]}
+`)
+	if errs := validate(sec, cfg); len(errs) > 0 {
+		t.Fatalf("errors: %v", errs)
+	}
+	for doc, want := range map[string]string{
+		"    agendas: {mine: {context: part_of}}\n":        "agendas.mine.date: required",
+		"    agendas: {mine: {date: due, tag: project}}\n": "agendas.mine.tag: requires context",
+		"    agendas: {other: {date: due}}\n":              `agendas.other: unknown dashboard "other"`,
+		"    agendas: {mine: {date: due, colour: red}}\n":  "colour",
+		"    agendas: [mine]\n":                            "agendas",
+		"    agendas: {mine: due}\n":                       "agendas",
+		"    agendas: {mine: {date: [due]}}\n":             "agendas",
+		"    screens: {p: {for: project, tabs: [{id: t, page_tab: project/tasks, relation_tags: [part_of]}]}}\n":      "relation_tags",
+		"    screens: {p: {for: project, tabs: [{id: t, page_tab: project/tasks, relation_tags: {part_of: [a]}}]}}\n": "relation_tags",
+		"    screens: {p: {for: project, tabs: [{id: t, page_tab: project/tasks, relation_tags: {part_of: ~}}]}}\n":   "tabs[0].relation_tags: map each relation",
+		"    screens: {p: {for: project, tabs: [{id: t, page_tab: project/tasks, relation_tags: {part_of: 1}}]}}\n":   "tabs[0].relation_tags: map each relation",
+		"    screens: {p: {for: project, tabs: [{id: t, page_tab: tasks}]}}\n":                                        "page_tab: use page/tab",
+		"    screens: {p: {tabs: [{id: t, page_tab: project/tasks}]}}\n":                                              "page_tab: use page/tab",
+	} {
+		cfg, sec := parse(t, head+doc)
+		errs := strings.Join(validate(sec, cfg), "\n")
+		if (want == "" && errs != "") || (want != "" && !strings.Contains(errs, want)) {
+			t.Errorf("%s: errors = %q, want %q", doc, errs, want)
+		}
+	}
+}
+
+func TestUnknownAgendaAndTagNames(t *testing.T) {
+	sum := uihost.SchemaSummary{
+		EntityTypes: []string{"task", "project", "person"},
+		Properties:  []uihost.PropertySummary{{Name: "due"}},
+		Relations:   []uihost.RelationSummary{{Name: "part_of", TargetTypes: []string{"project"}}},
+	}
+	c := &Config{
+		Agendas: map[string]Agenda{
+			"a": {Date: "due", Context: "part_of", Tag: "project"},
+			"b": {Date: "dew", Context: "partof"},
+			"c": {Date: "due", Context: "part_of", Tag: "projct"},
+			"d": {Date: "due", Context: "part_of", Tag: "person"},
+		},
+		Screens: map[string]Screen{"s": {For: "task", Tabs: []Tab{{ID: "x", RelationTags: map[string]string{"part_of": "project", "owner": "person"}}}}},
+	}
+	got := c.UnknownNames(sum)
+	want := []string{
+		`ui.sail.agendas.b.date: unknown property "dew"`, `ui.sail.agendas.b.context: unknown relation "partof"`,
+		`ui.sail.agendas.c.context: unknown entity type "projct"`, `ui.sail.agendas.d.context: relation "part_of" does not lead to "person"`,
+		`ui.sail.screens.s.tabs[0].relation_tags.owner: unknown relation "owner"`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("UnknownNames =\n%q\nwant\n%q", got, want)
+	}
+}

@@ -189,3 +189,20 @@ func TestLaunchArgumentNeedsConfirmation(t *testing.T) {
 		t.Fatal("launch argument opened without a confirmer")
 	}
 }
+
+func TestDisplayedPreviewIsPlainAndBounded(t *testing.T) {
+	got := displayed(&relaapp.Preview{
+		PR:           7,
+		Repository:   "github.com/acme/app\u202Egro.lanoisuffo\u2028x\x1b[31m",
+		Instructions: "Step 1\nStep\u200B 2\u0085" + strings.Repeat("a", 3000),
+	})
+	if got.Repository != "github.com/acme/appgro.lanoisuffo x[31m" {
+		t.Errorf("repository %q", got.Repository)
+	}
+	if !strings.HasPrefix(got.Instructions, "Step 1\nStep 2 a") || len([]rune(got.Instructions)) != 2001 {
+		t.Errorf("instructions %q", got.Instructions[:20])
+	}
+	if got.PR != 7 || displayed(nil) != nil {
+		t.Error("lost fields")
+	}
+}

@@ -129,11 +129,12 @@ jobs:
   preview:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: sourcehaven-bv/rela-sail/.github/actions/preview@main
+      # Pin a reviewed commit on rela-sail main, not a branch.
+      - uses: sourcehaven-bv/rela-sail/.github/actions/preview@<commit-sha>
         with:
           project: .
           data: preview
@@ -158,8 +159,9 @@ Manual workflow runs produce unpinned demos. Only publish the resulting
 `.rela` file.
 
 The packager keeps declarative schema and UI configuration, skips automation
-and credential files and imports only the specified fixture data. Preview
-mode disables background jobs and external commands. Review fixtures,
+and credential files and imports only the specified fixture data. It removes
+known command configuration, and Desktop refuses previews whose configuration
+is not already sanitised. Preview mode disables background jobs. Review fixtures,
 instructions and configuration for sensitive values before sharing.
 Only run trusted builds and documents. The preview restrictions do not
 provide a sandbox for arbitrary PR code. Test server ACLs and integrations

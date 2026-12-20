@@ -20,6 +20,7 @@ import (
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
 	"github.com/Sourcehaven-BV/rela-sail/internal/localproject"
 	"github.com/Sourcehaven-BV/rela-sail/internal/sailversion"
+	"github.com/Sourcehaven-BV/rela/pkg/relaapp"
 )
 
 //go:embed welcome.html
@@ -132,6 +133,42 @@ func shown(path string) string {
 	return sb.String()
 }
 
+// displayed returns preview metadata for the banner. The document author
+// controls it, so drop characters that reorder or hide text and bound its
+// length.
+func displayed(p *relaapp.Preview) *relaapp.Preview {
+	if p == nil {
+		return nil
+	}
+	c := *p
+	c.Repository = plain(c.Repository, false, 200)
+	c.Commit = plain(c.Commit, false, 64)
+	c.RuntimeCommit = plain(c.RuntimeCommit, false, 64)
+	c.Instructions = plain(c.Instructions, true, 2000)
+	return &c
+}
+
+func plain(s string, lines bool, limit int) string {
+	var sb strings.Builder
+	n := 0
+	for _, r := range s {
+		if n == limit {
+			sb.WriteRune('…')
+			break
+		}
+		switch {
+		case r == '\n' && lines:
+		case r == '\t' || r == '\n' || r == 0x2028 || r == 0x2029 || r == 0x85:
+			r = ' '
+		case unicode.IsControl(r) || unicode.Is(unicode.Cf, r):
+			continue
+		}
+		sb.WriteRune(r)
+		n++
+	}
+	return sb.String()
+}
+
 func (d *desktop) close() {
 	d.mu.Lock()
 	d.closed = true
@@ -154,7 +191,7 @@ func (d *desktop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if route == "/_sail/preview" && r.Method == "GET" {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Cache-Control", "no-store")
-			_ = json.NewEncoder(w).Encode(p.Preview)
+			_ = json.NewEncoder(w).Encode(displayed(p.Preview))
 			return
 		}
 		if p.Preview != nil {

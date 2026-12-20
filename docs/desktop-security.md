@@ -47,10 +47,15 @@ configuration before asking, so use trusted files even at the picker.
   It rechecks app configuration and preview metadata after confirmation.
   rela checks both on the temporary copy. These checks do not cover every
   record or prevent another local process replacing a file.
-- The packager removes automation and scanner commands. The local preview
-  skips background work. Desktop limits API access to the Halyard binding
+- The packager removes automation and scanner commands. app.yaml keeps only
+  allowed top-level keys. Schema files drop known command and credential keys
+  by name, so a command key added to rela later passes until rela lists it.
+  The local preview skips background work. Desktop limits API access to the Halyard binding
   and sets a content security policy on preview pages. These measures
   cannot isolate a modified PR executable. Review fixture data for secrets.
+- The banner shows preview metadata as plain text. Desktop removes control,
+  bidi and other format characters and bounds its length. The repository
+  name is the author's claim, not verified provenance.
 - Reset requires confirmation and leaves the existing copy open on failure.
   Closing deletes the temporary copy under normal shutdown. A crash can
   leave temporary data. The six recent paths are stored in plaintext under

@@ -103,7 +103,8 @@ for trust boundaries and release checks.
 
 Open **Checks → Sail Desktop** on a Sail PR. Download `demo.rela` and
 the desktop artifact for your OS from the same run. Extract the desktop
-package and open the document in Sail. The preview names the PR and gives
+package and open the document in Sail. Check the source before confirming
+the native prompt, including when reopening a recent file. The file supplies the PR number and
 testing instructions. **Reset preview** or close and reopen to discard
 changes. A preview uses a temporary copy. Ordinary projects save in place.
 
@@ -130,6 +131,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: sourcehaven-bv/rela-sail/.github/actions/preview@main
         with:

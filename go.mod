@@ -4,8 +4,8 @@ go 1.26.12
 
 require (
 	github.com/Sourcehaven-BV/rela v0.0.0-20261217220035-b951ab97c0a3
-	github.com/vloothuis-lieuwes/halyard-components/go v0.1.3-0.20261218232547-3c9bc4e4e81b
-	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261218232305-c72892a7c128
+	github.com/vloothuis-lieuwes/halyard-components/go v0.1.3-0.20261221100818-2fd858efb3ac
+	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261221091640-8a6a198181a9
 	golang.org/x/text v0.45.0
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -95,6 +95,7 @@ require (
 	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.51.2 // indirect
 	github.com/riverqueue/river/rivershared v0.51.2 // indirect
 	github.com/riverqueue/river/rivertype v0.51.2 // indirect
+	github.com/rivo/uniseg v0.4.8-0.20261110175422-3a370411ca06 // indirect
 	github.com/rs/xid v1.6.0 // indirect
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect

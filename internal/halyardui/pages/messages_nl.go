@@ -234,6 +234,7 @@ var nl = map[string]string{
 	"View":                               "Weergave",
 	"Prompt":                             "Vraag",
 	"Export":                             "Exporteren",
+	"Download":                           "Downloaden",
 	"Size":                               "Grootte",
 	"Added":                              "Toegevoegd",
 	"Pile":                               "Stapel",

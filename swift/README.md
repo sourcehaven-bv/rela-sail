@@ -18,5 +18,9 @@ Review the lockfile diff and run both client builds before submitting the
 update. The weekly security workflow checks OSV by commit for every pin,
 including the local package, and by SwiftURL for versioned releases.
 A match or incomplete scan fails the job. Commit coverage depends on the
-advisory data. Review upstream releases manually when updating Sail since
-this generated Xcode project has no root Package.swift for Dependabot.
+advisory data. The weekly workflow also compares version pins to stable tags and Git
+revisions to upstream HEAD. Open the run summary or run
+`python3 ../scripts/scan-swift.py --updates` to see the comparisons.
+A different HEAD may have diverged from the pinned revision. Review the
+diff and update pins through a PR. This generated Xcode project has no
+root Package.swift for Dependabot.

@@ -207,3 +207,6 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/scan-swift.py
+      - name: Compare Swift pins with upstream
+        if: always() && !cancelled()
+        run: python3 scripts/scan-swift.py --updates >> "$GITHUB_STEP_SUMMARY"

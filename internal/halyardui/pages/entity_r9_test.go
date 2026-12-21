@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
@@ -82,11 +83,12 @@ func TestEntity_Attachments(t *testing.T) {
 		t.Fatalf("file block = %+v", file)
 	}
 	var dl bool
-	for _, l := range b.Page.Links {
-		dl = dl || (l.To == file.ID && strings.Contains(json0(l.Props), "/download/file/tickets/TKT-1/proof/scan.pdf"))
+	for _, a := range b.Page.Actions {
+		dl = dl || (a.Kind == vocab.TypeDownloadV1 && a.Scope.Target != nil && a.Scope.Target.ID == file.ID &&
+			strings.Contains(json0(a.Props), "/download/file/tickets/TKT-1/proof/scan.pdf"))
 	}
 	if !dl {
-		t.Errorf("no download link: %+v", b.Page.Links)
+		t.Errorf("no download action: %+v", b.Page.Actions)
 	}
 	id, err := Upload(ctx, "new.txt", "", strings.NewReader("hello"), 5)
 	if err != nil {

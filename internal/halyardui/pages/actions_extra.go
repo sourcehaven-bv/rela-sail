@@ -172,10 +172,9 @@ func (ec *entityCtx) conversionActions() []halyard.Action {
 // exportBlockPrefix starts the ids of the blocks that describe exports.
 const exportBlockPrefix = "export:"
 
-// exports adds one block per export format and a download@1 link to it from
-// the subject. The blocks sit in an Export section. A block carries only
-// its label: the MIME type means nothing to a user, and the client draws the
-// download on the block.
+// exports adds one block per export format with a download@1 action on it.
+// The blocks sit in an Export section. A block carries only its label: the
+// MIME type means nothing to a user.
 func (ec *entityCtx) exports(ctx context.Context, pb *pageBuild) {
 	ts := readTransforms(ctx, ec.in.API)
 	if len(ts) == 0 {
@@ -190,10 +189,9 @@ func (ec *entityCtx) exports(ctx context.Context, pb *pageBuild) {
 		if w := ec.in.Target.Read.World; w != "" {
 			q.Set("world", w)
 		}
-		pb.page.Links = append(pb.page.Links, halyard.Link{
-			ID: "dl:" + t.Name, Kind: vocab.TypeDownloadV1, From: entityBlock, To: id,
-			Props: vocab.DownloadV1{Path: ExportDownloadPath(ec.plural, ec.addr, q)}.Encode(),
-		})
+		if a, ok := downloadAction("dl:"+t.Name, T(ec.in, "Download"), id, ExportDownloadPath(ec.plural, ec.addr, q), ""); ok {
+			pb.page.Actions = append(pb.page.Actions, a)
+		}
 	}
 	pb.page.Blocks = append(pb.page.Blocks, blocks...)
 	section := halyard.Markup{ID: "tab:export", Kind: baseline.TypeSectionV1, Label: T(ctx, "Export"),
@@ -203,6 +201,17 @@ func (ec *entityCtx) exports(ctx context.Context, pb *pageBuild) {
 		section.Props = vocab.GroupV1{Count: int64(len(blocks)), Collapsed: true}.Encode()
 	}
 	pb.page.Markup = append(pb.page.Markup, section)
+}
+
+// downloadAction is a download@1 action (vocabulary 19.2) on block, or
+// false when path breaks the core path rules.
+func downloadAction(id, label, block, path, name string) (halyard.Action, bool) {
+	a, ok := vocab.Download(id, label, vocab.DownloadV1{Path: path, Name: name})
+	if !ok {
+		return a, false
+	}
+	a.Scope = halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: block}}
+	return a, true
 }
 
 // DownloadPrefix is the path under the Halyard base where the UI serves

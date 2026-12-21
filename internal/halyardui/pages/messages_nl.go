@@ -316,6 +316,7 @@ var nl = map[string]string{
 	"Add file":                       "Bestand toevoegen",
 	"No files":                       "Geen bestanden",
 	"Remove file":                    "Bestand weghalen",
+	"Download":                       "Downloaden",
 	"Remove this file?":              "Dit bestand weghalen?",
 	"The file was not attached: %s.": "Het bestand is niet bijgevoegd: %s.",
 	"The upload is not available. Upload the file again.": "De upload is niet beschikbaar. Upload het bestand opnieuw.",

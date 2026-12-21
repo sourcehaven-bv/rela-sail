@@ -343,8 +343,9 @@ func TestEntityPage_Shape(t *testing.T) {
 	if a := actionByID(p, "edit"); a.Kind != halyard.KindOpen || a.Weight != "main" || a.To != "/form/edit_ticket/TKT-1" {
 		t.Errorf("edit = %+v, want the edit_ticket form as a task", a)
 	}
-	if len(p.Links) != 1 || p.Links[0].Kind != vocab.TypeDownloadV1 || p.Links[0].Props["path"] != "/download/export/tickets/TKT-1?transform=md" {
-		t.Errorf("links = %+v", p.Links)
+	if dl := actionByID(p, "dl:md"); dl == nil || dl.Kind != vocab.TypeDownloadV1 || dl.Scope.Target == nil || dl.Scope.Target.ID != "export:md" ||
+		dl.Props["path"] != "/download/export/tickets/TKT-1?transform=md" || len(p.Links) != 0 {
+		t.Errorf("download = %+v, links %+v", dl, p.Links)
 	}
 	if ex := dec(t, block(p, "export:md").Props, baseline.DecodeEntryV1); len(ex.Fields) != 0 || block(p, "export:md").Label == "" {
 		t.Errorf("export entry = %+v, want only a label", ex)

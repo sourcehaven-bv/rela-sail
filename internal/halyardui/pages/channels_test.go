@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
+	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 )
 
@@ -88,7 +89,9 @@ func TestChannelFiles(t *testing.T) {
 		base + "/messages?after=1": v1.MessagePage{Messages: []v1.Message{{Seq: 2, Files: []v1.MessageFile{{ID: "xyz", Name: "one.txt"}}}, {Seq: 3, Files: []v1.MessageFile{{ID: "abc", Name: "two.txt"}}}}},
 	}}
 	b := build(t, api, &v1.Config{}, "/entity/ticket/T-1/channels?channel=chat%2Fops&files=2")
-	if len(b.Page.Links) != 1 || b.Page.Blocks[1].Label != "one.txt" || !strings.Contains(valueText(b.Page.Links[0].Props), "/channel/tickets/T-1/chat/ops/2/xyz") {
-		t.Fatal(b.Page.Links)
+	dl := act(b.Page, "dl:file:0")
+	if dl == nil || dl.Kind != vocab.TypeDownloadV1 || dl.Scope.Target == nil || dl.Scope.Target.ID != "file:0" || b.Page.Blocks[1].Label != "one.txt" ||
+		!strings.Contains(valueText(dl.Props), "/channel/tickets/T-1/chat/ops/2/xyz") || dl.Props["name"] != "one.txt" {
+		t.Fatal(b.Page.Actions)
 	}
 }

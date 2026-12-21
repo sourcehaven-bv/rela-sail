@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
@@ -31,15 +32,14 @@ func TestDocument_Page(t *testing.T) {
 
 		t.Errorf("markdown = %q", text.Markdown)
 	}
-	if len(p.Links) != 1 || p.Links[0].Kind != vocab.TypeDownloadV1 ||
-		p.Links[0].Props["path"] != "/download/document/report?transform=pdf" {
+	dl := act(p, "dl:pdf")
+	if dl == nil || dl.Kind != vocab.TypeDownloadV1 || dl.Scope.Level != halyard.LevelPage || dl.Props["menu"] != "Export" ||
+		dl.Props["path"] != "/download/document/report?transform=pdf" || dl.Label != "Export as pdf" || len(p.Links) != 0 {
 
-		t.Errorf("links = %+v", p.Links)
+		t.Fatalf("download = %+v, links %+v", dl, p.Links)
 	}
-	if len(p.Blocks) != 2 || p.Blocks[0].Label != "" || p.Blocks[1].Label != "" || len(p.Markup) != 0 ||
-		p.Links[0].Label != "Export as pdf" || p.Links[0].To != "body" {
-
-		t.Errorf("blocks = %+v, markup %+v, link %+v", p.Blocks, p.Markup, p.Links[0])
+	if len(p.Blocks) != 2 || p.Blocks[0].Label != "" || p.Blocks[1].Label != "" || len(p.Markup) != 0 {
+		t.Errorf("blocks = %+v, markup %+v", p.Blocks, p.Markup)
 	}
 	e := buildAt(t, f, cfg, "/document/summary/T-1")
 	if len(e.Live) != 1 || e.Live[0].Path != "/api/v1/_documents/summary/T-1" {

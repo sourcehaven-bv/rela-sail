@@ -47,38 +47,33 @@ it("opens the comment form with its section as subject", () => {
 });
 
 describe("Atlas export menu", () => {
-  function menu(path: string) {
-    const download = vi.fn();
-    const host = { files: () => ({ download }) } as unknown as Host;
+  function menu(kind = "halyard-components.download@1") {
+    const perform = vi.fn();
+    const pdf = { id: "dl:pdf", kind, label: "Download", props: { path: "/download/export/test?transform=pdf" } };
+    const docx = { id: "dl:docx", kind, label: "Download", props: { path: "/download/export/test?transform=docx" } };
+    const host = { perform, blockActions: (id: string) => id === "export:pdf" ? [pdf] : id === "export:docx" ? [docx] : [] } as unknown as Host;
     const page = {
       subject: "entity", markup: [{ id: "tab:export", label: "Export" }],
-      links: [{ kind: "halyard-components.download@1", id: "dl:pdf", from: "entity", to: "export:pdf", props: { path } }],
+      blocks: [{ id: "entity" }, { id: "export:pdf" }, { id: "export:docx" }],
     } as unknown as Page;
     const root = document.createElement("details");
     root.append(document.createElement("summary"));
     render(exportMenu(page, host), root);
     root.open = true;
-    return { root, download };
+    return { root, perform, pdf };
   }
 
-  it("uses the file transport and keeps the menu open for retry after failure", async () => {
-    const path = "/download/export/test?transform=pdf";
-    const { root, download } = menu(path);
-    const button = root.querySelector("button")!;
-    expect(button.textContent?.trim()).toBe("PDF");
-    download.mockRejectedValueOnce(new Error());
-    button.click();
-    await Promise.resolve();
-    expect(root.open).toBe(true);
-    expect(root.querySelector<HTMLElement>('[role="alert"]')!.hidden).toBe(false);
-    button.click();
-    await Promise.resolve();
-    expect(download).toHaveBeenLastCalledWith(path, "");
+  it("runs the download action of each export block and closes the menu", () => {
+    const { root, perform, pdf } = menu();
+    const buttons = [...root.querySelectorAll("button")];
+    expect(buttons.map(b => b.textContent?.trim())).toEqual(["PDF", "Word (.docx)"]);
+    buttons[0]!.click();
+    expect(perform).toHaveBeenCalledWith(pdf, "export:pdf");
     expect(root.open).toBe(false);
   });
 
-  it("leaves unsupported links to the original section", () => {
-    expect(menu("https://example.com/file").root.querySelector(".hyc-exports")).toBeNull();
+  it("leaves blocks without a download action to the original section", () => {
+    expect(menu("open").root.querySelector(".hyc-exports")).toBeNull();
   });
 });
 

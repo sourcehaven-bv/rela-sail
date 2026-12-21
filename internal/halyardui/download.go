@@ -14,7 +14,7 @@ import (
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/pages"
 )
 
-// Downloads serve the targets of download@1 links: GET
+// Downloads serve the paths of download@1 actions: GET
 // {Prefix}/download/<path>. A registered route maps the path to one GET
 // under /api/v1, which runs through Host.API as the user, so rela's ACL
 // decides as for any read. The answer is served as an attachment that a

@@ -62,6 +62,9 @@ jobs:
         working-directory: internal/halyardui/web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -69,6 +72,10 @@ jobs:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: internal/halyardui/web/package-lock.json
+
+      - name: Check Halyard source pins before installation
+        working-directory: .
+        run: node scripts/check-web-pins.mjs HEAD^1
 
       - name: Install dependencies
         run: npm ci

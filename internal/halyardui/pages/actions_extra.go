@@ -172,10 +172,10 @@ func (ec *entityCtx) conversionActions() []halyard.Action {
 // exportBlockPrefix starts the ids of the blocks that describe exports.
 const exportBlockPrefix = "export:"
 
-// exports adds one block per export format and a download@1 link to it from
-// the subject. The blocks sit in an Export section. A block carries only
-// its label: the MIME type means nothing to a user, and the client draws the
-// download on the block.
+// exports adds one block per export format, each with a download@1 action
+// (vocabulary 19.2). The blocks sit in an Export section. A block carries
+// only its label: the MIME type means nothing to a user, and the client
+// draws the download on the block.
 func (ec *entityCtx) exports(ctx context.Context, pb *pageBuild) {
 	ts := readTransforms(ctx, ec.in.API)
 	if len(ts) == 0 {
@@ -190,10 +190,10 @@ func (ec *entityCtx) exports(ctx context.Context, pb *pageBuild) {
 		if w := ec.in.Target.Read.World; w != "" {
 			q.Set("world", w)
 		}
-		pb.page.Links = append(pb.page.Links, halyard.Link{
-			ID: "dl:" + t.Name, Kind: vocab.TypeDownloadV1, From: entityBlock, To: id,
-			Props: vocab.DownloadV1{Path: ExportDownloadPath(ec.plural, ec.addr, q)}.Encode(),
-		})
+		if a, ok := vocab.Download("dl:"+t.Name, T(ec.in, "Download"), vocab.DownloadV1{Path: ExportDownloadPath(ec.plural, ec.addr, q)}); ok {
+			a.Scope = halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: id}}
+			pb.page.Actions = append(pb.page.Actions, a)
+		}
 	}
 	pb.page.Blocks = append(pb.page.Blocks, blocks...)
 	section := halyard.Markup{ID: "tab:export", Kind: baseline.TypeSectionV1, Label: T(ctx, "Export"),

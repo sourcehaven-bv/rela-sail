@@ -10,19 +10,19 @@
     "test:run": "vitest run"
   },
   "dependencies": {
-    "@sourcehaven/halyard": "github:vloothuis-lieuwes/halyard#904df9b04cccd3fbb99d5cce287d0b4827418205",
-    "@sourcehaven/halyard-components": "github:vloothuis-lieuwes/halyard-components#aa3bd9658580e65b2fefd8158d0b519d36bac4d7",
+    "@sourcehaven/halyard": "github:vloothuis-lieuwes/halyard#8a6a198181a975c4f9ff9832cb7f0d4e23e406bb",
+    "@sourcehaven/halyard-components": "github:vloothuis-lieuwes/halyard-components#d915689c1a4cfd08f74024cdfd5c624182283752",
     "lit": "^3.3.3"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "allowScripts": {
-    "github:vloothuis-lieuwes/halyard#904df9b04cccd3fbb99d5cce287d0b4827418205": true,
-    "github:vloothuis-lieuwes/halyard-components#aa3bd9658580e65b2fefd8158d0b519d36bac4d7": true
+    "github:vloothuis-lieuwes/halyard#8a6a198181a975c4f9ff9832cb7f0d4e23e406bb": true,
+    "github:vloothuis-lieuwes/halyard-components#d915689c1a4cfd08f74024cdfd5c624182283752": true
   }
 }

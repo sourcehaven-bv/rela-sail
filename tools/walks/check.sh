@@ -33,6 +33,6 @@ if [[ $SERVER == main ]]; then
   go mod edit -modfile="$BIN_DIR/go.mod" -replace="github.com/vloothuis-lieuwes/halyard/go=$hy/go"
 fi
 cd "$RESULTS"
-for phase in build roles lifecycle run walk; do
+for phase in build roles lifecycle run walk guided; do
   python3 -u "$SAIL/tools/walks/$phase.py"
 done

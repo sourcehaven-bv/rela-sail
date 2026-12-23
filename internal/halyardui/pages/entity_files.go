@@ -17,7 +17,7 @@ import (
 )
 
 // Attachments on the entity page (C-7): a file property is a block with an
-// upload action, and each attached file a block with a download@1 link
+// upload action, and each attached file a block with a download@1 action
 // and a remove action.
 
 // Action ids of the attachment actions.
@@ -89,9 +89,10 @@ func (ec *entityCtx) fileBlocks(pb *pageBuild, i int, f v1.SectionField) []halya
 					Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"class": fileClass}}}})
 			}
 		}
-		pb.page.Links = append(pb.page.Links, halyard.Link{ID: "dl:" + bid, Kind: vocab.TypeDownloadV1,
-			From: bid, To: bid,
-			Props: vocab.DownloadV1{Path: AttachmentDownloadPath(ec.plural, ec.addr, f.Property, name)}.Encode()})
+		if a, ok := vocab.Download("dl:"+bid, T(ec.in, "Download"), vocab.DownloadV1{Path: AttachmentDownloadPath(ec.plural, ec.addr, f.Property, name)}); ok {
+			a.Scope = halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: bid}}
+			pb.page.Actions = append(pb.page.Actions, a)
+		}
 		out = append(out, b)
 	}
 	return out

@@ -66,7 +66,7 @@ def make(p):
 
 
 @contextlib.contextmanager
-def serve(port=0, build="clean", role=None):
+def serve(port=0, build="clean", role=None, coverage=None):
     with tempfile.TemporaryDirectory(dir=root) as td:
         p = Path(td) / "project"
         p.mkdir()
@@ -91,6 +91,7 @@ assignments:
                 cwd=td,
                 env={
                     "HOME": td,
+                    **({"GOCOVERDIR": str(coverage)} if coverage else {}),
                     "PATH": os.environ["PATH"],
                     "RELA_DEV_USER": role or "alice",
                 },

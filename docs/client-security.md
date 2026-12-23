@@ -47,7 +47,7 @@ permissions of their own.
 | Threat | Controls | Remaining risk |
 | --- | --- | --- |
 | Someone reads the stored token. | Tokens are in the Keychain, one per server origin, and are not synced. On iOS they are readable only while the device is unlocked. The app shows the token in a secure field. | On macOS the login keychain protects the item, so the iOS unlock rule does not apply. The apps have no lock of their own. |
-| A token goes to a new server. | Each request reads the token of the connected origin. The settings form fills in only the token stored for the address typed. | Changing the server keeps the old token in the Keychain. "Forget this server" removes it. |
+| A token goes to a new server. | Each request reads the token of the connected origin. The settings form fills in only the token stored for the address typed. | Changing the server keeps the old token in the Keychain. "Forget this server" removes only the token of the connected server. Use it before changing the server, or connect to the old server again first. |
 | A `rela-sail://` link from another app misleads the user. | A link can choose a page, never a server or credentials. The app checks the path and asks before opening it. | The prompt does not show the path. Opening the page discards unsaved changes, which the prompt says. |
 | Data stays on the device. | The network session keeps no cache or cookies. macOS saves a download only where the user chooses. | iOS writes a download to its temporary folder with file protection and shares it. The app does not delete that copy; iOS clears the folder at a time of its choosing. The server address is stored in the app preferences. |
 | A crafted image or response exhausts memory. | Page, image and download responses stop at 8 MiB. Images over 50 million pixels are not decoded. SVG is drawn without scripts or references. | A flaw in Apple's image decoder. Keep the OS up to date. |
@@ -56,8 +56,9 @@ permissions of their own.
 ## Dependencies and distribution
 
 Most controls above are in Halyard, at the revisions in `go.mod`,
-`swift/project.yml` and `swift/generate.sh`. The Swift revisions have not had
-an independent review. [Issue 57](https://github.com/sourcehaven-bv/rela-sail/issues/57)
+`swift/project.yml` and `swift/generate.sh`. The Swift revisions and the
+terminal client in Halyard and Halyard Components have not had an independent
+review. [Issue 57](https://github.com/sourcehaven-bv/rela-sail/issues/57)
 tracks this. The weekly security scan checks the Go and Swift pins for known
 vulnerabilities.
 

@@ -7,37 +7,23 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/Sourcehaven-BV/rela/pkg/localbackend"
-	"github.com/Sourcehaven-BV/rela/pkg/relaapp"
 	"github.com/vloothuis-lieuwes/halyard/go/client/tui"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
+	"github.com/Sourcehaven-BV/rela-sail/internal/localproject"
 )
 
 // Use rela's desktop lifecycle. Only this process may reach its handler.
 func withProject(ctx context.Context, path string, cfg tui.Config, run func(context.Context, tui.Config) error) (err error) {
-	if err = relaapp.PrepareProcess(); err != nil {
-		return err
-	}
-	p, err := relaapp.OpenLocal(ctx, localbackend.Opener{}, path)
+	p, err := localproject.Open(ctx, path)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, p.Close()) }()
-	if p.NeedsSetup() {
-		return errors.New("set up app.yaml before opening this project")
-	}
-	if err = p.Start(ctx); err != nil {
-		return err
-	}
-	handler, err := p.Handler(halyardui.Builder())
-	if err != nil {
-		return err
-	}
 	cfg.Server = "http://localhost" + halyardui.Prefix
 	cfg.Token = ""
 	cfg.HTTP = tui.HTTPClient()
-	cfg.HTTP.Transport = desktopTransport{handler}
+	cfg.HTTP.Transport = desktopTransport{p}
 	return run(ctx, cfg)
 }
 

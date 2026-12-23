@@ -107,3 +107,20 @@ describe("flyout", () => {
     expect(clientCaps(wire(LOC, globalThis.fetch).renderers)).toContain("halyard-components.flyout@1");
   });
 });
+
+describe("desktop binding", () => {
+  it("uses the embedded handler for the full request, including query and body", async () => {
+    const loc = { href: "wails://localhost/", origin: "null" };
+    const srv = fakeServer();
+    const desktop = wire(loc, srv.fetch);
+    const client = createClient(loc, srv.fetch);
+    await client.page("/entity/ticket/T-1");
+    await client.submit({ path: "/entity/ticket/T-1", position: "p1", action: "save" });
+    expect(srv.calls[0]!.url.href).toMatch(/^wails:\/\/localhost\/api\/halyard\/page\?/);
+    expect(srv.calls[0]!.url.searchParams.get("path")).toBe("/entity/ticket/T-1");
+    expect(JSON.parse(String(srv.calls[1]!.init.body)).action).toBe("save");
+    expect(desktop.asset("/image")).toBe("wails://localhost/api/halyard/image");
+    await expect(desktop.fetch("https://other.invalid/api/halyard/page")).rejects.toThrow();
+    await expect(desktop.fetch(desktop.base + "/../outside")).rejects.toThrow();
+  });
+});

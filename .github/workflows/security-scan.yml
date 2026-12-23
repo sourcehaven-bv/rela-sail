@@ -198,6 +198,9 @@ jobs:
         run: |
           govulncheck ./...
           govulncheck -tags postgres ./...
+          # Sail Desktop builds only with the desktop tag. Windows needs no
+          # GTK headers and uses the same Wails modules as the other targets.
+          GOOS=windows CGO_ENABLED=0 govulncheck -tags desktop,production,sqlite ./cmd/rela-sail-desktop
 
   swift:
     name: Swift dependencies (OSV)

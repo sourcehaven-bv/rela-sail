@@ -69,6 +69,36 @@ desktop access to the files and ignores the remote token. To apply a
 server's identity and ACL rules, use `--server`. Close other local writers
 before opening the same project.
 
+## Sail Desktop (Wails)
+
+Sail Desktop bundles the web UI and opens one local project per launch.
+Choose a project folder or a `.rela` document in the opening window, or
+pass its path directly. Use trusted projects with an existing `app.yaml`.
+Like the local terminal client, it runs project jobs with desktop access
+to your files. It opens no HTTP port. On Windows the WebView2 adapter
+buffers responses, so the app uses static pages. Reload to see changes
+from other clients.
+
+Build on the target OS with Go (see `go.mod`), Node 22, just and Bash.
+On macOS install Xcode command line tools. On Ubuntu install
+`build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev`.
+On Windows use Git Bash, PowerShell and the WebView2 runtime.
+
+```sh
+just build-desktop
+bin/rela-sail-desktop --project /path/to/project
+just test-desktop
+just package-desktop
+```
+
+The macOS build also creates `bin/Sail Desktop.app`. Packages land in
+`bin/release/`. Run **Sail Desktop** in GitHub Actions for preview artifacts.
+Pushing a tag like `v1.2.3` on main drafts a GitHub release with macOS 14+
+DMGs (Apple silicon and Intel), a Windows x64 ZIP, a Linux x64 tarball
+and `SHA256SUMS`. The macOS app is ad hoc signed and unnotarized.
+The Windows executable is unsigned. See the [Desktop threat model](docs/desktop-security.md)
+for trust boundaries and release checks.
+
 ## iPhone, iPad and Mac
 
 Install Xcode and XcodeGen, then run `just swift-project` and open

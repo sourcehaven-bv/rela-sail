@@ -43,8 +43,9 @@ for name, revision in revisions.items():
     queries.append({"commit": revision})
 for pin in pins:
     if version := pin["state"].get("version"):
-        url = pin["location"].removesuffix(".git")
-        queries.append({"package": {"ecosystem": "SwiftURL", "name": url}, "version": version})
+        # OSV names SwiftURL packages without the scheme.
+        name = pin["location"].removeprefix("https://").removesuffix(".git")
+        queries.append({"package": {"ecosystem": "SwiftURL", "name": name}, "version": version})
 
 if sys.argv[1:] == ["--updates"]:
     print("## Swift dependency review")

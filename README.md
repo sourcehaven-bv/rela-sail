@@ -43,7 +43,8 @@ pages, actions on the active page and items from server search. The palette
 keeps up to eight recently opened items until you reload or close the app.
 
 Opening a view from the menu recalls its last filters and sort order.
-Search terms and filters stay in memory until reload. Explicit links and
+Search terms and filters stay in memory until reload, unless you save
+the view in the Cmd/Ctrl+K dialog. Explicit links and
 Back keep their own query. The browser profile stores sorting and grouping
 by view path, along with collapsed groups and column widths.
 Drag a header edge or focus it and press Left or Right to resize. Double-click

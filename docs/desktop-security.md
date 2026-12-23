@@ -70,7 +70,12 @@ browser profile or the Desktop origin can be shared across projects and OS
 users of the same account, so stored items should not hold record data.
 
 - `sail:view:<list path>` holds the chosen sort and group fields only.
-  Search terms, filter values and recent items stay in memory.
+  Unless the user saves a view, search terms and filter values stay in
+  memory. Recent items always do.
+- `halyard.views:<server and page path>` (Halyard) holds the names and query
+  values of views the user saves in the Cmd/Ctrl+K dialog. These can include
+  search terms and filter values, so they can hold record text. The dialog
+  says that filters are saved in this browser and can remove a view.
 - `hy-table:<path>` (Halyard components) holds column widths and the ids of
   collapsed groups. For lists grouped by value, an id contains that field
   value, so it can hold a person's name or other record text. This is a

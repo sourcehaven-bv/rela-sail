@@ -21,16 +21,17 @@ export function panelTools(registry: Renderers, atlas: boolean) {
   Object.assign(registry, { coloredChoiceMenu: true, pageMenuItems: itemMenu, foldEmptyInputs: (page: Page) => page.lens === T.item && page.subject === "entity" });
 }
 
-// Keep the server's download links and file transport. The markup remains
-// the fallback for clients without a page menu.
+// The download actions of the export blocks, as one menu. The markup
+// remains the fallback for clients without a page menu.
 export function exportMenu(page: Page, host: Host) {
   const section = page.markup?.find(m => m.id === "tab:export");
   if (!section || page.subject !== "entity") return nothing;
-  const links = page.links?.filter(l => l.kind === T.download && l.from === page.subject && l.to.startsWith("export:"));
-  return downloadMenu(host, section.label ?? "", links ?? [], link => {
-    const format = link.to.slice("export:".length);
-    return format === "docx" ? "Word (.docx)" : format.toUpperCase();
-  });
+  const items = page.blocks.filter(b => b.id.startsWith("export:")).flatMap(b =>
+    host.blockActions(b.id).filter(a => a.kind === T.download).map(action => {
+      const format = b.id.slice("export:".length);
+      return { action, subject: b.id, label: format === "docx" ? "Word (.docx)" : format.toUpperCase() };
+    }));
+  return downloadMenu(host, section.label ?? "", items);
 }
 
 function uploadsFor(page: Page, host: Host) {

@@ -3,11 +3,11 @@ module github.com/Sourcehaven-BV/rela-sail
 go 1.27.5
 
 require (
-	github.com/Sourcehaven-BV/rela v0.0.0-20261220023536-0b6156661855
-	github.com/vloothuis-lieuwes/halyard-components/go v0.1.3-0.20261219090256-7d50b4d3d158
-	github.com/vloothuis-lieuwes/halyard-components/go/tuilens v0.0.0-20261220081410-53386b13913c
-	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261218232305-c72892a7c128
-	github.com/vloothuis-lieuwes/halyard/go/client/tui v0.0.0-20261220084647-774ee6f712be
+	github.com/Sourcehaven-BV/rela v0.0.0-20261220224818-1d18a4688fb2
+	github.com/vloothuis-lieuwes/halyard-components/go v0.1.3-0.20261221100915-d915689c1a4c
+	github.com/vloothuis-lieuwes/halyard-components/go/tuilens v0.0.0-20261221100915-d915689c1a4c
+	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261221091640-8a6a198181a9
+	github.com/vloothuis-lieuwes/halyard/go/client/tui v0.0.0-20261221091640-8a6a198181a9
 	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205
 	golang.org/x/text v0.45.0
 	gopkg.in/yaml.v3 v3.0.1

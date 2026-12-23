@@ -280,10 +280,13 @@ func (c *channelPage) files(ctx context.Context, seq int64) (Built, error) {
 			bid := "file:" + strconv.Itoa(i)
 			p.Blocks = append(p.Blocks, admEntry(bid, f.Name, sizeText(f.Size)))
 			path := DownloadPrefix + "channel/" + url.PathEscape(c.plural) + "/" + url.PathEscape(c.anchor) + "/" + strings.TrimPrefix(c.base, apiPath(nil, c.plural, c.anchor, "_channels")+"/") + "/" + id + "/" + url.PathEscape(f.ID)
-			p.Links = append(p.Links, halyard.Link{ID: "dl:" + bid, Kind: vocab.TypeDownloadV1, From: bid, To: bid, Props: vocab.DownloadV1{Path: path}.Encode()})
+			if a, ok := vocab.Download("dl:"+bid, T(ctx, "Download"), vocab.DownloadV1{Path: path}); ok {
+				a.Scope = halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: bid}}
+				p.Actions = append(p.Actions, a)
+			}
 		}
 	}
-	if len(p.Links) == 0 {
+	if len(p.Blocks) == 1 {
 		return Built{}, server.ErrNotFound
 	}
 	return Built{Page: p}, nil

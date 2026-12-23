@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -63,6 +66,12 @@ func main() {
 			c.Reset = reset
 			if b == "clean" && (strategy == "short" || strategy == "pairs") {
 				if err := c.CheckRegressions(ctx, os.DirFS(filepath.Join(os.Getenv("SAIL"), "tools/walks/testdata/regressions"))); err != nil {
+					panic(err)
+				}
+			}
+			if b == "clean" && strategy == "pairs" {
+				checkWrites(ctx, c)
+				if err := reset(ctx); err != nil {
 					panic(err)
 				}
 			}
@@ -160,6 +169,91 @@ func main() {
 			want := strategy == "pairs" || (r.Build != "stale" && (strategy == "recovery" || r.Build != "mapping"))
 			if want && r.Failure == "" {
 				panic(fmt.Sprintf("unexpected %s detection for %s", strategy, r.Build))
+			}
+		}
+	}
+}
+
+// Compare both stale serial orders with two outstanding HTTP requests.
+// Read only the fields under test, since tokens change after every reset.
+func checkWrites(ctx context.Context, c e.Config) {
+	for _, field := range []string{"p:title", "p:points"} {
+		for attempt := range 3 {
+			prepare := func(ctx context.Context) ([2]h.Submit, error) {
+				var pair [2]h.Submit
+				for i, cl := range c.Clients {
+					p, err := cl.Page(ctx, c.Start)
+					if err != nil {
+						return pair, err
+					}
+					name, value := "p:title", "first"
+					if i == 1 {
+						name = field
+						value = "second"
+						if name == "p:points" {
+							value = "8"
+						}
+					}
+					for _, m := range p.Markup {
+						if m.ID == "form:save" {
+							pair[i] = h.Submit{Path: c.Start, Position: p.Position, Subject: m.ID, Action: "save", Values: h.SubmitValues{name: value}, Preconditions: m.V}
+						}
+					}
+					if pair[i].Preconditions[name] == "" {
+						return pair, fmt.Errorf("no token for %s", name)
+					}
+				}
+				return pair, nil
+			}
+			read := func(ctx context.Context) (map[string]string, error) {
+				p, err := c.Clients[0].Page(ctx, c.Start)
+				if err != nil {
+					return nil, err
+				}
+				facts := map[string]string{}
+				for _, bl := range p.Blocks {
+					if name, ok := bl.Props["name"].(string); ok && (name == "p:title" || name == "p:points") {
+						facts[name] = fmt.Sprint(bl.Props["value"])
+					}
+				}
+				if len(facts) != 2 {
+					return nil, fmt.Errorf("missing race facts %v", facts)
+				}
+				return facts, nil
+			}
+			runs, err := c.CheckRace(ctx, prepare, read)
+			fmt.Println("race", field, attempt, runs)
+			if err != nil && !errors.Is(err, e.ErrDifference) {
+				panic(err)
+			}
+			for i, r := range runs {
+				expected := map[string]string{"p:points": "1", "p:title": "ticket 1"}
+				stored := 0
+				for actor, outcome := range r.Outcomes {
+					if outcome == h.Stored {
+						stored++
+						if actor == 0 {
+							expected["p:title"] = "first"
+						} else if field == "p:title" {
+							expected[field] = "second"
+						} else {
+							expected[field] = "8"
+						}
+					} else if outcome != h.Refused || !slices.Equal(r.Problems[actor], []string{"stale"}) {
+						panic("unexpected refusal")
+					}
+				}
+				if stored == 0 || (field == "p:title" && stored != 1) || (field == "p:points" && i < 2 && stored != 2) || !maps.Equal(expected, r.Facts) {
+					panic("race did not preserve acknowledged writes")
+				}
+			}
+			if err != nil {
+				// A simultaneous disjoint edit can explicitly refuse stale. Acknowledge
+				// only this case after checking both the winner and the untouched field.
+				if field != "p:points" || runs[2].Outcomes[0] == runs[2].Outcomes[1] {
+					panic(err)
+				}
+				fmt.Println("disjoint write explicitly refused as stale")
 			}
 		}
 	}

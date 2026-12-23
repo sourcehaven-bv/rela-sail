@@ -36,6 +36,29 @@ The flags and environment are those of `rela-server`, for example
 `-project`, `-port`, `-bind` and `-allowed-origin`. Build with
 `-tags postgres` for a PostgreSQL-backed project.
 
+## Everyday navigation
+
+In the browser and desktop client, press **Cmd+K** or **Ctrl+K** to find
+pages, actions on the active page and items from server search. The palette
+keeps up to eight recently opened items until you reload or close the app.
+
+Opening a view from the menu recalls its last filters and sort order.
+Search terms and filters stay in memory until reload, unless you save
+the view in the Cmd/Ctrl+K dialog. Explicit links and
+Back keep their own query. The browser profile stores sorting and grouping
+by view path, along with collapsed groups and column widths.
+Drag a header edge or focus it and press Left or Right to resize. Double-click
+the edge or press Home to reset. Sidebar width and visibility are also saved.
+
+For a web link to the current detail, copy the address while the panel is open.
+The fragment records the panel paths. Sail reopens them through available
+navigation actions, so a recipient still needs access to the view and rows.
+Wails uses the fragment for its own routing.
+
+Use the inspector arrows to step through adjacent rows in the browser,
+desktop or Swift app. In the terminal, press **J** for next or **K** for
+previous while a row detail is open.
+
 ## Screens
 
 The `ui.sail:` block of a project's `app.yaml` defines screens over rela's named

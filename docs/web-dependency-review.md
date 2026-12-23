@@ -66,13 +66,15 @@ No HTML, CSS or URL injection was found, and no path that leaves the server's
 origin or submits an action the page does not offer. Form conditions use a
 linear-time regex engine with a 10,000-byte input limit.
 
-- Downloads run through one client method that refuses absolute paths, `//`,
-  `/\`, dot segments and control characters.
+- Downloads run through one client method that refuses absolute URLs,
+  protocol-relative URLs, dot segments and control characters.
 - Saved views and table preferences add local storage keys
   (`halyard.views:` and `hy-table:`). Both need an application setting that
   Sail on main does not use.
 - `re2js` and `uqr` are new. Both are MIT, without dependencies or install
-  scripts. The packages' own `prepare` scripts did not change.
+  scripts. The terminal package of Halyard Components adds
+  `github.com/skip2/go-qrcode`, also MIT and without dependencies. The
+  packages' own `prepare` scripts did not change.
 
 ### Known defects
 
@@ -87,3 +89,49 @@ old value in two cases. Neither is a security problem.
 
 All passed: Halyard TypeScript (2,023), Halyard Lit (334), Halyard Components
 web (1,213) and the Halyard Go tests.
+
+### Earlier Halyard range, terminal client and Swift pins
+
+This part covers the ranges that the review above left out.
+
+- Halyard, [7bbf5c7 to ac60c954](https://github.com/vloothuis-lieuwes/halyard/compare/7bbf5c7...ac60c954b)
+  (28 commits), for the web, Go and terminal clients.
+- The terminal client in the two ranges above: `go/client/tui` in Halyard and
+  `go/tuilens` in Halyard Components.
+- Halyard for Swift, [ac60c954 to a7488967](https://github.com/vloothuis-lieuwes/halyard/compare/ac60c954b...a74889671b8f659570199cd0c890b4f3b9aa680f)
+  and on to [d4e3db73](https://github.com/vloothuis-lieuwes/halyard/compare/a74889671b8f659570199cd0c890b4f3b9aa680f...d4e3db7357c6a652cdfeb4fd9a15b004a9275c3b),
+  the pin in [Sail #49](https://github.com/sourcehaven-bv/rela-sail/pull/49).
+  Only the Swift sources and `Package.swift` were read.
+- Halyard Components for Swift, `7d50b4d3` and `e9cbd7c0`. In the Swift
+  package the second commit only moves the Halyard pin.
+
+Claude Code read the shipped source in the Halyard and terminal ranges. Sail
+had no Swift client before these pins, so there is no reviewed starting point
+for the rest of the Swift code. There it read only the code that handles
+network requests, tokens, links, downloads, SVG images and form conditions.
+
+Not read: the other Swift views, the Buttermilk editor package and the
+internals of Halyard's `go/explore` test package. Sail uses `go/explore` only
+in `tools/walks`.
+
+The code that was read contains no injection and no path that sends data to
+another origin without asking.
+
+- The first range changes no npm or Go dependency and no install script.
+- The new session history in the web client is off by default. It holds at
+  most 100 event names and no submitted values.
+- The terminal client checks a download path before it asks where to save the
+  file, and it cleans server text before drawing it.
+- Hidden or required form fields are advice in the client. The server still
+  checks every submit.
+- The Swift client refuses redirects to another origin. It keeps one token
+  per server origin in the Keychain and accepts plain HTTP only for loopback
+  hosts.
+- External links and mail links ask before they open. SVG images are drawn
+  without page scripts, network access or stored sessions.
+- Swift form conditions match only literal text and anchors, so a pattern
+  from the server cannot stall the app.
+
+All tests passed at the pinned commits: `go/client/tui`, `go/tuilens`, Halyard
+for Swift (209 at `a7488967`, 210 at `d4e3db73`) and Halyard Components for
+Swift (177 at both).

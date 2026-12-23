@@ -68,6 +68,22 @@ server and removes the cluster on exit. Use a new output directory for every
 walk. Review `walk.json`, `coverage.json` and `replay.json` locally. Treat these
 and the dump as sensitive. Keep them out of Git.
 
+For a Halyard checkout with portable replay, save a full journey and run
+the same responses through the TypeScript, Swift, terminal and Elixir checks.
+Use the setup in `$HALYARD/spec/journeys.md` on macOS. This comparison
+requires no running Sail process after the walk.
+
+```sh
+run_atlas_checks --journey --seed 42 --steps 150 --out "$RUN/portable"
+python3 "$HALYARD/tools/portable.py" --journey "$RUN/portable/journey.json"
+```
+
+Keep `journey.json` private. It contains complete pages and submitted values.
+For a divergence, record the client, seed and first differing step. Check
+the corresponding action in `walk.json` on a fresh demo copy. The generic
+comparison checks protocol behavior. The browser and hosted SwiftUI form
+selectors in Halyard target its own demo.
+
 The default walk skips confirmation prompts and uses the baseline vocabulary
 with navigation, bulk and edit support. Check cases 2–4 separately. For case 4,
 set `BASE` to an independently running disposable Sail instance's Halyard API

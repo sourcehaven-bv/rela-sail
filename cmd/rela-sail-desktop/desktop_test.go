@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/Sourcehaven-BV/rela/pkg/localbackend"
+	"github.com/Sourcehaven-BV/rela/pkg/relaapp"
 )
 
 func request(d *desktop, method, path string) *httptest.ResponseRecorder {
@@ -87,6 +88,73 @@ func TestCancelAndRetry(t *testing.T) {
 	}
 }
 
+func TestResetAndRecent(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Example.rela")
+	if err := localbackend.NewPreview(t.Context(), "../../testdata/client", "../../testdata/client", path, relaapp.Preview{PR: 3}); err != nil {
+		t.Fatal(err)
+	}
+	d := &desktop{ctx: t.Context(), history: filepath.Join(dir, "recent.json"), pick: func(bool) (string, error) { return path, nil }}
+	defer d.close()
+	if ok, err := d.load(func() (string, error) { return path, nil }, false); ok || err == nil {
+		t.Fatal("missing confirmation must fail closed")
+	}
+	d.confirm = func(_, message, _ string) bool {
+		if !strings.Contains(message, "trust") {
+			t.Fatal(message)
+		}
+		return false
+	}
+	if got := request(d, "POST", "/open/document"); got.Code != 204 || d.project != nil || len(d.recent) != 0 {
+		t.Fatal("cancelled preview opened or recorded")
+	}
+	d.confirm = func(string, string, string) bool { return true }
+	if got := request(d, "POST", "/open/document"); got.Code != 200 || d.project == nil {
+		t.Fatal(got.Code, d.problem)
+	}
+	first := d.project
+	if got := request(d, "GET", "/_sail/preview"); !strings.Contains(got.Body.String(), `"pr":3`) {
+		t.Fatal(got.Body.String())
+	}
+	if request(d, "GET", "/api/v1/entities").Code != 404 {
+		t.Fatal("exposed raw API")
+	}
+	d.confirm = func(string, string, string) bool { return false }
+	if request(d, "POST", "/_sail/reset").Code != 204 || d.project != first {
+		t.Fatal("cancelled reset")
+	}
+	d.confirm = func(string, string, string) bool { return true }
+	if request(d, "POST", "/_sail/reset").Code != 200 || d.project == first {
+		t.Fatal("reset failed")
+	}
+	if len(d.recent) != 1 || !d.recent[0].Preview {
+		t.Fatal(d.recent)
+	}
+}
+
+func TestRecentPreviewChangedDuringConfirmation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "preview.rela")
+	write := func(pr int) {
+		if err := localbackend.NewPreview(t.Context(), "../../testdata/client", "../../testdata/client", path, relaapp.Preview{PR: pr}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(1)
+	d := &desktop{ctx: t.Context(), recent: []recent{{Path: path, Preview: true}}}
+	defer d.close()
+	d.confirm = func(string, string, string) bool {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		write(2)
+		return true
+	}
+	request(d, "POST", "/open/recent/0")
+	if d.project != nil || !strings.Contains(d.problem, "changed") {
+		t.Fatal("changed preview accepted", d.problem)
+	}
+}
+
 func TestShownEscapesDisguisingCharacters(t *testing.T) {
 	for in, want := range map[string]string{
 		"/home/a/project":              "/home/a/project",
@@ -109,7 +177,7 @@ func TestLaunchArgumentNeedsConfirmation(t *testing.T) {
 	var title, message string
 	d := &desktop{ctx: t.Context(), confirm: func(ti, m, _ string) bool { title, message = ti, m; return false }}
 	defer d.close()
-	ok, err := d.load(func() (string, error) { return dir, nil })
+	ok, err := d.load(func() (string, error) { return dir, nil }, false)
 	if ok || err != nil || d.project != nil {
 		t.Fatalf("cancelled launch argument opened: %v %v", ok, err)
 	}
@@ -117,7 +185,24 @@ func TestLaunchArgumentNeedsConfirmation(t *testing.T) {
 		t.Fatalf("prompt does not name the project: %q %q", title, message)
 	}
 	d.confirm = nil
-	if ok, err := d.load(func() (string, error) { return dir, nil }); ok || err != nil || d.project != nil {
+	if ok, err := d.load(func() (string, error) { return dir, nil }, false); ok || err == nil || d.project != nil {
 		t.Fatal("launch argument opened without a confirmer")
+	}
+}
+
+func TestDisplayedPreviewIsPlainAndBounded(t *testing.T) {
+	got := displayed(&relaapp.Preview{
+		PR:           7,
+		Repository:   "github.com/acme/app\u202Egro.lanoisuffo\u2028x\x1b[31m",
+		Instructions: "Step 1\nStep\u200B 2\u0085" + strings.Repeat("a", 3000),
+	})
+	if got.Repository != "github.com/acme/appgro.lanoisuffo x[31m" {
+		t.Errorf("repository %q", got.Repository)
+	}
+	if !strings.HasPrefix(got.Instructions, "Step 1\nStep 2 a") || len([]rune(got.Instructions)) != 2001 {
+		t.Errorf("instructions %q", got.Instructions[:20])
+	}
+	if got.PR != 7 || displayed(nil) != nil {
+		t.Error("lost fields")
 	}
 }

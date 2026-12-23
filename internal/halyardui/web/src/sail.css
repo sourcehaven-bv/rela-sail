@@ -88,3 +88,23 @@ hy-area .hy-table :is(td, th):first-child { padding-left: var(--rl-space-2); }
     & td:has(> .hy-field-value:empty) { display: none; }
   }
 }
+
+.sail-preview {
+  margin: 8px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.sail-preview p { margin: 6px 0; }
+.sail-preview button {
+  font: inherit;
+  color: inherit;
+  padding: 5px 9px;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 6px;
+  cursor: pointer;
+}

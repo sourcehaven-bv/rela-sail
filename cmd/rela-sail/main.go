@@ -5,12 +5,15 @@
 //
 //	rela-sail [-project .] [-port 8080] [-bind 127.0.0.1] [-allowed-origin URL]...
 //
-// The program is [relaserver.Main]; this main only chooses the UI.
+// With the sqlite tag, rela-sail package --preview builds a local preview.
 package main
 
 import (
 	"context"
+	"fmt"
 	"os"
+
+	"github.com/Sourcehaven-BV/rela-sail/internal/sailversion"
 
 	"github.com/Sourcehaven-BV/rela/pkg/relaserver"
 
@@ -19,5 +22,12 @@ import (
 
 // coverage-ignore-func: main function - entry point
 func main() {
-	os.Exit(relaserver.Main(context.Background(), os.Args, relaserver.WithUI(halyardui.Builder())))
+	if len(os.Args) > 1 && os.Args[1] == "package" {
+		if err := pack(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	os.Exit(relaserver.Main(context.Background(), os.Args, relaserver.WithProjectCheck(sailversion.Server), relaserver.WithUI(halyardui.Builder())))
 }

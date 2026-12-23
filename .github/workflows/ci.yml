@@ -50,7 +50,7 @@ jobs:
         run: CGO_ENABLED=0 go build -tags postgres -trimpath -o /tmp/rela-sail ./cmd/rela-sail
 
       - name: Build terminal client
-        run: CGO_ENABLED=0 go build -trimpath -o /tmp/rela-sail-tui ./cmd/rela-sail-tui
+        run: CGO_ENABLED=0 go build -tags sqlite -trimpath -o /tmp/rela-sail-tui ./cmd/rela-sail-tui
 
       - name: go.mod and go.sum are tidy
         run: |

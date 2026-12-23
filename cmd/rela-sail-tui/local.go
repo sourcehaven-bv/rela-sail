@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 
 	"github.com/vloothuis-lieuwes/halyard/go/client/tui"
@@ -20,6 +22,9 @@ func withProject(ctx context.Context, path string, cfg tui.Config, run func(cont
 		return err
 	}
 	defer func() { err = errors.Join(err, p.Close()) }()
+	if p.Preview != nil {
+		fmt.Fprintln(os.Stderr, "Preview • Changes are discarded on exit.")
+	}
 	cfg.Server = "http://localhost" + halyardui.Prefix
 	cfg.Token = ""
 	cfg.HTTP = tui.HTTPClient()

@@ -21,12 +21,12 @@ case "$os" in
     hdiutil verify "bin/release/$name.dmg"
     ;;
   linux)
-    tar czf "bin/release/$name.tar.gz" LICENSE -C bin rela-sail-desktop
+    tar czf "bin/release/$name.tar.gz" LICENSE -C bin rela-sail-desktop -C ../build/desktop install-linux.sh
     ;;
   windows)
-    cp LICENSE bin/LICENSE
+    cp LICENSE build/desktop/register-windows.cmd bin/
     # shellcheck disable=SC2016 # PowerShell expands its own variables.
-    (cd bin && SAIL_ZIP="release/$name.zip" powershell.exe -NoProfile -Command '$ErrorActionPreference="Stop"; Compress-Archive -Path rela-sail-desktop.exe,LICENSE -Force -DestinationPath $env:SAIL_ZIP')
+    (cd bin && SAIL_ZIP="release/$name.zip" powershell.exe -NoProfile -Command '$ErrorActionPreference="Stop"; Compress-Archive -Path rela-sail-desktop.exe,LICENSE,register-windows.cmd -Force -DestinationPath $env:SAIL_ZIP')
     ;;
   *) exit 1 ;;
 esac

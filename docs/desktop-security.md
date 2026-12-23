@@ -33,3 +33,32 @@ Local use does not provide isolation between people sharing an OS account.
   draft release. Do not instruct users to disable OS safeguards.
 - If an artifact is suspect, stop distribution, withdraw the release and
   investigate the build and credentials before republishing.
+
+## Preview documents
+
+A preview crosses the same trust boundary as any downloaded file. Its
+author controls the metadata, instructions and fixture data. Verify the
+workflow run and source before launching a PR binary or accepting the
+native prompt. Runtime and PR checks prevent accidental mismatches.
+They do not authenticate the file. Desktop inspects metadata and app
+configuration before asking, so use trusted files even at the picker.
+
+- Desktop prompts on every open, including recent files and launch arguments.
+  It rechecks app configuration and preview metadata after confirmation.
+  rela checks both on the temporary copy. These checks do not cover every
+  record or prevent another local process replacing a file.
+- The packager removes automation and scanner commands. app.yaml keeps only
+  allowed top-level keys. Schema files drop known command and credential keys
+  by name, so a command key added to rela later passes until rela lists it.
+  The local preview skips background work. Desktop limits API access to the Halyard binding
+  and sets a content security policy on preview pages. These measures
+  cannot isolate a modified PR executable. Review fixture data for secrets.
+- The banner shows preview metadata as plain text. Desktop removes control,
+  bidi and other format characters and bounds its length. The repository
+  name is the author's claim, not verified provenance.
+- Reset requires confirmation and leaves the existing copy open on failure.
+  Closing deletes the temporary copy under normal shutdown. A crash can
+  leave temporary data. The six recent paths are stored in plaintext under
+  the user's configuration directory in `Sail Desktop/recent.json`.
+- Test refusal of incompatible builds, cancellation, replacement during
+  confirmation, successful reset and unchanged originals before release.

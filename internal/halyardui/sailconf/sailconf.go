@@ -73,6 +73,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Sourcehaven-BV/rela-sail/internal/sailversion"
+
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"gopkg.in/yaml.v3"
 
@@ -93,11 +95,12 @@ func init() {
 // Config is `ui.sail:`. Its zero value is an absent block, which keeps
 // today's pages.
 type Config struct {
-	Groups  map[string][]Area    `yaml:"groups"`
-	Version int                  `yaml:"version"`
-	Types   map[string]TypeStyle `yaml:"types"`
-	Screens map[string]Screen    `yaml:"screens"`
-	Menu    []MenuEntry          `yaml:"menu"`
+	Groups   map[string][]Area    `yaml:"groups"`
+	Requires string               `yaml:"requires"`
+	Version  int                  `yaml:"version"`
+	Types    map[string]TypeStyle `yaml:"types"`
+	Screens  map[string]Screen    `yaml:"screens"`
+	Menu     []MenuEntry          `yaml:"menu"`
 	// Queries are rela's `queries:`, which the screens name.
 	Queries map[string]uiconf.Query `yaml:"-"`
 }
@@ -356,7 +359,7 @@ const (
 )
 
 var (
-	topKeys    = []string{"version", "types", "screens", "menu", "groups"}
+	topKeys    = []string{"version", "requires", "types", "screens", "menu", "groups"}
 	typeKeys   = []string{"tones", "facts", "icon", "relations"}
 	screenKeys = []string{"layout", "title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
 	tabKeys    = []string{"id", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
@@ -416,6 +419,9 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	var c Config
 	if err := sec.Decode(&c); err != nil {
 		return append(errs, ": "+err.Error())
+	}
+	if err := sailversion.Check(c.Requires); err != nil {
+		errs = append(errs, "requires: "+err.Error())
 	}
 	if c.Version != Version {
 		errs = append(errs, fmt.Sprintf("version: must be %d", Version))

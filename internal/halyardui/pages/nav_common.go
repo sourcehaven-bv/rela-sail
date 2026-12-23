@@ -98,6 +98,22 @@ func withPanel(p *halyard.Page, t Target) *halyard.Page {
 	return withInspector(withSide(p, t))
 }
 
+// FlyoutScreen resolves a sidebar flyout to its standalone page for
+// clients that reserve their side pane for details.
+func FlyoutScreen(region, path string) string {
+	if region != PeekRegion || !validPath(path) {
+		return ""
+	}
+	base, raw, _ := strings.Cut(path, "?")
+	q, err := url.ParseQuery(raw)
+	if err != nil || q.Get(panelParam) != panelPeek {
+		return ""
+	}
+	q.Del(panelParam)
+	q.Del(bodyEditParam)
+	return queryWith(base, q)
+}
+
 // openAsPage is the page action of a page opened in the inspector: it
 // opens the same path, without panelParam, as a screen.
 func openAsPage(l Lang, t Target) halyard.Action {

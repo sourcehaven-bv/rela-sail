@@ -26,9 +26,9 @@ permissions of their own.
 | Threat | Controls | Remaining risk |
 | --- | --- | --- |
 | Someone on the network reads the token or data. | Both clients require HTTPS. Plain HTTP works only for a loopback host. | A trusted but malicious certificate authority or proxy can still read traffic. The clients do not pin certificates. |
-| A redirect or crafted path sends the token elsewhere. | Redirects to another origin are refused. Downloads and images accept only paths on the connected server. | The server itself receives the token and must be trusted. |
+| A redirect or crafted path sends the token elsewhere. | Redirects to another origin are refused. Downloads and images accept only paths on the connected server. | The server itself receives the token and must be trusted. An image or download path can also point outside Sail's base path on that server, and that request carries the token. |
 | A server address hides credentials or a different target. | Addresses with user info, a query or a fragment are refused. | A user can still type the address of a malicious server. |
-| A link in a record leads to a harmful site. | Only HTTP and HTTPS links open in the browser. In the iOS and macOS apps, `mailto` fields open the mail app. The client shows the full address and asks first. | The user decides whether the address is safe. |
+| A link in a record leads to a harmful site. | Only HTTP and HTTPS links open in the browser. In the iOS and macOS apps, `mailto` fields open the mail app. The client shows the full address and asks first. | The user decides whether the address is safe. In the iOS and macOS apps, an address can start with a user name that looks like a trusted host. |
 
 ## Terminal client
 
@@ -56,10 +56,15 @@ permissions of their own.
 ## Dependencies and distribution
 
 Most controls above are in Halyard, at the revisions in `go.mod`,
-`swift/project.yml` and `swift/generate.sh`. The Swift revisions and the
-terminal client in Halyard and Halyard Components have not had an independent
-review. [Issue 57](https://github.com/sourcehaven-bv/rela-sail/issues/57)
-tracks this. The weekly security scan checks the Go and Swift pins for known
+`swift/project.yml` and `swift/generate.sh`. The
+[review record](web-dependency-review.md) and its approval in
+[Sail #63](https://github.com/sourcehaven-bv/rela-sail/pull/63#pullrequestreview-6486192311)
+cover the recent changes to the terminal client and Halyard for Swift. The
+older terminal code, most Swift code, the Buttermilk editor package,
+`swift-markdown` and `swift-cmark` have not had an independent review.
+[Issue 57](https://github.com/sourcehaven-bv/rela-sail/issues/57) tracks this.
+[Issue 64](https://github.com/sourcehaven-bv/rela-sail/issues/64) tracks the fixes
+for image and download paths and for link addresses. The weekly security scan checks the Go and Swift pins for known
 vulnerabilities.
 
 CI builds these clients but does not sign or publish them. Before the first

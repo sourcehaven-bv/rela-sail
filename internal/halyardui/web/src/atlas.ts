@@ -1,4 +1,4 @@
-import { nothing } from "lit";
+import { html, nothing } from "lit";
 import type { Page } from "@sourcehaven/halyard";
 import type { Host, Renderers } from "@sourcehaven/halyard/lit";
 import { T, downloadMenu, expandOnly, panelActions, type PanelShortcut } from "@sourcehaven/halyard-components";
@@ -14,7 +14,7 @@ export function panelTools(registry: Renderers, atlas: boolean) {
   if (!options) return;
   const inspector = { ...options, adjacent: true, tools: toolbar };
   registry.region(T.inspector, inspector);
-  Object.assign(registry, { pageMenuItems: exportMenu, foldEmptyInputs: (page: Page) => page.lens === T.item && page.subject === "entity" });
+  Object.assign(registry, { coloredChoiceMenu: true, pageMenuItems: itemMenu, foldEmptyInputs: (page: Page) => page.lens === T.item && page.subject === "entity" });
 }
 
 // The download actions of the export blocks, as one menu. The markup
@@ -30,10 +30,21 @@ export function exportMenu(page: Page, host: Host) {
   return downloadMenu(host, section.label ?? "", items);
 }
 
-export function toolbar(page: Page, host: Host) {
-  // Only offer a shortcut if the destination file property is unambiguous.
-  const uploads = page.blocks.filter(b => b.id.startsWith("files:")).flatMap(b =>
+function uploadsFor(page: Page, host: Host) {
+  return page.blocks.filter(b => b.id.startsWith("files:")).flatMap(b =>
     host.blockActions(b.id).filter(a => a.id.startsWith("attach:")).map(action => ({ action, subject: b.id })));
+}
+
+function itemMenu(page: Page, host: Host) {
+  const links = exportMenu(page, host);
+  const uploads = uploadsFor(page, host);
+  if (uploads.length !== 1) return links;
+  const { action, subject } = uploads[0]!;
+  return html`<button type="button" class="hy-menu-item hy-add-file" @click=${() => host.perform(action, subject)}>${action.label}</button>${links}`;
+}
+
+export function toolbar(page: Page, host: Host) {
+  const uploads = uploadsFor(page, host);
   const upload = uploads.length === 1 ? uploads[0] : undefined;
   const post = host.markupActions("tab:comments").find(a => a.id === "c:post" && a.kind === "open");
   const shortcuts: PanelShortcut[] = [];

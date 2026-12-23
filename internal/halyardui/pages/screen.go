@@ -348,11 +348,32 @@ func buildTabbedScreen(ctx context.Context, in Input, id string, sc sailconf.Scr
 	var kind, vid string
 	if open >= offset {
 		kind, vid = sc.Tabs[open-offset].Embedded()
+		in.relationTags = sc.Tabs[open-offset].RelationTags
 	}
 	switch {
 	case open < offset:
 		in.separateComments = slices.ContainsFunc(sc.Tabs, func(t sailconf.Tab) bool { return t.Item == "comments" })
 		embed(url.Values{}, "entity", sc.For, anchor)
+	case kind == "page_tab":
+		pageID, tabID, _ := strings.Cut(vid, "/")
+		if in.Config == nil || in.Config.Pages[pageID].EntityType != sc.For || anchor == "" {
+			return Built{}, server.ErrNotFound
+		}
+		side, readErr := getJSON[v1.SidebarResponse](ctx, in.API, sidebarPath(in.Target.Space))
+		if readErr != nil {
+			return Built{}, ReadError(readErr)
+		}
+		tabs := side.Pages[pageID].Tabs
+		i := slices.IndexFunc(tabs, func(tab v1.SidebarPageTab) bool { return tab.ID == tabID })
+		if i < 0 || !scopedTab(tabs[i]) || (tabs[i].View != "list" && tabs[i].View != "kanban") {
+			return Built{}, server.ErrNotFound
+		}
+		path, ok := tabInnerPath(in, pageID, tabs[i], sc.For, anchor)
+		if !ok {
+			return Built{}, server.ErrNotFound
+		}
+		innerBase, _, _ = strings.Cut(path, "?")
+		inner, err = buildInner(ctx, in, path)
 	case kind == "tool" && anchor == "":
 		embed(url.Values{}, vid)
 	case kind == "document":

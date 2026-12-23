@@ -1028,6 +1028,47 @@ func TestNamedDashboardFlyout(t *testing.T) {
 	}
 }
 
+func TestGeneratedMenuInitial(t *testing.T) {
+	b := sideBuild{ids: ids{}, page: &halyard.Page{}, items: map[string]v1.NavItemList{
+		"active": {Entries: []v1.NavItem{
+			{Type: "project", ID: "P1", Label: "Roadmap", Initial: "É", Status: &v1.NavStatus{Count: 3}},
+			{Type: "project", ID: "P2", Label: "Unassigned"},
+		}},
+	}}
+	b.addGenerated(v1.SidebarGroup{ItemsKey: "active"})
+	first, _, _ := decodeRec(b.page.Blocks[0])
+	second, _, _ := decodeRec(b.page.Blocks[1])
+	if first.fieldValue("initial") != "É" || first.fieldValue("count") != "3" || second.fieldValue("initial") != "" || second.Icon != "document" {
+		t.Fatalf("generated entries: %+v", b.page.Blocks)
+	}
+}
+
+func TestPileDestinations(t *testing.T) {
+	api := &fakeAPI{gets: map[string]any{}}
+	api.gets["/api/v1/_piles"] = v1.PileList{Piles: []v1.PileSummary{
+		{ID: "old", Name: "Notices"},
+		{ID: "system", Key: "alerts", Name: "NOTICES", Locked: true, ReadState: true},
+		{ID: "star", Locked: true},
+	}}
+	if stackInput(t.Context(), api) != nil {
+		t.Fatal("offered a system or legacy pile")
+	}
+	api.gets["/api/v1/_piles"] = v1.PileList{Piles: []v1.PileSummary{{ID: "mine", Name: "Notices"}}}
+	if in := stackInput(t.Context(), api); in == nil || in.Value != "mine" {
+		t.Fatal("hid a personal pile without a notification declaration")
+	}
+}
+
+func TestEmptyPileKeepsSubscription(t *testing.T) {
+	for _, pile := range []v1.Pile{{ReadState: true, Locked: true}, {}, {Locked: true}} {
+		api := &fakeAPI{schema: navSchema(), gets: map[string]any{"/api/v1/_piles": v1.PileList{}, "/api/v1/_piles/work": pile}}
+		b := build(t, api, &v1.Config{}, "/pile/work")
+		if b.Page.Lens != "" || len(b.Page.Blocks) != 1 || b.Page.Blocks[0].ID != "empty:pile" || len(b.Live) == 0 || len(b.Page.Actions) != 0 || (b.Page.Blocks[0].Label == "You're all caught up") != pile.ReadState {
+			t.Fatalf("empty pile: %+v", b.Page)
+		}
+	}
+}
+
 func TestFlyoutScreen(t *testing.T) {
 	for _, tt := range []struct{ region, path, want string }{
 		{PeekRegion, "/dashboard/mine?panel=peek", "/dashboard/mine"},

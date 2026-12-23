@@ -331,6 +331,13 @@ func spaceCreateActions(ctx context.Context, in Input) []halyard.Action {
 	if err != nil {
 		return nil
 	}
+	return createFromSidebar(ctx, in, sb)
+}
+
+func createFromSidebar(ctx context.Context, in Input, sb *v1.SidebarResponse) []halyard.Action {
+	if sb == nil {
+		return nil
+	}
 	var out []halyard.Action
 	for _, c := range sb.Create {
 		to := "/new/" + url.PathEscape(c.Type)

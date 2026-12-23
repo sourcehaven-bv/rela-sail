@@ -230,7 +230,7 @@ func inputBlock(id string, in formInput) halyard.Block {
 	}
 	b := halyard.Block{ID: id, Type: baseline.TypeInputV1, Label: in.Label, Props: p.Encode()}
 	// The binding drops the decoration for a client without it in its caps.
-	if d, ok := vocab.Looks(in.Colors); ok && in.Type == "choice" {
+	if d, ok := vocab.Looks(in.Colors); ok && (in.Type == "choice" || in.Type == "multichoice") {
 		b.Decor = []halyard.Decoration{d}
 	}
 	return b

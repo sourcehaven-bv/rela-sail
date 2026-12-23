@@ -9,6 +9,7 @@ import (
 
 	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"
@@ -228,6 +229,35 @@ func (ec *entityCtx) commentActions(scope halyard.Scope) []halyard.Action {
 	}
 }
 
+// A related link lets a comment point to the rendered field without
+// exposing a property key or guessing a DOM id in the client.
+func linkCommentAnchor(pb *pageBuild, c comment) {
+	a := c.Anchor
+	for _, tab := range pb.tabs {
+		for _, b := range tab.blocks {
+			label := ""
+			switch a.Kind {
+			case "property":
+				if b.Type == baseline.TypeInputV1 && b.Props["name"] == a.Ref {
+					label = b.Label
+				}
+			case "section":
+				if tab.id == "tab:"+a.Ref {
+					label = tab.label
+				}
+			case "text":
+				if b.ID == bodyBlock && !c.Detached {
+					label = anchorLabel(a)
+				}
+			}
+			if label != "" {
+				pb.page.Links = append(pb.page.Links, halyard.Link{ID: "anchor:" + c.ID, Kind: baseline.TypeRelatedV1, From: commentBlockID(c.ID), To: b.ID, Label: label})
+				return
+			}
+		}
+	}
+}
+
 // commentsTab adds a Comments section, with the thread and its composer,
 // when rela keeps comments for the type.
 func (ec *entityCtx) commentsTab(ctx context.Context, pb *pageBuild) {
@@ -237,7 +267,19 @@ func (ec *entityCtx) commentsTab(ctx context.Context, pb *pageBuild) {
 	cs := ec.comments
 	t := tabBuild{id: commentsTab, label: T(ctx, "Comments"), count: int64(len(cs))}
 	t.blocks = ec.commentBlocks(pb.page, cs)
-	if len(t.blocks) == 0 {
+	for _, c := range cs {
+		linkCommentAnchor(pb, c)
+	}
+	if anchors := ec.commentAnchors(); !ec.past && len(anchors) > 0 {
+		const id = "form:comment"
+		blocks, forms := formBlocks(id, T(ctx, "Comment"), nil, nil, []formInput{
+			{Name: "body", Type: "text", Label: T(ctx, "Comment"), Placeholder: T(ctx, "Add a comment…"), Required: true},
+			{Name: "anchor", Type: "choice", Label: T(ctx, "On"), Choices: anchors, Value: anchors[0].Value, Required: true},
+		})
+		t.blocks = append(t.blocks, blocks...)
+		t.forms = forms
+		pb.page.Actions = append(pb.page.Actions, halyard.Action{ID: "c:quick", Kind: halyard.KindSubmit, Label: T(ctx, "Send"), Form: id, Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: id}}})
+	} else if len(t.blocks) == 0 {
 		t.blocks = []halyard.Block{emptyBlock(langOf(ctx), commentsTab, T(ctx, "No comments yet"))}
 	}
 	pb.tabs = append(pb.tabs, t)
@@ -282,7 +324,7 @@ func (ec *entityCtx) commentSubmit(ctx context.Context, a *halyard.Action, s *ha
 	switch a.ID {
 	case actQuote:
 		return ec.quoteSubmit(ctx, s)
-	case "c:post":
+	case "c:post", "c:quick":
 		if strings.TrimSpace(body) == "" {
 			return errBadValue(langOf(ctx), s.Subject, "body", errEmptyText), nil
 		}

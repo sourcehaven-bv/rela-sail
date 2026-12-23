@@ -134,6 +134,7 @@ type Input struct {
 	Sail *sailconf.Config
 	// separateComments keeps text anchors on Details when the screen gives the conversation its own tab.
 	separateComments bool
+	relationTags     map[string]string
 	// router builds other pages, for the action form page.
 	router *Router
 }

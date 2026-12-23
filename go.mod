@@ -3,7 +3,7 @@ module github.com/Sourcehaven-BV/rela-sail
 go 1.27.5
 
 require (
-	github.com/Sourcehaven-BV/rela v0.0.0-20261219160522-b20bbc8083c8
+	github.com/Sourcehaven-BV/rela v0.0.0-20261220224818-1d18a4688fb2
 	github.com/vloothuis-lieuwes/halyard-components/go v0.1.3-0.20261221100915-d915689c1a4c
 	github.com/vloothuis-lieuwes/halyard-components/go/tuilens v0.0.0-20261221100915-d915689c1a4c
 	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261221091640-8a6a198181a9

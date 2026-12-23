@@ -248,7 +248,7 @@ func choicesOf(schema *v1.Schema, prop v1.PropertyDef, current string, transitio
 // draws its recognition color. Values without a style get none; another
 // input is unchanged.
 func withChoiceColors(in formInput, vals Values, typ, name string) formInput {
-	if in.Type != "choice" {
+	if in.Type != "choice" && in.Type != "multichoice" {
 		return in
 	}
 	for _, c := range in.Choices {

@@ -310,7 +310,7 @@ func TestEntityAutosave_ChoiceColors(t *testing.T) {
 	cfg := testConfig()
 	cfg.Styles = map[string]map[string]string{"status": {"open": "badge-blue", "in-progress": "badge-orange"}}
 	b := entityBuild(t, autoAPI(), cfg, context.Background(), "/entity/ticket/TKT-1")
-	var status *halyard.Block
+	var status, labels *halyard.Block
 	for i, bl := range b.Page.Blocks {
 		if bl.Type != baseline.TypeInputV1 {
 			continue
@@ -318,6 +318,8 @@ func TestEntityAutosave_ChoiceColors(t *testing.T) {
 		in, _, _ := baseline.DecodeInputV1(bl.Props)
 		if in.Name == "status" {
 			status = &b.Page.Blocks[i]
+		} else if in.Name == "labels" {
+			labels = &b.Page.Blocks[i]
 		} else if len(bl.Decor) > 0 {
 			t.Errorf("input %s has decor %v", in.Name, bl.Decor)
 		}
@@ -331,6 +333,9 @@ func TestEntityAutosave_ChoiceColors(t *testing.T) {
 		t.Errorf("colors = %+v, want %+v", got, want)
 	}
 
+	if labels == nil || !reflect.DeepEqual(vocab.DecorLooks(labels.Decor), want) {
+		t.Errorf("multichoice colors = %+v", labels)
+	}
 	// Without styles no input is decorated.
 	b = entityBuild(t, autoAPI(), testConfig(), context.Background(), "/entity/ticket/TKT-1")
 	for _, bl := range b.Page.Blocks {

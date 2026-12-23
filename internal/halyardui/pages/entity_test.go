@@ -484,6 +484,12 @@ func TestEntityPage_Comments(t *testing.T) {
 	}
 	b := entityBuild(t, f, testConfig(), ctx, "/entity/ticket/TKT-1")
 	p := b.Page
+	if actionByID(p, "c:quick") == nil || block(p, "form:comment:body") == nil {
+		t.Fatal("no inline comment form")
+	}
+	if out := submit(t, ctx, b, halyard.Submit{Action: "c:quick", Subject: "form:comment", Values: map[string]any{"anchor": "property:status", "body": "Quick"}}); out.Outcome != halyard.Stored {
+		t.Fatalf("inline post = %+v", out)
+	}
 	c1 := block(p, "c:k1")
 	if c1 == nil || contentBlocks(p)[slices.IndexFunc(contentBlocks(p), func(b halyard.Block) bool { return b.ID == "c:k1" })+1].ID != "c:k2" {
 		t.Fatalf("comments not oldest first: %+v", contentBlocks(p))

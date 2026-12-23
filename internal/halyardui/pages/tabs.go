@@ -386,6 +386,10 @@ func tabActions(l Lang, tabs []v1.SidebarPageTab, open int, steps bool, path fun
 	return out
 }
 
+func scopedTab(tab v1.SidebarPageTab) bool {
+	return tab.Scope == "relation" || tab.Scope == "along"
+}
+
 // tabInnerPath is the path of the view a tab embeds: the tab's view with
 // the page's query and, on a relation tab of an entity page, the scope.
 func tabInnerPath(in Input, page string, tab v1.SidebarPageTab, entityType, anchor string) (string, bool) {
@@ -398,7 +402,7 @@ func tabInnerPath(in Input, page string, tab v1.SidebarPageTab, entityType, anch
 			q[k] = v
 		}
 	}
-	if anchor != "" && tab.Scope == "relation" {
+	if anchor != "" && scopedTab(tab) {
 		q.Set("scope_page", page)
 		q.Set("scope_tab", tab.ID)
 		q.Set("anchor", anchor)
@@ -421,7 +425,11 @@ func anchorCreateActions(ctx context.Context, in Input, typ, anchor string, acti
 	out := slices.DeleteFunc(actions, func(a halyard.Action) bool {
 		return strings.HasPrefix(a.ID, "create:") && a.Props["menu"] == T(in, "Create")
 	})
-	return append(out, contextCreateActions(in, schema, view.Create, typ, anchor)...)
+	var side *v1.SidebarResponse
+	if in.Target.Space != "" {
+		side, _ = getJSON[v1.SidebarResponse](ctx, in.API, sidebarPath(in.Target.Space))
+	}
+	return append(out, contextCreateActions(in, schema, side, view.Create, typ, anchor)...)
 }
 
 // A walk reads one list member at a time. Resolve the visible tab and the
@@ -439,7 +447,7 @@ func walkStep(ctx context.Context, in Input, tab v1.SidebarPageTab, inner, outer
 		return Built{}, err
 	}
 	q := url.Values{}
-	if tab.Scope == "relation" {
+	if scopedTab(tab) {
 		setPageScope(q, target.Query)
 	}
 	rq := l.restQuery(q, target.Read.World)

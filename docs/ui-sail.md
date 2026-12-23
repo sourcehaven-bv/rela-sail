@@ -54,6 +54,32 @@ Settings per entity type:
 
 A property without a value, or one the reader may not read, gives no fact.
 
+## `agendas`
+
+An agenda shows the table cards of a named rela dashboard as one list,
+grouped by date: Overdue, Today, Upcoming, Later and No date. The key is the
+dashboard name.
+
+```yaml
+agendas:
+  my_tasks:
+    date: due
+    context: part_of
+    tag: project
+```
+
+- `date` names the card column with the date. It is required.
+- `context` names a relation column of each card's list. The titles of the
+  related items show in a Context column. It is optional.
+- `tag` names an entity type. Related items of that type show as a tag. It
+  requires `context`.
+
+Every card must be a `display: table` card with a `list`, without a `scope`.
+Set `validation: false` on the dashboard. Otherwise the dashboard keeps its
+usual layout. The Context column reads each list once, up to the card's
+limit. A card row outside that first page has no context. A related item the
+reader may not read does not show.
+
 ## `screens`
 
 There are four kinds of screen.
@@ -194,6 +220,15 @@ Each entry of `tabs` has an `id`, an optional
   the project screen. The user needs update access to save changes.
 - `dashboard: <id>` or `gantt: <id>`: that configured view, with the item as its
   root.
+- `page_tab: <page>/<tab>` shows a tab of a rela page. The page's
+  `entity_type` must match `for`. The tab must be a `list` or `kanban` tab
+  with a relation or `along` scope. Otherwise the tab answers "not found".
+  For example, `- {id: work, label: Work, page_tab: project/table}`.
+
+A tab can also take `relation_tags`. It maps a relation column of the list to
+an entity type. The cell then shows only the related items of that type, as
+tags. For example, `relation_tags: {part_of: project}`. A related item the
+reader may not read does not show.
 
 `open` names the tab that opens first. `facts` replaces the facts of the type.
 `badge` names a property whose value follows the title.
@@ -233,6 +268,11 @@ cannot be in the menu, because it needs an item.
 - A property in `facts` or `badge` that no type has is logged when the server
   starts. One that only another type has is logged when a page first needs it.
   Both are left out.
+- An unknown property in an agenda's `date`, an unknown relation in its
+  `context` or in `relation_tags`, and an unknown entity type in its `tag` or
+  in `relation_tags` are logged when the server starts. A `tag` that the
+  `context` relation does not lead to is logged too. An agenda for a
+  dashboard that does not exist is a load error.
 - Unknown names in `tones`, `fields` and `for` are not reported.
 
 ## Convert an existing project

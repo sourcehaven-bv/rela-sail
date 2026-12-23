@@ -1,0 +1,83 @@
+# Terminal, iOS and macOS client threat model
+
+Scope covers `cmd/rela-sail-tui/` and the apps in `swift/`. Sail Desktop, the
+web client and the release workflow have their own model. This model was
+written after the first version of these clients. Review it when a client
+gains a new input, file access, credential, link type or way to distribute it,
+and when a Halyard pin changes.
+
+## Assets and trust boundaries
+
+Protect the server token, the project data on screen and on disk, and the
+user's other files. The OS account, the device and the chosen server are
+trusted to run the client and hold the data. Text, links, images and files
+from a server or project are not trusted: any contributor can write them.
+rela decides what a user may read and change. The clients enforce no
+permissions of their own.
+
+| Client | Connects to | Runs project code on this device |
+| --- | --- | --- |
+| Terminal, `--server` | One remote Sail server | No |
+| Terminal, `--project` | A local project, inside the same process | Yes |
+| iOS and macOS apps | One remote Sail server | No |
+
+## Shared threats
+
+| Threat | Controls | Remaining risk |
+| --- | --- | --- |
+| Someone on the network reads the token or data. | Both clients require HTTPS. Plain HTTP works only for a loopback host. | A trusted but malicious certificate authority or proxy can still read traffic. The clients do not pin certificates. |
+| A redirect or crafted path sends the token elsewhere. | Redirects to another origin are refused. Downloads and images accept only paths on the connected server. | The server itself receives the token and must be trusted. |
+| A server address hides credentials or a different target. | Addresses with user info, a query or a fragment are refused. | A user can still type the address of a malicious server. |
+| A link in a record leads to a harmful site. | Only HTTP and HTTPS links open in the browser. In the iOS and macOS apps, `mailto` fields open the mail app. The client shows the full address and asks first. | The user decides whether the address is safe. |
+
+## Terminal client
+
+| Threat | Controls | Remaining risk |
+| --- | --- | --- |
+| Record text sends escape sequences to the terminal. | Halyard replaces control characters and removes bidi overrides before drawing. The command strips them from errors too. | A flaw in the terminal's own image or text handling. Use `--images=false` to fetch no images. |
+| The token leaks through the process list or to another program. | The token comes from `HALYARD_TOKEN`; there is no flag for it. `--project` does not use it. | Programs started by the client inherit the environment. This includes `$EDITOR` and, with `--project`, the project's commands. Unset `HALYARD_TOKEN` before opening a local project. |
+| An unfamiliar project runs commands on this device. | rela runs converters, attachment scanners and text checkers in a sandbox on macOS and Linux, and refuses them on other systems. | The client does not ask before opening a project, and background jobs start at once. Scripts under `commands:` in `app.yaml` run outside the sandbox, with the rights of the OS account. `RELA_UNCONFINED_COMMANDS=1` turns the sandbox off. Open only projects you trust, or use a separate account or VM. |
+| Another program reaches the local project. | The project is served inside the process, without a TCP port. rela also refuses requests that arrive over a network listener. | Programs running as the same user can read the project files directly. |
+| A local launch acts as another user. | rela refuses to start when `RELA_RUN_AS` is set. | `RELA_DEV_USER` can still name the local user. Whoever sets it already owns the files. |
+| A download replaces an existing file. | Downloads never overwrite a file and are readable only by the user. They stop at 1 GiB. | The downloaded content is not scanned. |
+| Copies of record text stay on disk. | A text opened in `$EDITOR` is stored in a private temporary folder, which the client removes afterwards. | A crash can leave that folder behind. An editor can keep its own backup. With `HALYARD_REVIEW_DIR` set, a review capture saves screen content until the user deletes it. |
+
+## iOS and macOS apps
+
+| Threat | Controls | Remaining risk |
+| --- | --- | --- |
+| Someone reads the stored token. | Tokens are in the Keychain, one per server origin, and are not synced. On iOS they are readable only while the device is unlocked. The app shows the token in a secure field. | On macOS the login keychain protects the item, so the iOS unlock rule does not apply. The apps have no lock of their own. |
+| A token goes to a new server. | Each request reads the token of the connected origin. The settings form fills in only the token stored for the address typed. | Changing the server keeps the old token in the Keychain. "Forget this server" removes it. |
+| A `rela-sail://` link from another app misleads the user. | A link can choose a page, never a server or credentials. The app checks the path and asks before opening it. | The prompt does not show the path. Opening the page discards unsaved changes, which the prompt says. |
+| Data stays on the device. | The network session keeps no cache or cookies. macOS saves a download only where the user chooses. | iOS writes a download to its temporary folder with file protection and shares it. The app does not delete that copy; iOS clears the folder at a time of its choosing. The server address is stored in the app preferences. |
+| A crafted image or response exhausts memory. | Page, image and download responses stop at 8 MiB. Images over 50 million pixels are not decoded. SVG is drawn without scripts or references. | A flaw in Apple's image decoder. Keep the OS up to date. |
+| The macOS app reaches files it does not need. | The app sandbox allows outgoing connections and files the user selects. | A file picked for an upload field goes to the server at once, before the form is submitted. This also applies on iOS. |
+
+## Dependencies and distribution
+
+Most controls above are in Halyard, at the revisions in `go.mod`,
+`swift/project.yml` and `swift/generate.sh`. The Swift revisions have not had
+an independent review. [Issue 57](https://github.com/sourcehaven-bv/rela-sail/issues/57)
+tracks this. The weekly security scan checks the Go and Swift pins for known
+vulnerabilities.
+
+CI builds these clients but does not sign or publish them. Before the first
+distribution, decide on signing, notarization and how users receive updates.
+
+## Security requirements
+
+1. Send the token only to the origin it was entered for, and only over HTTPS
+   or to a loopback host.
+2. Never accept a token on the command line or in a link.
+3. A link from outside may choose a page, never a server, and needs
+   confirmation.
+4. Clean text from a server or project before it reaches the terminal.
+5. Never serve a local project on a network port.
+6. Show the full address and ask before opening an external link.
+7. Never overwrite a file with a download unless the user chose that file.
+8. Leave access control, validation and audit to rela.
+
+`cmd/rela-sail-tui/main_test.go` covers address checks and that a local
+project does not use the token. `swift/Tests/SailTests.swift` covers address
+checks and page links. The other requirements rely on Halyard and rela.
+Check them again when a pin changes.

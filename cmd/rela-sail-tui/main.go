@@ -42,7 +42,6 @@ func run(args []string) error {
 		return errors.New("specify either --server URL or --project PATH")
 	}
 	display := tuilens.DetectDisplay(os.Stdin, os.Stdout, os.Environ())
-	display.HideRecordKeys = true
 	opts := []tuilens.Option{tuilens.WithDisplay(display)}
 	if *palette != "" {
 		p, err := tuilens.ParsePalette(*palette)
@@ -99,6 +98,7 @@ func (t originTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 // sailRecord keeps the selectable subject row, using its kind when the
 // title is already in the frame. Name-only relations need just one line.
 func sailRecord(it tui.Item[vocab.RecordV1]) string {
+	it.Props.Key = "" // technical identifier
 	fs := it.Props.Fields
 	if it.Titled && len(fs) == 1 && fs[0].Field == "_kind" && fs[0].Value != "" {
 		b := *it.Block

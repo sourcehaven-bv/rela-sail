@@ -17,8 +17,8 @@ import (
 // as an item@1: a record@1 and the body as text@1 Markdown. rela answers
 // the Markdown its renderer composed (`format=markdown`). Clients never
 // render raw HTML from Markdown and load no remote images (vocabulary
-// section 12). Each export format is a download@1 link from the header
-// to the body, with no block of its own.
+// section 12). Each export format is a download@1 page action in an
+// Export menu (vocabulary 15, 19.2), with no block of its own.
 
 // The page title names the document once; the header and the body carry no
 // label of their own, so a client does not repeat it.
@@ -75,9 +75,10 @@ func buildDocument(ctx context.Context, in Input) (Built, error) {
 		if err := in.API.Do(ctx, "GET", "/api/v1/_transforms", nil, &transforms); err == nil {
 			for _, t := range transforms {
 				dl := viewPath(Target{}, url.Values{"transform": {t.Name}}, append([]string{"download", "document"}, segs[1:]...)...)
-				p.Links = append(p.Links, halyard.Link{ID: "dl:" + t.Name, Kind: vocab.TypeDownloadV1, Label: Tf(ctx, "Export as %s", t.Name),
-					From: documentHeader, To: documentBody,
-					Props: vocab.DownloadV1{Path: dl, Name: exportName(name, entity, t.Name)}.Encode()})
+				if a, ok := vocab.Download("dl:"+t.Name, Tf(ctx, "Export as %s", t.Name), vocab.DownloadV1{Path: dl, Name: exportName(name, entity, t.Name)}); ok {
+					a.Props["menu"] = T(ctx, "Export")
+					p.Actions = append(p.Actions, a)
+				}
 			}
 		}
 	}

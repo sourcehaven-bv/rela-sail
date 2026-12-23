@@ -199,6 +199,9 @@ the Keychain per origin. A link such as `rela-sail://open/list/all_tickets`
 asks to open a page on the current server. It cannot change the server.
 Debug builds accept `HALYARD_URL` and `HALYARD_PATH` for testing.
 
+The [client threat model](docs/client-security.md) covers these apps and the
+terminal client.
+
 ## Client development
 
 Sail owns the entry points, server defaults, app identity, page links and

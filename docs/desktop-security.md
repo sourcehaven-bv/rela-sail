@@ -1,7 +1,7 @@
 # Sail Desktop threat model
 
 Scope covers the Wails application, local rela backend, embedded web client
-and desktop release workflow. Review this model before a public release and
+and the release workflow, which also builds the Linux server package. Review this model before a public release and
 when adding a native binding, file type, remote integration or new platform.
 
 ## Assets and trust boundaries

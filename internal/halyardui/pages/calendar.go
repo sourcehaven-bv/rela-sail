@@ -507,13 +507,7 @@ func (cs calendarSubmit) submit(ctx context.Context, a *halyard.Action, s *halya
 	return r.run(ctx, s.Subject, ev.startDay, ev.endDay, start, end)
 }
 
-// calendarRelationText is the titles of a relation field's targets, joined,
-// as the SPA shows them. Outgoing edges are keyed by the relation, incoming
-// edges by its inverse (else `<relation>_inverse`). A `display: count` field
-// shows the number of targets. A target rela did not include shows its id;
-// rela leaves hidden targets out of `relations`.
-func calendarRelationText(lang Lang, row v1.Entity, f uiconf.KanbanCardField, schema *v1.Schema,
-	included map[string]v1.Entity) string {
+func cardRelationKey(f uiconf.KanbanCardField, schema *v1.Schema) string {
 	key := f.Relation
 	if f.Direction.IsIncoming() {
 		key = f.Relation + "_inverse"
@@ -521,7 +515,17 @@ func calendarRelationText(lang Lang, row v1.Entity, f uiconf.KanbanCardField, sc
 			key = rt.Inverse.ID
 		}
 	}
-	ids := row.Relations[key]
+	return key
+}
+
+// calendarRelationText is the titles of a relation field's targets, joined,
+// as the SPA shows them. Outgoing edges are keyed by the relation, incoming
+// edges by its inverse (else `<relation>_inverse`). A `display: count` field
+// shows the number of targets. A target rela did not include shows its id;
+// rela leaves hidden targets out of `relations`.
+func calendarRelationText(lang Lang, row v1.Entity, f uiconf.KanbanCardField, schema *v1.Schema,
+	included map[string]v1.Entity) string {
+	ids := row.Relations[cardRelationKey(f, schema)]
 	if f.Display == "count" {
 		if len(ids) == 0 {
 			return ""

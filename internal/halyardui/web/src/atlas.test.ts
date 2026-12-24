@@ -1,6 +1,6 @@
 import type { Page } from "@sourcehaven/halyard";
 import type { Host } from "@sourcehaven/halyard/lit";
-import { panelTools, exportMenu, toolbar } from "./atlas";
+import { panelTools, exportMenu, toolbar, groupEmptyFields } from "./atlas";
 import { render } from "lit";
 import { describe, expect, it, vi } from "vitest";
 
@@ -87,4 +87,18 @@ it("offers full-page navigation in a flyout without the Atlas theme", () => {
   ] }), root);
   root.querySelector<HTMLButtonElement>('[aria-label="Open as page"]')!.click();
   expect(open).toHaveBeenCalledWith("/list/tasks?q=test");
+});
+
+it("expands empty fields only in the current item and skips expanded forms", () => {
+  const root = document.createElement("div");
+  const form = '<form data-hy-form="form:props:a"><button type="button" class="hy-show-empty" aria-expanded="false"></button></form>';
+  root.innerHTML = '<div class="hy-item">' + form.repeat(3) + '</div><div class="hy-item">' + form + '</div>';
+  groupEmptyFields(root);
+  const buttons = [...root.querySelectorAll("button")];
+  buttons[1]!.setAttribute("aria-expanded", "true");
+  for (const b of buttons) b.onclick = () => { b.setAttribute("aria-expanded", String(b.getAttribute("aria-expanded") !== "true")); };
+  buttons[2]!.click();
+  expect(buttons.map(b => b.getAttribute("aria-expanded"))).toEqual(["true", "true", "true", "false"]);
+  buttons[2]!.click();
+  expect(buttons.every(b => b.getAttribute("aria-expanded") === "false")).toBe(true);
 });

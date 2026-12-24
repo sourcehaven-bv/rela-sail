@@ -65,7 +65,8 @@ func (ec *entityCtx) toolbar(ctx context.Context, pb *pageBuild) {
 			p.Actions = append(p.Actions, halyard.Action{ID: "delete", Label: T(ctx, "Delete"), Key: "Delete",
 				Weight: "danger", Confirm: T(ctx, "Delete this item?"), Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit})
 		}
-		p.Actions = append(p.Actions, contextCreateActions(ec.in, ec.schema, side, ec.view.Create, ec.typ, ec.addr)...)
+		p.Actions = append(p.Actions, contextCreateActions(ec.in, ec.schema, side, ec.taskOffers(), ec.typ, ec.addr)...)
+		ec.taskCreate(pb, side)
 	}
 	p.Actions = append(p.Actions, ec.scopeActions(ctx)...)
 	p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "help", Label: T(ctx, "Help"), Key: "?",

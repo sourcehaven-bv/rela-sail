@@ -246,9 +246,10 @@ func (ec *entityCtx) page(ctx context.Context) *pageBuild {
 	ec.mentionedBy(ctx, pb)
 	ec.toolbar(ctx, pb)
 	// The inspector has little room for a second copy of recent history.
-	if ec.in.Target.Query.Get(panelParam) != "1" || !slices.ContainsFunc(pb.page.Actions, func(a halyard.Action) bool {
+	panelHistory := ec.in.Target.Query.Get(panelParam) == "1" && slices.ContainsFunc(pb.page.Actions, func(a halyard.Action) bool {
 		return a.ID == "history" && a.To != ""
-	}) {
+	})
+	if !panelHistory && (ec.in.Sail == nil || !ec.in.Sail.HideChanges) {
 		ec.changesSection(ctx, pb)
 	}
 	if commentable && !ec.in.separateComments {
@@ -399,7 +400,22 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 		}
 		t := tabBuild{id: "tab:" + ec.sectionKey(i), label: s.Heading, blocks: blocks, groups: groups, forms: forms}
 		if s.Source != "" && s.Source != "entry" && len(s.Tree) == 0 && len(groups) == 0 && (s.Display == "list" || s.Display == "cards" || s.Display == "table") {
-			t.relationList = ec.in.Sail.Style(ec.typ).Relations[s.Source]
+			style := ec.in.Sail.Style(ec.typ)
+			t.relationList = style.Relations[s.Source]
+			if _, ok := style.TaskSections[s.Source]; ok && s.Display == "table" {
+				t.relationList = "list"
+			}
+			if s.Source == style.ParentLine && s.Display == "cards" && len(blocks) > 0 && !s.Truncated && !s.Incomplete {
+				// Place the relation before the subject. Retain the section ID for
+				// link actions and the record keys for navigation and unlink.
+				head := slices.IndexFunc(pb.page.Blocks, func(b halyard.Block) bool { return b.ID == entityBlock })
+				if head >= 0 {
+					pb.page.Blocks = slices.Insert(pb.page.Blocks, head, blocks...)
+					m := inlineRelations(t.id, t.label, blocks)
+					pb.page.Markup = append(pb.page.Markup, m)
+					continue
+				}
+			}
 		}
 		t.count = int64(len(blocks))
 		if s.Display == "properties" || entryBody || s.Truncated || s.Incomplete {
@@ -451,7 +467,18 @@ func (ec *entityCtx) propertiesBlocks(pb *pageBuild, i int, s v1.ViewSection) ([
 	var files []halyard.Block
 	var inputs []formInput
 	refs := map[string]fieldRef{}
-	for _, f := range s.Fields {
+	var relations []halyard.Markup
+	for j, f := range s.Fields {
+		if f.Relation != "" {
+			if blocks, m, ok := ec.relationField(pb, i, j, f); ok {
+				out = append(out, blocks...)
+				relations = append(relations, m)
+				continue
+			}
+		}
+		if ec.in.Sail.Style(ec.typ).SingleColumn {
+			f.Span = 0
+		}
 		if ref, ok := ec.autoInput(f); ok {
 			if _, seen := refs[f.Property]; seen {
 				continue
@@ -484,7 +511,7 @@ func (ec *entityCtx) propertiesBlocks(pb *pageBuild, i int, s v1.ViewSection) ([
 	out = append(display, out...)
 	label := cmpOr(s.Heading, T(ec.in, "Properties"))
 	form, markup := ec.sectionForm(pb, i, label, refs, inputs)
-	return append(append(form, out...), files...), append(markup, rows...)
+	return append(append(form, out...), files...), slices.Concat(markup, rows, relations)
 }
 
 // longTextBlock is a long-text field as text@1 with its value as Markdown.
@@ -757,6 +784,12 @@ func (ec *entityCtx) rowBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyar
 	}
 	addRows := func(rows []v1.ViewRow, cols []v1.ViewColumn) {
 		for _, r := range rows {
+			if task, ok := ec.in.Sail.Style(ec.typ).TaskSections[s.Source]; ok && s.Display == "table" {
+				if b, ok := ec.taskRow(prefix, r, cols, task); ok {
+					add(b, r.EntityType)
+					continue
+				}
+			}
 			add(ec.tableRow(prefix, r, cols), r.EntityType)
 		}
 	}

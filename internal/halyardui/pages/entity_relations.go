@@ -4,8 +4,11 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
+	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
+	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 )
 
@@ -107,7 +110,62 @@ func (ec *entityCtx) relationActions(pb *pageBuild, i int, section string, block
 		return
 	}
 	creatable, removable := ec.relationAllowed(sr.relation)
-	prefix := "r:" + ec.sectionKey(i) + ":"
+	ec.edgeActions(pb, sr, section, ec.view.Sections[i].Heading, "r:"+ec.sectionKey(i)+":", blocks, creatable, removable)
+}
+
+// relationField uses only unambiguous endpoints. Multi-type targets lack
+// a type in the wire response, so keep their original text representation.
+func (ec *entityCtx) relationField(pb *pageBuild, i, j int, f v1.SectionField) ([]halyard.Block, halyard.Markup, bool) {
+	rt := ec.schema.Relations[f.Relation]
+	sr := sectionRel{relation: f.Relation, incoming: f.Direction == "incoming"}
+	types, maxPeers := rt.To, rt.MaxOutgoing
+	add, remove := ec.relationAllowed(f.Relation)
+	if sr.incoming {
+		types, maxPeers = rt.From, rt.MaxIncoming
+		add = f.Creatable != nil && *f.Creatable
+		remove = f.Removable != nil && *f.Removable
+	}
+	if len(types) != 1 || types[0] == "" || f.Inaccessible || f.Label == "" {
+		return nil, halyard.Markup{}, false
+	}
+	if ec.past || f.Render == "display" {
+		add, remove = false, false
+	}
+	if maxPeers != nil && len(f.Targets) >= *maxPeers {
+		add = false
+	}
+	id := "rel:" + ec.sectionKey(i) + ":" + strconv.Itoa(j)
+	prefix := id + ":"
+	var blocks []halyard.Block
+	seen := map[string]bool{}
+	for _, target := range f.Targets {
+		if target.ID == "" || seen[target.ID] {
+			continue
+		}
+		seen[target.ID] = true
+		r := rec{Key: target.ID, Icon: iconOf(ec.in.Sail.Style(types[0]).Icon)}
+		if f.StyleFrom != "" && target.Style != "" {
+			r.Color = newValuesIn(ec.schema, ec.in).Swatch(types[0], f.StyleFrom, target.Style)
+		}
+		b := r.block(prefix+target.ID, recordTitle(ec.in, target.Title, target.ID))
+		b.Class = rowClass(types[0])
+		pb.page.Classes[b.Class] = halyard.Class{}
+		blocks = append(blocks, b)
+	}
+	if len(blocks) == 0 {
+		blocks = []halyard.Block{emptyBlock(ec.in.Lang, id, "")}
+	}
+	ec.edgeActions(pb, sr, id, f.Label, prefix, blocks, add, remove)
+	return blocks, inlineRelations(id, f.Label, blocks), true
+}
+
+func inlineRelations(id, label string, blocks []halyard.Block) halyard.Markup {
+	m := halyard.Markup{ID: id, Kind: vocab.TypeGroupV1, Label: label, Start: blocks[0].ID, End: blocks[len(blocks)-1].ID, Props: vocab.GroupV1{Count: -1}.Encode()}
+	m.Props["relationList"] = "inline"
+	return m
+}
+
+func (ec *entityCtx) edgeActions(pb *pageBuild, sr sectionRel, section, label, prefix string, blocks []halyard.Block, creatable, removable bool) {
 	if removable {
 		for j := range blocks {
 			b := &blocks[j]
@@ -142,7 +200,7 @@ func (ec *entityCtx) relationActions(pb *pageBuild, i int, section string, block
 	pb.page.Actions = append(pb.page.Actions, withForm(halyard.Action{ID: actLink + ":" + section, Props: map[string]any{"icon": "plus"}, Label: T(ec.in, "Link"),
 		Kind:  halyard.KindSubmit,
 		Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: section}},
-	}, formInput{Name: "target", Label: ec.view.Sections[i].Heading, Type: "relation",
+	}, formInput{Name: "target", Label: label, Type: "relation",
 		Source: pickSource(ec.in.Target.Space, types), Required: true}))
 }
 

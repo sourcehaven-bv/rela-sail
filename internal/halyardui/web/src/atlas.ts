@@ -56,3 +56,25 @@ export function toolbar(page: Page, host: Host) {
   if (upload) shortcuts.push({ icon: "paperclip", ...upload });
   return panelActions(host, shortcuts, exportMenu(page, host));
 }
+
+// Halyard owns each autosave form's expanded state. Let one divider drive
+// the peer buttons within the same item, including after a live refresh.
+export function groupEmptyFields(root: HTMLElement) {
+  let syncing = false;
+  const toggle = 'form[data-hy-form^="form:props:"] > button.hy-show-empty';
+  root.addEventListener("click", event => {
+    if (syncing || !(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLButtonElement>(toggle);
+    const item = button?.closest(".hy-item");
+    if (!item || !button) return;
+    syncing = true;
+    try {
+      for (const other of item.querySelectorAll<HTMLButtonElement>(toggle)) {
+        if (other !== button && other.closest(".hy-item") === item &&
+            other.getAttribute("aria-expanded") === button.getAttribute("aria-expanded")) other.click();
+      }
+    } finally {
+      syncing = false;
+    }
+  }, true);
+}

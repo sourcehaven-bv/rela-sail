@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Build the PostgreSQL server release for linux/amd64: rela-sail with the web
+# client, and the rela CLI (migrations, import) of the rela version in go.mod.
+# The web client must be in internal/halyardui/web/dist.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=${VERSION:-dev}
+export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+rela=$(go list -m -f '{{.Version}}' github.com/Sourcehaven-BV/rela)
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+sail_flags="-s -w"
+[[ $version == dev ]] || sail_flags+=" -X github.com/Sourcehaven-BV/rela-sail/internal/sailversion.Version=$version"
+go build -tags postgres -trimpath -ldflags "$sail_flags" -o "$out/rela-sail-postgres" ./cmd/rela-sail
+go build -tags postgres -trimpath -ldflags "-s -w -X github.com/Sourcehaven-BV/rela/internal/cli.Version=$rela" \
+  -o "$out/rela-postgres" github.com/Sourcehaven-BV/rela/cmd/rela
+# A build without the web client starts, but serves no pages.
+grep -qai '<!doctype html' "$out/rela-sail-postgres"
+mkdir -p bin/release
+tar czf "bin/release/rela-sail-postgres_${version}_linux_amd64.tar.gz" LICENSE -C "$out" rela-sail-postgres rela-postgres

@@ -101,8 +101,7 @@ func TestEntityAutosave_Shape(t *testing.T) {
 	if !slices.Equal(st, []string{"open", "in-progress"}) || ins[1].Choices[0].Label != "To do" {
 		t.Errorf("status choices = %+v, want open and in-progress", ins[1].Choices)
 	}
-	// The read-only secret, the relation and the lines field are display
-	// lines; only the lines field keeps a field action.
+	// The secret and lines stay outside autosave. The relation has its own group.
 	row := block(p, "props:s0")
 	if row == nil || markupOf(p, autoForm0).End == row.ID {
 		t.Fatalf("display row = %+v", row)

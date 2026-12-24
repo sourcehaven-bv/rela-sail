@@ -643,19 +643,7 @@ func (kb *boardBuild) createActions(p *halyard.Page) {
 // on the lanes its transitions allow, or on any lane without transitions.
 func (kb *boardBuild) card(e *rowEntity, col string, classes map[string]halyard.Class, cols []laneCfg, swim string) halyard.Block {
 	b := kb.b
-	card := rec{Key: e.ID, Fields: []baseline.Field{}}
-	vals := newValuesIn(b.schema, kb.in)
-	var lk FieldLook
-	for _, f := range b.board.CardFields {
-		if fld, ok := kb.cardField(e, f, vals, &lk); ok {
-			if !f.LabelShown() {
-				fld.Label = ""
-			}
-			card.Fields = append(card.Fields, fld)
-		}
-	}
-	card.look(lk)
-	card.Thumb = vals.Thumb(b.typ, b.plural, e.ID, e.Properties)
+	card := kb.cardContent(e, newValuesIn(b.schema, kb.in))
 	title := e.Title
 	if b.board.CardTitle != "" {
 		if s := strProp(e.Properties[b.board.CardTitle]); s != "" {
@@ -744,13 +732,7 @@ func (kb *boardBuild) cardField(e *rowEntity, f uiconf.KanbanCardField, vals Val
 // relatedText is the property f.Property of each target of f's relation,
 // read from the targets rela included, joined.
 func (kb *boardBuild) relatedText(e *rowEntity, f uiconf.KanbanCardField, vals Values) string {
-	key := f.Relation
-	if f.Direction.IsIncoming() {
-		key = f.Relation + "_inverse"
-		if rt, ok := kb.b.schema.Relations[f.Relation]; ok && rt.Inverse != nil && rt.Inverse.ID != "" {
-			key = rt.Inverse.ID
-		}
-	}
+	key := cardRelationKey(f, kb.b.schema)
 	var out []string
 	for _, id := range e.Relations[key] {
 		t, ok := kb.included[id]
@@ -872,7 +854,7 @@ func (kb *boardBuild) actions(p *halyard.Page, truncated bool) {
 	}
 	kb.addColumnForm(p)
 	if b.board.CreateForm != "" {
-		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new", Label: T(kb.in, "New"), Weight: "main", Key: "n",
+		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new", Label: orStr(kb.in.Sail.Board(b.id).AddLabel, T(kb.in, "New")), Weight: "main", Key: "n",
 			Scope: halyard.Scope{Level: halyard.LevelPage},
 			To:    inSpace(t.Space, EntryPath("form", b.board.CreateForm)), Intent: "task"})
 	}
@@ -972,7 +954,7 @@ func (kb *boardBuild) laneCreateActions(p *halyard.Page) {
 		if w := t.Read.World; w != "" {
 			q.Set("world", w)
 		}
-		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new:" + m.ID, Label: T(kb.in, "Add"),
+		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new:" + m.ID, Label: orStr(kb.in.Sail.Board(b.id).AddLabel, T(kb.in, "Add")),
 			Help: T(kb.in, "Create an item in this lane"), Intent: "task",
 			To:    queryWith(inSpace(t.Space, EntryPath("form", b.board.CreateForm)), q),
 			Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: m.ID}}})

@@ -525,3 +525,34 @@ func TestUnknownAgendaAndTagNames(t *testing.T) {
 		t.Errorf("UnknownNames =\n%q\nwant\n%q", got, want)
 	}
 }
+
+func TestDisplaySettings(t *testing.T) {
+	const doc = `
+kanbans:
+  lanes: {entity_type: task, column_property: status}
+lists:
+  tasks: {entity_type: task}
+ui:
+  sail:
+    version: 1
+    boards:
+      lanes: {hide_card_ids: true, card_footer: [assigned, due], card_avatar: photo}
+    lists:
+      tasks: {listed_groups_only: true, add_label: Add task}
+    types:
+      task:
+        parent_line: parent
+        task_sections:
+          children: {status: state, done: [closed], add_own_type: true}
+`
+	cfg, sec := parse(t, doc)
+	if errs := validate(sec, cfg); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	for _, bad := range []string{"[assigned, assigned]", "[]", "[due, '']"} {
+		cfg, sec = parse(t, strings.Replace(doc, "[assigned, due]", bad, 1))
+		if len(validate(sec, cfg)) == 0 {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+}

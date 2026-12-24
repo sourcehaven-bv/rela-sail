@@ -439,3 +439,78 @@ An absent or unrecognised icon falls back to a link symbol. Hover or focus
 a record to reveal unlink. Touch devices show it directly. The actions are
 available only when rela permits them. Unlink removes the relationship and
 keeps the entity.
+
+## Board, list, form and item layouts
+
+These optional settings apply to existing views. Put them under
+`ui.sail` alongside your screens. Sail reads its own settings independently
+of `ui.deck`. Use the names of the boards, lists, forms and section sources
+in your project.
+
+```yaml
+ui:
+  sail:
+    version: 1
+    hide_changes: true
+    boards:
+      task_board:
+        hide_card_ids: true
+        add_label: Add task
+        card_footer: [assigned, comments, has_subtask, due]
+        card_avatar: photo
+    lists:
+      tasks:
+        listed_groups_only: true
+        add_label: Add task
+        hide_checkboxes: true
+    forms:
+      create_task:
+        template_label: Kind
+        add_another: false
+    types:
+      project:
+        marker: status
+      task:
+        single_column: true
+        parent_line: parent
+        task_sections:
+          subtasks:
+            status: status
+            done: [done, cancelled]
+            date: due
+            person: assigned
+            add_label: Add subtask
+            add_own_type: true
+```
+
+- **Boards.** List fields already on the card by property, relation or
+  `comments`. Sail moves them to the end and supplies Halyard label icons.
+  The web client wraps them onto a shared line. Other clients can show the
+  text labels. Missing or ambiguous names keep the ordinary layout.
+  Non-footer relations use tags with the target type's optional `marker`
+  property for color. A single related person's readable file can supply
+  the card thumbnail when the card has none. Hiding IDs keeps navigation
+  and drag targets intact.
+- **Lists.** `listed_groups_only` starts with the configured enum groups
+  in order. Other values that actually occur still get a group. Hiding
+  checkboxes also removes bulk actions. `add_label` names the create
+  action on both the view and its groups or lanes.
+- **Forms.** Use `template_select: false` instead of `template_label` to
+  leave out the chooser while keeping the initial template. Set
+  `add_another: false` to offer only the normal save.
+- **Items.** `single_column` ignores field spans. `hide_changes` omits
+  the recent changes section and leaves the History action available
+  when enabled. `parent_line` names a headed cards section by source.
+  A complete, flat section with parents appears before the subject as
+  inline links. Existing link and unlink actions stay with the section.
+- **Tasks.** Name a table section by source. The first column other than
+  status, date and person supplies the title. Rows show the status and
+  optional date and person. Other columns are omitted from compact rows.
+  A done value gives the row a success tone. An overdue date on an
+  unfinished task gives it a danger tone. The add action uses the section's
+  existing create offers. `add_own_type` restricts those offers to the
+  current type, including the corresponding header menu.
+
+The Atlas web theme uses the Harbor component styles. Build with
+`VITE_SAIL_THEME=atlas just build` for the compact inspector, the shared
+empty-field divider on autosave forms and the quieter toolbar.

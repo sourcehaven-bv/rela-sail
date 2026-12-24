@@ -95,13 +95,17 @@ func init() {
 // Config is `ui.sail:`. Its zero value is an absent block, which keeps
 // today's pages.
 type Config struct {
-	Agendas  map[string]Agenda    `yaml:"agendas"`
-	Groups   map[string][]Area    `yaml:"groups"`
-	Requires string               `yaml:"requires"`
-	Version  int                  `yaml:"version"`
-	Types    map[string]TypeStyle `yaml:"types"`
-	Screens  map[string]Screen    `yaml:"screens"`
-	Menu     []MenuEntry          `yaml:"menu"`
+	Boards      map[string]BoardStyle `yaml:"boards"`
+	Lists       map[string]ListStyle  `yaml:"lists"`
+	Forms       map[string]FormStyle  `yaml:"forms"`
+	HideChanges bool                  `yaml:"hide_changes"`
+	Agendas     map[string]Agenda     `yaml:"agendas"`
+	Groups      map[string][]Area     `yaml:"groups"`
+	Requires    string                `yaml:"requires"`
+	Version     int                   `yaml:"version"`
+	Types       map[string]TypeStyle  `yaml:"types"`
+	Screens     map[string]Screen     `yaml:"screens"`
+	Menu        []MenuEntry           `yaml:"menu"`
 	// Queries are rela's `queries:`, which the screens name.
 	Queries map[string]uiconf.Query `yaml:"-"`
 }
@@ -115,6 +119,10 @@ type Agenda struct {
 
 // TypeStyle is how records of one entity type look wherever they appear.
 type TypeStyle struct {
+	Marker       string                 `yaml:"marker"`
+	TaskSections map[string]TaskSection `yaml:"task_sections"`
+	ParentLine   string                 `yaml:"parent_line"`
+	SingleColumn bool                   `yaml:"single_column"`
 	// Icon is the symbol used when this type appears in a relation list.
 	Icon string `yaml:"icon"`
 	// Relations maps the source of a view section to its relation list widget.
@@ -372,8 +380,8 @@ const (
 )
 
 var (
-	topKeys    = []string{"version", "requires", "agendas", "types", "screens", "menu", "groups"}
-	typeKeys   = []string{"tones", "facts", "icon", "relations"}
+	topKeys    = []string{"version", "requires", "boards", "lists", "forms", "hide_changes", "agendas", "types", "screens", "menu", "groups"}
+	typeKeys   = []string{"tones", "facts", "icon", "relations", "parent_line", "single_column", "task_sections", "marker"}
 	screenKeys = []string{"layout", "title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
 	tabKeys    = []string{"id", "page_tab", "relation_tags", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
@@ -436,6 +444,7 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	if err := sec.Decode(&c); err != nil {
 		return append(errs, ": "+err.Error())
 	}
+	errs = append(errs, c.validateDisplay(raw, cfg)...)
 	if err := sailversion.Check(c.Requires); err != nil {
 		errs = append(errs, "requires: "+err.Error())
 	}
@@ -598,8 +607,12 @@ func (c *Config) UnknownNames(sum uihost.SchemaSummary) []string {
 		}
 	}
 	for _, t := range slices.Sorted(maps.Keys(c.Types)) {
-		facts := c.Types[t].Facts
-		if len(facts) > 0 {
+		style := c.Types[t]
+		facts := style.Facts
+		if style.Marker != "" {
+			prop("types."+t+".marker", style.Marker)
+		}
+		if len(facts) > 0 || style.Marker != "" || style.ParentLine != "" || len(style.TaskSections) > 0 || style.SingleColumn {
 			typ("types."+t, t)
 		}
 		for i, f := range facts {

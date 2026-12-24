@@ -1,3 +1,4 @@
+import { groupEmptyFields } from "./atlas";
 import { navigationTools } from "./navigation";
 import type {} from "@sourcehaven/halyard/lit/app";
 import "@sourcehaven/halyard-components/style.css";
@@ -15,10 +16,11 @@ import { inspectorEnabled } from "./inspector";
 // Every property is set once, before the element is defined: Lit applies
 // values set before the upgrade, so the client starts once with all of them
 // instead of restarting on each assignment. Nothing sets them again.
-if (import.meta.env.VITE_SAIL_THEME === "atlas") document.documentElement.classList.add("hy-atlas");
+if (import.meta.env.VITE_SAIL_THEME === "atlas") document.documentElement.classList.add("hy-atlas", "hy-harbor");
 const inspect = inspectorEnabled();
 const w = wire(location, globalThis.fetch.bind(globalThis));
 const app = document.querySelector("halyard-app")!;
+if (import.meta.env.VITE_SAIL_THEME === "atlas") groupEmptyFields(app);
 app.navigationTools = navigationTools();
 app.setAttribute("data-table-preferences", "");
 app.renderers = w.renderers;

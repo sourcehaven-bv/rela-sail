@@ -375,8 +375,8 @@ github.com/vloothuis-lieuwes/halyard/go/client/tui v0.0.0-20261221091640-8a6a198
 github.com/vloothuis-lieuwes/halyard/go/client/tui v0.0.0-20261221091640-8a6a198181a9/go.mod h1:Y8MFlauniIsQYn9bI1y1sd3KWWpdcgI6FJej1KyftrE=
 github.com/vloothuis/textanchor v0.3.1 h1:g1Ki1NF1Z9KkglcCekPcXZLLGqfBomrNVgF5xTpKfLg=
 github.com/vloothuis/textanchor v0.3.1/go.mod h1:UU2SGgqVOUYV4H8V8ctFfooeyA96Fln4gf5dVe4/sqU=
-github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205 h1:Y2rYuazj30gG3YXmmRDORXFgzoIVLut8FObN2EESHY0=
-github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205/go.mod h1:tzDY3W1jzN3ksSqfGalTt7K3PwnGfIqtl+IgIXlXz0I=
+github.com/wailsapp/wails/v3 v3.2.0-nightly.20261216 h1:Y4cEpUWZrFBAF7GO8mwvIwcL6f4a1PBg7bKkZ4yVOck=
+github.com/wailsapp/wails/v3 v3.2.0-nightly.20261216/go.mod h1:tzDY3W1jzN3ksSqfGalTt7K3PwnGfIqtl+IgIXlXz0I=
 github.com/wneessen/go-mail v0.8.2 h1:JVeSmRX9oPjYFH77irWIFy8t1vJRDU/+ri4H38FMAK8=
 github.com/wneessen/go-mail v0.8.2/go.mod h1:rJb+LDvSMcOzSeNZ4rFyS7PLMy0DEFz/uU3A0T5JY50=
 github.com/xanzy/ssh-agent v0.3.3 h1:+/15pJfg/RsTxqYcX6fHqOXZwwMP+2VyYWJeWM2qQFM=

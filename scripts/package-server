@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Build the PostgreSQL server release for linux/amd64: rela-sail with the web
+# client, and the rela CLI (migrations, import) of the rela version in go.mod.
+# The web client must be in internal/halyardui/web/dist.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+dist=internal/halyardui/web/dist
+test -s "$dist/index.html" && test -s "$dist/THIRD_PARTY_NOTICES.txt" || { echo 'Run just build-web first' >&2; exit 1; }
+version=${VERSION:-dev}
+export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+rela=$(go list -m -f '{{.Version}}' github.com/Sourcehaven-BV/rela)
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+sail_flags="-s -w"
+[[ $version == dev ]] || sail_flags+=" -X github.com/Sourcehaven-BV/rela-sail/internal/sailversion.Version=$version"
+go build -tags postgres -trimpath -ldflags "$sail_flags" -o "$out/rela-sail-postgres" ./cmd/rela-sail
+go build -tags postgres -trimpath -ldflags "-s -w -X github.com/Sourcehaven-BV/rela/internal/cli.Version=$rela" \
+  -o "$out/rela-postgres" github.com/Sourcehaven-BV/rela/cmd/rela
+# Licences of everything in the two binaries and the web client.
+{
+  printf '=== Go %s\n\n' "$(go env GOVERSION)"
+  cat "$(go env GOROOT)/LICENSE"
+  go version -m "$out/rela-sail-postgres" "$out/rela-postgres" | awk '$1 == "dep" {print $2}' | sort -u |
+    while read -r module; do
+      go list -m -f '=== {{.Path}} {{.Version}}' "$module"
+      dir=$(go list -m -f '{{.Dir}}' "$module")
+      files=$(find -L "$dir" -maxdepth 1 -type f \( -iname 'licen[sc]e*' -o -iname 'copying*' -o -iname 'notice*' \) | sort)
+      # Some modules state their licence in the README only.
+      [[ -n $files ]] || files=$(find -L "$dir" -maxdepth 1 -type f -iname 'readme*')
+      [[ -n $files ]] || { echo "$module: no licence found" >&2; exit 1; }
+      while read -r file; do printf '\n'; cat "$file"; printf '\n'; done <<<"$files"
+    done
+  cat "$dist/THIRD_PARTY_NOTICES.txt"
+} > "$out/THIRD_PARTY_NOTICES.txt"
+mkdir -p bin/release
+tar czf "bin/release/rela-sail-postgres_${version}_linux_amd64.tar.gz" LICENSE -C "$out" THIRD_PARTY_NOTICES.txt rela-sail-postgres rela-postgres

@@ -138,9 +138,40 @@ jobs:
           URL: ${{ steps.package.outputs.artifact-url }}
         run: echo "[Download Sail Desktop for ${{ matrix.os }} ${{ matrix.arch }}]($URL)" >> "$GITHUB_STEP_SUMMARY"
 
+  server:
+    needs: web
+    name: Server (linux-amd64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          # Release builds must not restore a cache written by other runs.
+          cache: ${{ github.event_name != 'push' }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: sail-web
+          path: internal/halyardui/web/dist
+      - name: Build and package
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            export VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          ./scripts/package-server
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sail-server-linux-amd64
+          path: bin/release/*
+          if-no-files-found: error
+          compression-level: 0
+
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, server]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -153,7 +184,7 @@ jobs:
         run: git merge-base --is-ancestor HEAD refs/remotes/origin/main
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: sail-desktop-*
+          pattern: sail-{desktop,server}-*
           merge-multiple: true
           path: release
       # A draft keeps the packages private until the release owner publishes them.
@@ -164,7 +195,8 @@ jobs:
         run: |
           set -euo pipefail
           prefix="rela-sail-desktop_${GITHUB_REF_NAME#v}"
-          files=("${prefix}_darwin_arm64.dmg" "${prefix}_darwin_amd64.dmg" "${prefix}_windows_amd64.zip" "${prefix}_linux_amd64.tar.gz")
+          files=("${prefix}_darwin_arm64.dmg" "${prefix}_darwin_amd64.dmg" "${prefix}_windows_amd64.zip" "${prefix}_linux_amd64.tar.gz"
+            "rela-sail-postgres_${GITHUB_REF_NAME#v}_linux_amd64.tar.gz")
           sha256sum "${files[@]}" > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-            --title "Sail Desktop $GITHUB_REF_NAME" --generate-notes "${files[@]}" SHA256SUMS
+            --title "Sail $GITHUB_REF_NAME" --generate-notes "${files[@]}" SHA256SUMS

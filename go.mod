@@ -8,7 +8,7 @@ require (
 	github.com/vloothuis-lieuwes/halyard-components/go/tuilens v0.0.0-20261221100915-d915689c1a4c
 	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261221091640-8a6a198181a9
 	github.com/vloothuis-lieuwes/halyard/go/client/tui v0.0.0-20261221091640-8a6a198181a9
-	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205
+	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261216
 	golang.org/x/text v0.45.0
 	gopkg.in/yaml.v3 v3.0.1
 )

@@ -17,8 +17,8 @@ import (
 // section's editable fields as live inputs of one halyard.form@1, as the
 // SPA's inline property values do. The form has one autosave submit: the
 // client sends each change the user keeps, with only that input and its
-// version token. Relations, long text, lists of lines and read-only or
-// computed fields stay display lines.
+// version token. Relations and long text use separate blocks. Lists of lines and
+// read-only or computed fields stay display lines.
 
 // saveAction is the id prefix of a section's autosave action.
 const saveAction = "save:"

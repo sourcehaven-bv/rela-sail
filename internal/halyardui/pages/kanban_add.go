@@ -38,7 +38,7 @@ func (kb *boardBuild) laneForms(p *halyard.Page) {
 				label = Tf(kb.in, "Add a card to %s, %s", m.Label, sw)
 			}
 		}
-		a := pageForm(halyard.Action{ID: actLaneAdd + m.ID, Label: T(kb.in, "Add card"), Kind: halyard.KindSubmit,
+		a := pageForm(halyard.Action{ID: actLaneAdd + m.ID, Label: orStr(kb.in.Sail.Board(kb.b.id).AddLabel, T(kb.in, "Add card")), Kind: halyard.KindSubmit,
 			Weight: "main", Scope: halyard.Scope{Level: halyard.LevelPage}, Props: map[string]any{"lane": m.ID}}, nil,
 			formInput{Name: "title", Label: T(kb.in, "Add a card…"), Type: "text", Required: true})
 		p.Actions = append(p.Actions, namedForm(a, label))

@@ -19,7 +19,7 @@
 
 .hy-item .hc-grid .hy-cell > [data-hy-block^="props:"] .hy-fields {
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--rl-space-2);
+  gap: var(--hy-theme-space-2);
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -35,13 +35,13 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   align-content: start;
-  gap: var(--rl-space-3);
+  gap: var(--hy-theme-space-3);
 }
 
 /* Table gutters extend to a page edge. In a split layout that edge
    belongs to the next area, so scroll within the allotted columns. */
 hy-area .hy-table-wrap { margin-inline: 0; max-width: 100%; }
-hy-area .hy-table :is(td, th):first-child { padding-left: var(--rl-space-2); }
+hy-area .hy-table :is(td, th):first-child { padding-left: var(--hy-theme-space-2); }
 .hy-app.hy-narrow { overflow-x: clip; }
 
 /* Wide Markdown tables should pan locally, without moving the toolbar. */
@@ -69,7 +69,7 @@ hy-area .hy-table :is(td, th):first-child { padding-left: var(--rl-space-2); }
       flex-wrap: wrap;
       gap: .45rem;
       padding: .65rem 1rem;
-      border-bottom: 1px solid var(--rl-color-border);
+      border-bottom: 1px solid var(--hy-theme-color-border);
     }
     & tr > :is(td, th) {
       position: static;
@@ -107,4 +107,28 @@ hy-area .hy-table :is(td, th):first-child { padding-left: var(--rl-space-2); }
   border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
   border-radius: 6px;
   cursor: pointer;
+}
+
+/* A relation ahead of the subject is its parent line. Keep the title
+   inside the item so the parent precedes it in a panel as well. */
+.hy-item > .hy-relations--inline:has(+ [data-hy-block="entity"]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding-block: 0;
+  margin-bottom: 4px;
+  font-size: var(--hy-theme-font-size-sm);
+  & .hy-title-link { color: var(--hy-theme-color-text-muted); }
+}
+.hy-item > .hy-relations--list:has([data-field="_status"]) {
+  display: block;
+  & .hy-relation-items > .hy-block {
+    gap: 8px;
+    padding-block: 8px;
+    & .hy-block-head { flex: 1 1 12rem; }
+    & .hy-fields { flex: 0 1 auto; padding: 0; align-items: baseline; }
+    & .hy-key, & .hy-field dt { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    &.hy-tone--success .hy-fields { color: var(--hy-theme-color-success-fg); }
+    &.hy-tone--danger .hy-fields { color: var(--hy-theme-color-danger); }
+  }
 }

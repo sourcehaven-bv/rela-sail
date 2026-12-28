@@ -752,6 +752,9 @@ func toggleWritable(e *v1.Entity, c listColumn) bool {
 // list's configured actions when rela's `_actions` allows it (an action
 // key is `action:<id>`), and assign.
 func (lb *listBuild) rowActions(e *v1.Entity) []string {
+	if lb.in.Sail.List(lb.l.id).HideCheckboxes {
+		return nil
+	}
 	var out []string
 	if allowed(e, "delete") && lb.me.canOfferDelete(lb.l.typ, e.ID) {
 		out = append(out, "delete")
@@ -838,7 +841,7 @@ func (lb *listBuild) groupAdd(s listSection) {
 	if w := t.Read.World; w != "" {
 		q.Set("world", w)
 	}
-	lb.page.Actions = append(lb.page.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new:" + s.id, Label: T(lb.in, "Add"),
+	lb.page.Actions = append(lb.page.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new:" + s.id, Label: orStr(lb.in.Sail.List(l.id).AddLabel, T(lb.in, "Add")),
 		Help: T(lb.in, "Create an item in this group"), Intent: "task",
 		To:    queryWith(inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)), q),
 		Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: s.id}}})
@@ -855,7 +858,7 @@ func (lb *listBuild) actions(cols []listColumn, manual bool) {
 		To: viewEntityPattern(t, l.typ),
 	}))
 	if l.cfg.CreateForm != "" {
-		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new", Label: T(lb.in, "New"), Weight: "main", Key: "n",
+		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new", Label: orStr(lb.in.Sail.List(l.id).AddLabel, T(lb.in, "New")), Weight: "main", Key: "n",
 			Scope: halyard.Scope{Level: halyard.LevelPage},
 			To:    inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)), Intent: "task"})
 	}
@@ -863,20 +866,22 @@ func (lb *listBuild) actions(cols []listColumn, manual bool) {
 		p.Actions = append(p.Actions, halyard.Action{ID: "tool:" + a, Label: actionLabel(lb.in.Config, a),
 			Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit})
 	}
-	// Delete, the configured actions and assign are bulk actions (core 6.8):
-	// the binding drops `many` for a client without many@1.
-	p.Actions = append(p.Actions, halyard.Action{ID: "delete", Label: T(lb.in, "Delete"), Weight: "danger", Confirm: T(lb.in, "Delete?"),
-		Scope: halyard.Scope{Level: halyard.LevelBlock, Target: rowSel}, Kind: halyard.KindSubmit, Many: true})
-	for _, a := range l.cfg.Actions {
-		p.Actions = append(p.Actions, halyard.Action{ID: "run:" + a, Label: actionLabel(lb.in.Config, a),
+	if !lb.in.Sail.List(l.id).HideCheckboxes {
+		// Delete, the configured actions and assign are bulk actions (core 6.8):
+		// the binding drops `many` for a client without many@1.
+		p.Actions = append(p.Actions, halyard.Action{ID: "delete", Label: T(lb.in, "Delete"), Weight: "danger", Confirm: T(lb.in, "Delete?"),
 			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: rowSel}, Kind: halyard.KindSubmit, Many: true})
-	}
-	if l.cfg.Assign != nil {
-		p.Actions = append(p.Actions, halyard.Action{ID: "assign", Label: T(lb.in, "Assign"),
-			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: rowSel}, Kind: halyard.KindSubmit, Many: true})
-	}
-	if a := lb.pileAction(rowSel); a != nil {
-		p.Actions = append(p.Actions, *a)
+		for _, a := range l.cfg.Actions {
+			p.Actions = append(p.Actions, halyard.Action{ID: "run:" + a, Label: actionLabel(lb.in.Config, a),
+				Scope: halyard.Scope{Level: halyard.LevelBlock, Target: rowSel}, Kind: halyard.KindSubmit, Many: true})
+		}
+		if l.cfg.Assign != nil {
+			p.Actions = append(p.Actions, halyard.Action{ID: "assign", Label: T(lb.in, "Assign"),
+				Scope: halyard.Scope{Level: halyard.LevelBlock, Target: rowSel}, Kind: halyard.KindSubmit, Many: true})
+		}
+		if a := lb.pileAction(rowSel); a != nil {
+			p.Actions = append(p.Actions, *a)
+		}
 	}
 	for _, c := range cols {
 		if !l.isToggle(c) {

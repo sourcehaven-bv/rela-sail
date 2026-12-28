@@ -348,5 +348,23 @@ func createFromSidebar(ctx context.Context, in Input, sb *v1.SidebarResponse) []
 			Scope: halyard.Scope{Level: halyard.LevelPage}, To: inSpace(in.Target.Space, spaceCreatePath(to, sb)), Intent: "task",
 			Props: map[string]any{"menu": T(ctx, "Create")}})
 	}
+	// The Halyard palette indexes page actions. Offer quick entry only
+	// for a create form already offered to this reader by the sidebar.
+	if in.Config == nil || in.Config.App.QuickEntry == nil || in.Target.Read.AsOf != "" || in.Target.Read.World != "" {
+		return out
+	}
+	id := in.Config.App.QuickEntry.Form
+	d, ok := configForm(in.Config, id)
+	if !ok || d.edit {
+		return out
+	}
+	for _, c := range sb.Create {
+		if c.Type == d.typ && c.Form == id {
+			out = append(out, halyard.Action{ID: "quick-entry", Key: "q", Label: T(ctx, "Quick entry"), Kind: halyard.KindOpen,
+				Scope: halyard.Scope{Level: halyard.LevelPage}, To: inSpace(in.Target.Space, "/quick"), Intent: "task",
+				Props: halyard.Props{"menu": T(ctx, "Create")}})
+			break
+		}
+	}
 	return out
 }

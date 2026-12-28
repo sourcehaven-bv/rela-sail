@@ -36,11 +36,17 @@ The flags and environment are those of `rela-server`, for example
 `-project`, `-port`, `-bind` and `-allowed-origin`. Build with
 `-tags postgres` for a PostgreSQL-backed project.
 
+See [display settings](docs/ui-sail.md#board-list-form-and-item-layouts)
+for board metadata, parent links, task sections and form options.
+
 ## Everyday navigation
 
 In the browser and desktop client, press **Cmd+K** or **Ctrl+K** to find
 pages, actions on the active page and items from server search. The palette
 keeps up to eight recently opened items until you reload or close the app.
+On lists, boards and dashboards where the Create menu offers the configured
+quick-entry form, press **q** or choose **Quick entry** in the palette.
+Review the prefilled form and save to capture the item.
 
 Opening a view from the menu recalls its last filters and sort order.
 Search terms and filters stay in memory until reload, unless you save

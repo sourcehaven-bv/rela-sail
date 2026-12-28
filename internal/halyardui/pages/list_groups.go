@@ -2,6 +2,7 @@ package pages
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -133,7 +134,21 @@ func (lb *listBuild) valueSections(gb *v1ListGroupBy, rows []*v1.Entity) []listS
 		return at[key]
 	}
 	if gb.Relation == "" {
-		for _, v := range l.choicesOf(gb.Property) {
+		choices := l.choicesOf(gb.Property)
+		if lb.in.Sail.List(l.id).ListedGroupsOnly && len(choices) > 0 && len(gb.Groups) > 0 {
+			var listed []string
+			for _, g := range gb.Groups {
+				if !slices.Contains(choices, g.Value) {
+					listed = nil
+					break
+				}
+				listed = append(listed, g.Value)
+			}
+			if len(listed) > 0 {
+				choices = listed
+			}
+		}
+		for _, v := range choices {
 			add(v)
 		}
 	}

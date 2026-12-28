@@ -600,7 +600,8 @@ const saveAnother = "save_another"
 // addsAnother reports whether the form offers "Create and add another", as
 // the SPA's create form does. A duplicate does not: it opens the copy.
 func (fc *formCtx) addsAnother() bool {
-	return !fc.d.edit && !fc.d.renews && !fc.in.Target.Query.Has("copy")
+	another := fc.in.Sail.Form(fc.d.id).AddAnother
+	return (another == nil || *another) && !fc.d.edit && !fc.d.renews && !fc.in.Target.Query.Has("copy")
 }
 
 // templateChoice is the query form that picks the template a create form
@@ -610,10 +611,11 @@ func (fc *formCtx) addsAnother() bool {
 // than one template.
 func (fc *formCtx) templateChoice(ctx context.Context) (halyard.Action, bool) {
 	q := fc.in.Target.Query
-	if fc.d.edit || len(fc.templates) < 2 || q.Has("copy") {
+	style := fc.in.Sail.Form(fc.d.id)
+	if (style.TemplateSelect != nil && !*style.TemplateSelect) || fc.d.edit || len(fc.templates) < 2 || q.Has("copy") {
 		return halyard.Action{}, false
 	}
-	in := formInput{Name: "template", Label: T(ctx, "Template"), Type: "choice", Required: true}
+	in := formInput{Name: "template", Label: orStr(style.TemplateLabel, T(ctx, "Template")), Type: "choice", Required: true}
 	if t, ok := fc.chosenTemplate(); ok {
 		in.Value = t.Name
 	}

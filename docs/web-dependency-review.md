@@ -135,3 +135,21 @@ another origin without asking.
 All tests passed at the pinned commits: `go/client/tui`, `go/tuilens`, Halyard
 for Swift (209 at `a7488967`, 210 at `d4e3db73`) and Halyard Components for
 Swift (177 at both).
+
+## Sourcehaven web packages
+
+The web client now uses the Sourcehaven repositories. The previous and
+new Git repositories have separate histories, so review the pinned trees
+across the transfer. The Go and Swift package paths remain unchanged.
+
+- [Previous Halyard](https://github.com/vloothuis-lieuwes/halyard/tree/8a6a198181a975c4f9ff9832cb7f0d4e23e406bb)
+  and [Sourcehaven Halyard](https://github.com/sourcehaven-bv/halyard/tree/651dc23eebbee21c93952e9694a62733495ec4e6).
+- [Previous Components](https://github.com/vloothuis-lieuwes/halyard-components/tree/d915689c1a4cfd08f74024cdfd5c624182283752)
+  and [Sourcehaven Components](https://github.com/sourcehaven-bv/halyard-components/tree/8cb21e88694a436c9e96f060f13a0bb1a9c1600f).
+  The pin includes [the attachment and board renderer changes](https://github.com/sourcehaven-bv/halyard-components/pull/30).
+  The theme formerly called Atlas upstream is now Harbor. Sail retains
+  its Atlas build flag and uses the new theme tokens.
+
+The script allowlist names the two exact commits. Review both packages'
+prepare scripts and their build dependencies, including the updated
+Milkdown packages, before merging the pin change.

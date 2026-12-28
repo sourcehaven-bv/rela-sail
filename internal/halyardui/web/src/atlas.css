@@ -4,7 +4,7 @@
   & .hy-block--record[data-hy-block="entity"] {
     padding: 0;
     border: 0;
-    & > .hy-block-head > span.hy-title:not([tabindex], [role], :has(a, button)) {
+    &:not(.hy-relations--inline + *) > .hy-block-head > span.hy-title:not([tabindex], [role], :has(a, button)) {
       display: none;
     }
   }
@@ -35,11 +35,11 @@
 }
 
 .hy-atlas .hy-lens--item [data-hy-block^="files:"] {
-  flex: 1 1 68%;
+  flex: 1 1 100%;
   padding: 0;
   margin: 0;
   background: transparent;
-  & > .hy-text { margin: 0; color: var(--hya-label); font-size: 13px; }
+  & > .hy-text { margin: 0; color: var(--hy-harbor-label); font-size: 13px; }
   display: flex;
   flex-flow: row wrap;
   align-items: center;
@@ -54,7 +54,7 @@
 
 /* The shell already names the entity. Keep the record for action and
    download targets, and show it if it carries e.g. a lease or face notice. */
-.hy-atlas .hy-lens--item [data-hy-block="entity"]:has(> .hy-fields > [data-field="_kind"]:only-child):not(:has(.hy-actions, .hy-has-problem, .hy-block-head a, .hy-block-head button)) {
+.hy-atlas .hy-lens--item [data-hy-block="entity"]:not(.hy-relations--inline + *):has(> .hy-fields > [data-field="_kind"]:only-child):not(:has(.hy-actions, .hy-has-problem, .hy-block-head a, .hy-block-head button)) {
   display: none;
 }
 
@@ -75,15 +75,15 @@
 .hy-atlas [data-hy-section="tab:comments"] {
   --comment-inset: clamp(16px, 4cqi, 32px);
   padding: 18px var(--comment-inset) 24px;
-  background: var(--rl-color-bg-sunken);
-  border-top: 1px solid var(--rl-color-border);
+  background: var(--hy-theme-color-bg-sunken);
+  border-top: 1px solid var(--hy-theme-color-border);
   & > .hy-mhead {
     justify-content: space-between;
     margin: 0 0 14px;
     & .hy-act { background: transparent; box-shadow: none; border-color: transparent; }
-    & .hy-act:hover { background: var(--rl-color-bg-hover); }
+    & .hy-act:hover { background: var(--hy-theme-color-bg-hover); }
   }
-  & > .hy-block--entry { margin: 0; padding: 0; border: 0; background: transparent; color: var(--hya-label); }
+  & > .hy-block--entry { margin: 0; padding: 0; border: 0; background: transparent; color: var(--hy-harbor-label); }
   & > .hy-block--entry .hy-title { font-weight: 400; }
 }
 .hy-atlas .hy-regions-trailing [data-hy-section="tab:comments"] {
@@ -100,10 +100,10 @@
 
 /* When there is one destination the top menu or paperclip owns upload. */
 .hy-atlas :is(.hy-screen:has(> .hy-header .hy-add-file),.hy-region:has(.hy-region-tools [data-action^="attach:"])) .hy-lens--item [data-hy-block^="files:"] > .hy-actions { display: none; }
-.hy-atlas .hy-lens--item .hy-item-section:has(> [data-hy-block^="files:"]):not(:has(.hy-attachment, .hy-has-problem)) {
+.hy-atlas .hy-lens--item .hy-item-section:has(> [data-hy-block^="files:"]):not(:has([data-hy-block^="file:"], .hy-has-problem, .hy-form, .hy-block--record, .hy-block--text)) {
   &:not(:has([data-action^="attach:"])) { display: none; }
 }
-.hy-atlas :is(.hy-screen:has(> .hy-header .hy-add-file),.hy-region:has(.hy-region-tools [data-action^="attach:"])) .hy-lens--item .hy-item-section:has(> [data-hy-block^="files:"]):not(:has(.hy-attachment,.hy-has-problem)) { display: none; }
+.hy-atlas :is(.hy-screen:has(> .hy-header .hy-add-file),.hy-region:has(.hy-region-tools [data-action^="attach:"])) .hy-lens--item .hy-item-section:has(> [data-hy-block^="files:"]):not(:has([data-hy-block^="file:"], .hy-has-problem, .hy-form, .hy-block--record, .hy-block--text)) { display: none; }
 
 .hy-atlas .hy-regions-trailing > .hy-region:has([data-hy-section="tab:comments"]) { padding-bottom: 0; }
 .hy-atlas [data-hy-section="tab:comments"] {
@@ -123,10 +123,10 @@
 .hy-atlas .hy-row[data-hy-id="empty:pile"] {
   margin: clamp(48px, 16vh, 160px) auto;
   text-align: center;
-  color: var(--hya-label);
+  color: var(--hy-harbor-label);
   & .hy-block { padding: 0; border: 0; box-shadow: none; background: transparent; text-align: center; }
   & .hy-block-head { justify-content: center; }
-  & .hy-title { flex: none; font-size: 19px; font-weight: 600; color: var(--rl-color-text); }
+  & .hy-title { flex: none; font-size: 19px; font-weight: 600; color: var(--hy-theme-color-text); }
   & .hy-content::before {
     content: ""; display: block; width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 18px;
     background: #5482ed14 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235482ed' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-5-8M8 11l4 4 9-10'/%3E%3C/svg%3E") center/32px no-repeat;
@@ -146,18 +146,49 @@
     height: auto;
     display: grid; grid-template-columns: fit-content(40%) minmax(0,1fr) max-content;
     align-items: baseline; gap: 3px 0; padding: 10px 0;
-    border-bottom: 1px solid var(--rl-color-border);
+    border-bottom: 1px solid var(--hy-theme-color-border);
   }
   & tbody :is(th,td) { padding: 0; border: 0; width: auto; overflow-wrap: anywhere; white-space: normal; }
   & tbody th { grid-column: 1 / 3; grid-row: 1; }
-  & .hy-tile-link { font-weight: 400; color: var(--rl-color-text); text-align: left; }
-  & td { font-size: 12px; line-height: 1.5; color: var(--hya-label); }
+  & .hy-tile-link { font-weight: 400; color: var(--hy-theme-color-text); text-align: left; }
+  & td { font-size: 12px; line-height: 1.5; color: var(--hy-harbor-label); }
   & [data-field="_due"] { grid-row: 1; grid-column: 3; margin-left: 12px; white-space: nowrap; }
   & [data-field="_source"] { grid-row: 2; grid-column: 1; }
   & [data-field="_context"] { grid-row: 2; grid-column: 2 / 4; }
   & tr:not(:has([data-field="_source"])) [data-field="_context"] { grid-column: 1 / 3; }
   & tr:has([data-field="_source"]) [data-field="_context"]::before { content: "·"; margin-inline: 6px; }
   & .hy-tag { font-size: 12px; font-weight: 400; }
-  &[data-hy-markup="agenda:0"] [data-field="_due"] { color: var(--rl-color-danger, #c44842); }
-  &[data-hy-markup="agenda:1"] [data-field="_due"] { color: var(--rl-color-primary, #4674da); }
+  &[data-hy-markup="agenda:0"] [data-field="_due"] { color: var(--hy-theme-color-danger, #c44842); }
+  &[data-hy-markup="agenda:1"] [data-field="_due"] { color: var(--hy-theme-color-primary, #4674da); }
+}
+
+/* Keep the last divider among sibling property sections. */
+.hy-atlas .hy-item {
+  & > :has(~ * form[data-hy-form^="form:props:"] [data-hy-optional-empty]:not([hidden])) form[data-hy-form^="form:props:"] > .hy-show-empty,
+  & form[data-hy-form^="form:props:"]:has(~ form[data-hy-form^="form:props:"] [data-hy-optional-empty]:not([hidden])) > .hy-show-empty {
+    display: none;
+  }
+}
+
+/* The shell names the subject first unless a parent line introduces it. */
+.hy-atlas .hy-item > .hy-relations--inline + [data-hy-block="entity"] {
+  & > .hy-block-head > span.hy-title { font-size: 22px; line-height: 1.4; overflow-wrap: anywhere; }
+  & > .hy-fields:has(> [data-field="_kind"]:only-child) { display: none; }
+}
+.hy-atlas .hy-screen:has(> .hy-page > .hy-lens--item .hy-relations--inline + [data-hy-block="entity"]) > .hy-header .hy-title,
+.hy-atlas .hy-region:has(> .hy-region-page .hy-relations--inline + [data-hy-block="entity"]) > .hy-region-header .hy-region-title {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.hy-atlas .hy-header :is(button, a) kbd { display: none; }
+.hy-atlas .hy-card-slot .hy-title-link { color: inherit; }
+.hy-atlas .hy-card-slot .hy-fields:has(.hyc-label-icon) .hy-field:has(.hyc-label-icon) {
+  padding-top: 4px;
+}
+.hy-atlas .hy-lane-head .hy-act {
+  border: 0;
+  box-shadow: none;
+  color: var(--hy-harbor-label);
+  padding-inline: 5px;
 }

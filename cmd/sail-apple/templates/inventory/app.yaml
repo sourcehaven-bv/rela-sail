@@ -1,0 +1,44 @@
+app:
+  name: Inventory
+  language: en
+spaces:
+  - id: main
+    label: Inventory
+    builtins:
+      analysis: {hidden: true}
+    home: {list: inventory}
+    navigation:
+      - {label: Inventory, list: inventory}
+      - {label: Warranties, calendar: schedule}
+lists:
+  inventory:
+    title: Inventory
+    entity_type: item
+    create_form: entry
+    empty_message: Add the first item to your inventory.
+    columns:
+      - {property: title, sortable: true}
+      - {property: quantity, sortable: true}
+      - {property: location, sortable: true}
+    sort:
+      - {property: location, direction: asc}
+      - {property: title, direction: asc}
+    filter_controls:
+      - {property: location, widget: search}
+forms:
+  entry:
+    title: New item
+    entity_type: item
+    body: true
+    fields:
+      - {property: title, placeholder: Item name}
+      - {property: quantity, default: "1"}
+      - {property: location, placeholder: Garage}
+      - {property: serial}
+      - {property: purchased}
+      - {property: warranty}
+calendars:
+  schedule:
+    title: Warranties
+    sources:
+      - {entity_type: item, date: warranty, summary: title}

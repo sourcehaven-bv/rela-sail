@@ -1,0 +1,28 @@
+# Sail Apple app feedback
+
+This log tracks the iPhone, iPad and Mac preview. Each numbered item records
+the request and the evidence for its current status.
+
+| # | Feedback | Status and verification |
+|---|---|---|
+| 1 | Work offline and sync automatically through iCloud. Use rela history for merge bases. | Implemented for private Notes. Two test simulators exchanged edits and a conflict resolution. General document sync remains out of scope for this preview. |
+| 2 | Make field conflicts easier to compare and resolve. | Implemented. Confirmed the selected version arrived on the other simulator. |
+| 3 | Guide first launch. Support multiple local, remote and mixed apps without a permanent server button. | Implemented. Verified onboarding and local creation on iPhone, with automated library and server tests. |
+| 4 | Move Add app and App settings to My apps. Remove the duplicate grid button. | Implemented. Verified the app-name menu, My apps header and tile menu on iPhone. |
+| 5 | Give Tasks a status enum and a real due date. | Verified the choice values, default and date field in the client test. |
+| 6 | Check the other starter apps for appropriate fields, validation, useful lists and defaults. | Created, saved and reopened all five starters. Checked date, number, email and Markdown fields. |
+| 7 | Make the Buttermilk editor easy to find. | All five use the Markdown body for Buttermilk. Added a pencil action on editable descriptions. |
+| 8 | Offer more icons through a picker. | Implemented searchable categories. Verified the picker on iOS and symbol availability on macOS. |
+| 9 | Let each app choose an accent for its icon and controls. | Verified a purple briefcase and matching toolbar and tabs on iOS. Tested library persistence. |
+| 10 | Improve the task detail sheet, especially close button placement and visual hierarchy. | Moved inline forms below the title and inset the circular close button. |
+| 11 | Remove the redundant Kind / Task row in single-type apps. | Omitted the kind row in compact panels. Verified the Tasks panel response. |
+| 12 | On iOS, swipe left to reveal Delete instead of opening a one-action ellipsis menu. Keep confirmation and accessibility. | Added trailing swipe actions to compact and fallback table rows. Retained the original action and context menu. |
+| 13 | Hide the space selector when there is only one space. | Verified single-space menus omit the selector in all five templates. |
+| 14 | Only show Analyse where useful, never by default for Tasks. | Hidden in the five starter configurations using rela builtins. |
+| 15 | Improve Settings. | Local appearance and storage are in My apps → App settings. Remote server settings remain available. |
+| 16 | Remove or fix the confusing Remotes destination. | Removed from the embedded document menu. Remote servers retain their capabilities. |
+| 17 | Give Start and Search consistent backgrounds. | Applied the grouped list style to both compact tables and fallback lists. |
+| 18 | Check merged Sail and open PRs for overlaps. | Branch includes main. #66 leaves Swift pins unchanged. Coordinate item and list work with #69. |
+| 19 | Avoid a placeholder unknown user in the menu. | Local document menus skip the server account section. |
+| 20 | Remove the arbitrary teal Add app button. | Removed the explicit tint. |
+| 21 | Add projects to Tasks and show relationships and alternative views across starters without excessive setup. | Tested project links and the timeline, boards, calendars and pinned notes. Added an opt-in example project. |

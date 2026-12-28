@@ -9,6 +9,9 @@ struct AppSetup: View {
     @State private var page: SetupPage
     @State private var previous: [SetupPage] = []
     @State private var name = ""
+    @State private var example = false
+    @State private var customSymbol: String?
+    @State private var accent: AppAccent?
     @State private var icon: AppIcon = .document
     @State private var address = ""
     @State private var token = ""
@@ -54,7 +57,7 @@ struct AppSetup: View {
                 case .hidden:
                     List(library.hidden) { app in
                         HStack {
-                            app.icon.tile(34)
+                            app.tile(34)
                             Text(app.name)
                             Spacer()
                             Button("Restore") {
@@ -78,6 +81,9 @@ struct AppSetup: View {
             }
         }
         .onChange(of: page.id, initial: true) { _, _ in
+            example = false
+            customSymbol = nil
+            accent = nil
             trusted = false
             cloud = false
             token = ""
@@ -86,7 +92,10 @@ struct AppSetup: View {
             case .create(let template): icon = template; name = library.uniqueName(template.rawValue.capitalized)
             case .install(let url): icon = .document; name = library.uniqueName(url.deletingPathExtension().lastPathComponent)
             case .remote: icon = .remote; name = ""
-            case .edit(let app): icon = app.icon; name = app.name; address = app.endpoint?.absoluteString ?? ""
+            case .edit(let app):
+                customSymbol = app.customSymbol
+                accent = app.accent
+                icon = app.icon; name = app.name; address = app.endpoint?.absoluteString ?? ""
             default: break
             }
         }
@@ -116,21 +125,20 @@ struct AppSetup: View {
 
     private var form: some View {
         Form {
-            Section {
-                HStack(spacing: 14) {
-                    icon.tile(46)
-                    TextField(remote ? "App name (optional)" : "App name", text: $name)
-                        .font(.headline)
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 34))]) {
-                    ForEach(AppIcon.allCases, id: \.self) { item in
-                        Button { icon = item } label: {
-                            Image(systemName: item.symbol).frame(width: 34, height: 36)
-                                .foregroundStyle(icon == item ? item.tint : Color.secondary)
-                                .background(icon == item ? item.tint.opacity(0.14) : Color.clear, in: .rect(cornerRadius: 9))
-                        }.buttonStyle(.plain).accessibilityLabel(item.rawValue)
-                        .accessibilityAddTraits(icon == item ? .isSelected : [])
-                    }
+            Section("Appearance") {
+                TextField(remote ? "App name (optional)" : "App name", text: $name)
+                    .font(.headline)
+                NavigationLink {
+                    AppearancePicker(icon: icon, symbol: $customSymbol, accent: $accent)
+                } label: {
+                    HStack(spacing: 14) {
+                        AppTile(symbol: customSymbol ?? icon.symbol, tint: (accent ?? icon.defaultAccent).color, side: 46)
+                        VStack(alignment: .leading) {
+                            Text("Icon and color")
+                            Text((accent ?? icon.defaultAccent).rawValue.capitalized)
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }.padding(.vertical, 4)
                 }
             }
             if remote {
@@ -161,6 +169,11 @@ struct AppSetup: View {
                 }
             } else {
                 Section {
+                    if case .create(.tasks) = page {
+                        Toggle("Include example project", isOn: $example)
+                        Text("Explore three linked tasks on the board, calendar and timeline.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     #if SAIL_CLOUD
                     if case .create(.notes) = page, !library.hasPersonal {
                         Toggle("Use iCloud Notes", isOn: $cloud)
@@ -169,6 +182,8 @@ struct AppSetup: View {
                     }
                     #endif
                     if !cloud { Label("Stored on this device", systemImage: "internaldrive") }
+                } header: {
+                    Text("Storage")
                 }
             }
             Section {
@@ -200,6 +215,8 @@ struct AppSetup: View {
                 var app = editing ?? LibraryApp(name: clean, icon: icon, source: remote ? .remote : cloud ? .personal : .document)
                 app.name = clean
                 app.icon = icon
+                app.customSymbol = customSymbol
+                app.accent = accent
                 if remote {
                     let url = try LibraryApp.server(address)
                     app.endpoint = url
@@ -215,7 +232,7 @@ struct AppSetup: View {
                 }
                 switch page {
                 case .install(let file): try await library.install(app, from: file)
-                case .create(let template) where !cloud: try await library.install(app, template: template)
+                case .create(let template) where !cloud: try await library.install(app, template: template, example: example)
                 default: library.store(app)
                 }
                 #if SAIL_CLOUD

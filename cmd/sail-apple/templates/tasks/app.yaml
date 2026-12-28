@@ -1,0 +1,90 @@
+app:
+  name: Tasks
+  language: en
+spaces:
+  - id: main
+    label: Tasks
+    builtins:
+      analysis: {hidden: true}
+    home: {list: tasks}
+    navigation:
+      - {label: Tasks, list: tasks}
+      - {label: Board, kanban: board}
+      - {label: Projects, list: projects}
+      - {label: Due dates, calendar: deadlines}
+      - {label: Timeline, gantt: plan}
+lists:
+  tasks:
+    title: Tasks
+    entity_type: task
+    create_form: entry
+    empty_message: Create a task to get started.
+    columns:
+      - {property: title, sortable: true}
+      - {property: status, sortable: true}
+      - {property: deadline, sortable: true}
+    sort:
+      - {property: deadline, direction: asc}
+      - {property: title, direction: asc}
+    filter_controls:
+      - {property: status, widget: multi-select}
+  projects:
+    title: Projects
+    entity_type: project
+    create_form: project
+    empty_message: Create a project to group related tasks.
+    columns:
+      - {property: title, sortable: true}
+      - {property: deadline, sortable: true}
+forms:
+  project:
+    title: New project
+    entity_type: project
+    body: true
+    fields:
+      - {property: title, placeholder: Project name}
+      - {property: start}
+      - {property: deadline}
+  entry:
+    title: New task
+    entity_type: task
+    body: true
+    fields:
+      - {property: title, placeholder: "What needs doing?"}
+      - {property: status, default: todo}
+      - {property: start}
+      - {property: deadline}
+    relations:
+      - {relation: contains, target_type: project, direction: incoming, label: Project, widget: select}
+kanbans:
+  board:
+    title: Board
+    entity_type: task
+    create_form: entry
+    column_property: status
+    columns:
+      - {value: todo, label: To do}
+      - {value: in_progress, label: In progress}
+      - {value: done, label: Done}
+    card:
+      title: title
+      fields:
+        - property: deadline
+calendars:
+  deadlines:
+    title: Due dates
+    sources:
+      - {entity_type: task, date: deadline, summary: title, where: ["status != done"]}
+gantts:
+  plan:
+    title: Timeline
+    hierarchy: [contains]
+    sources:
+      project: {start: start, end: deadline}
+      task: {start: start, end: deadline}
+ui:
+  sail:
+    version: 1
+    types:
+      task:
+        tones: {status: {todo: neutral, in_progress: active, done: success}}

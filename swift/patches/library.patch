@@ -1,0 +1,171 @@
+--- a/halyard/swift/Sources/HalyardUI/Navigator.swift
++++ b/halyard/swift/Sources/HalyardUI/Navigator.swift
+@@ -1145,11 +1145,24 @@
+             if depth >= 0 {
+                 HStack {
++                    if host.renderers.regionStyle(region.type)?.placement == .trailing, let step = nav.adjacent(region) {
++                        HStack(spacing: 0) {
++                            Button { if let path = step.previous { _ = nav.openRegion(id, path, from: nil) } } label: {
++                                Label("Previous item", systemImage: "chevron.up").frame(width: 44, height: 44)
++                            }.disabled(step.previous == nil)
++                            Button { if let path = step.next { _ = nav.openRegion(id, path, from: nil) } } label: {
++                                Label("Next item", systemImage: "chevron.down").frame(width: 44, height: 44)
++                            }.disabled(step.next == nil)
++                        }.background(.quaternary, in: Capsule().inset(by: 3))
++                    }
+                     Spacer()
+-                    Button { nav.closeRegion(id, from: depth, returnFocus: true) } label: { Label(s(.close), systemImage: "xmark") }
+-                        .labelStyle(.iconOnly)
+-                        .buttonStyle(.borderless)
++                    Button { nav.closeRegion(id, from: depth, returnFocus: true) } label: {
++                        Label(s(.close), systemImage: "xmark").frame(width: 44, height: 44).contentShape(Circle())
++                    }.background(.quaternary, in: Circle().inset(by: 3))
+                 }
++                .labelStyle(.iconOnly)
++                .font(.body.weight(.semibold))
++                .buttonStyle(.plain)
+                 .padding(.horizontal)
+-                .padding(.vertical, 4)
++                .padding(.top, 12)
+             }
+         }
+--- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
++++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
+@@ -201,5 +201,5 @@
+     private func lineField(_ label: Text, @ViewBuilder field: () -> some View) -> some View {
+         #if os(iOS)
+-        if !input.props.placeholder.isEmpty && !labelHidden {
++        if !labelHidden && (!input.props.placeholder.isEmpty || context.session.page?.subject == "entity") {
+             VStack(alignment: .leading) {
+                 label.accessibilityHidden(true)
+@@ -307,5 +307,8 @@
+             }
+             #else
+-            choicePicker(label).tint(choiceColor)
++            HStack {
++                if !labelHidden { label; Spacer() }
++                choicePicker(label).labelsHidden().tint(choiceColor)
++            }
+             #endif
+         case "multichoice":
+--- a/components/Sources/HalyardComponents/Register.swift
++++ b/components/Sources/HalyardComponents/Register.swift
+@@ -46,5 +46,9 @@
+             }
+         }
+-        lens(Components.ItemV1.self) { item in checked(item, "halyard-components.item@1") { item in ItemLens(item: item) } }
++        lens(Components.ItemV1.self) { item in
++            // Keep the entity title above its inline fields and body editor.
++            let keep: Set<ID> = item.page.subject == "entity" ? Set(item.pageForms().compactMap { $0.markup?.id }) : []
++            checked(item, "halyard-components.item@1", keep: keep) { item in ItemLens(item: item) }
++        }
+         // The nav lens draws its lead itself: places@1 in its head (vocabulary 11.1).
+         // At the head of the sidebar the switcher takes the place of the app's name.
+--- a/components/Sources/HalyardComponents/Item.swift
++++ b/components/Sources/HalyardComponents/Item.swift
+@@ -376,4 +376,6 @@
+                         FormButtons(item: item, form: m.id)
+                     }
++                    .padding(item.page.subject == "entity" ? 16 : 0)
++                    .background(.quaternary.opacity(item.page.subject == "entity" ? 0.4 : 0), in: RoundedRectangle(cornerRadius: 16))
+                     .accessibilityElement(children: .contain)
+                     .accessibilityName(m.name)
+@@ -646,5 +648,5 @@
+                 .padding(.vertical, 6)
+                 .padding(.horizontal, 10)
+-                .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 6))
++                .background(.quaternary.opacity(block.id == "entity" ? 0 : 0.3), in: RoundedRectangle(cornerRadius: 6))
+                 .overlay(alignment: .topTrailing) {
+                     if let edit { EditCorner(action: edit) { item.perform(edit, subject: block.id) } }
+--- a/components/Sources/HalyardComponents/Blocks.swift
++++ b/components/Sources/HalyardComponents/Blocks.swift
+@@ -197,8 +197,8 @@
+         VStack(alignment: .leading, spacing: 8) {
+             HStack(alignment: .firstTextBaseline, spacing: 8) {
+-                ToneDot(tone: decor.tone)
++                if decor.tone != "neutral" { ToneDot(tone: decor.tone) }
+                 Thumb(path: decor.thumb)
+                 KeyText(key: p.key)
+-                NameText(item.name).font(.headline).fixedSize(horizontal: false, vertical: true)
++                NameText(item.name).font(item.block.id == "entity" ? .title2.bold() : .headline).fixedSize(horizontal: false, vertical: true)
+             }
+             if !p.text.isEmpty { Text(verbatim: p.text).foregroundStyle(.secondary) }
+--- a/halyard/swift/Sources/HalyardUI/Views.swift
++++ b/halyard/swift/Sources/HalyardUI/Views.swift
+@@ -18,5 +18,11 @@
+         let primary = primaryOpen(actions)
+         // The row itself opens the primary action, so the menu leaves it out.
++        #if os(iOS)
++        let deletion = !context.selecting && context.session.page?.lens == "halyard-components.table@1"
++            ? actions.first { $0.id == "delete" && isDanger($0) } : nil
++        let more = actions.filter { $0.id != primary?.id && $0.id != deletion?.id }
++        #else
+         let more = actions.filter { $0.id != primary?.id }
++        #endif
+         HStack(alignment: .top) {
+             BlockContent(block: block)
+@@ -24,8 +30,22 @@
+                 .modifier(PrimaryTap(block: block.id, primary: primary))
+             if !more.isEmpty || !marks.isEmpty { ActionMenu(actions: more, subject: block.id, marks: marks) }
+-            if primary != nil {
++            if block.id == "body", let primary, primary.id == "body" {
++                Button { context.perform(primary, subject: block.id) } label: {
++                    Label(primary.label, systemImage: "square.and.pencil").labelStyle(.iconOnly)
++                        .frame(width: 44, height: 44)
++                }.buttonStyle(.borderless)
++            } else if primary != nil {
+                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+             }
+         }
++        #if os(iOS)
++        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
++            if let deletion {
++                Button(role: .destructive) { context.perform(deletion, subject: block.id) } label: {
++                    Label(deletion.label, systemImage: "trash")
++                }
++            }
++        }
++        #endif
+         .modifier(MoveSource(key: context.keys.blocks[block.id]))
+         .modifier(VisibleRow(block: block.id))
+--- a/components/Sources/HalyardComponents/Table.swift
++++ b/components/Sources/HalyardComponents/Table.swift
+@@ -200,5 +200,5 @@
+         }
+         #if os(iOS)
+-        .listStyle(.plain)
++        .listStyle(.insetGrouped)
+         #endif
+     }
+@@ -207,4 +207,13 @@
+         ForEach(g.rows) { row in
+             CondensedRow(item: item, row: row, columns: columns).reviewTarget(row.id)
++                #if os(iOS)
++                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
++                    if !item.isSelecting, let deletion = item.blockActions(row.id).first(where: { $0.id == "delete" && $0.weight == "danger" }) {
++                        Button(role: .destructive) { item.perform(deletion, subject: row.id) } label: {
++                            Label(deletion.label, systemImage: "trash")
++                        }
++                    }
++                }
++                #endif
+                 .draggable(row.block.id.string)
+                 .dropDestination(for: String.self) { ids, _ in
+--- a/halyard/swift/Sources/HalyardUI/HalyardApp.swift
++++ b/halyard/swift/Sources/HalyardUI/HalyardApp.swift
+@@ -456,15 +456,4 @@
+         let regions = placed(.trailing, nav)
+         VStack(spacing: 0) {
+-            if regions.count == 1, let region = regions.first, let step = nav.adjacent(region) {
+-                HStack {
+-                    Spacer()
+-                    Button("Previous item", systemImage: "chevron.up") {
+-                        if let path = step.previous { _ = nav.openRegion(region.id, path, from: nil) }
+-                    }.disabled(step.previous == nil)
+-                    Button("Next item", systemImage: "chevron.down") {
+-                        if let path = step.next { _ = nav.openRegion(region.id, path, from: nil) }
+-                    }.disabled(step.next == nil)
+-                }.labelStyle(.iconOnly).padding(8)
+-            }
+             regionColumn(host, regions)
+         }

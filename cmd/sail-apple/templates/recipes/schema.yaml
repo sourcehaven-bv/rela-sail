@@ -1,0 +1,13 @@
+version: "1.0"
+entities:
+  recipe:
+    label: Recipe
+    label_plural: Recipes
+    id_type: short
+    id_prefix: REC-
+    properties:
+      title: {type: string, label: Recipe, required: true}
+      servings: {type: integer, min: 1, label: Servings}
+      minutes: {type: integer, min: 1, label: Total minutes}
+      ingredients: {type: string, label: Ingredients}
+      stage: {type: enum, label: Collection, values: [try, cooked, favorite], labels: {try: To try, cooked: Tried, favorite: Favorites}, default: try}

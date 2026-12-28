@@ -47,3 +47,20 @@ func TestDocumentWindows(t *testing.T) {
 	copyCmd.Destination += ".new"
 	run(copyCmd, true)
 }
+
+func TestStarterDocuments(t *testing.T) {
+	for _, key := range []string{"tasks", "recipes", "contacts", "inventory", "notes"} {
+		t.Run(key, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "App.rela")
+			if err := createDocument(path, key); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := handleDocument(documentCommand{Op: "open", Session: key, Path: path}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := handleDocument(documentCommand{Op: "close", Session: key}); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

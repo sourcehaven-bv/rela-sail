@@ -6,9 +6,9 @@ import "C"
 import (
 	"bytes"
 	"context"
+	"embed"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/pages"
 	"github.com/Sourcehaven-BV/rela-sail/internal/localproject"
 	"github.com/Sourcehaven-BV/rela-sail/internal/sailversion"
 	"github.com/Sourcehaven-BV/rela/pkg/localbackend"
@@ -45,17 +46,14 @@ type documentReply struct {
 	Done    bool              `json:"done,omitempty"`
 }
 
-var templates = map[string]struct{ title, kind, additional string }{
-	"notes":     {"Notes", "note", "text"},
-	"tasks":     {"Tasks", "task", "status,deadline"},
-	"recipes":   {"Recipes", "recipe", "ingredients,instructions"},
-	"contacts":  {"Contacts", "contact", "email,phone"},
-	"inventory": {"Inventory", "item", "location,description"},
-}
+// Starter apps are complete rela projects. Keep their configuration readable
+// and validate them through the same loader as imported documents.
+//
+//go:embed templates/*/*.yaml
+var templates embed.FS
 
 func createDocument(path, key string) error {
-	t, ok := templates[key]
-	if !ok {
+	if key == "" || strings.ContainsAny(key, "/\\.") {
 		return errors.New("unknown template")
 	}
 	dir, err := os.MkdirTemp(filepath.Dir(path), "template-")
@@ -63,43 +61,12 @@ func createDocument(path, key string) error {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	schema := fmt.Sprintf(`version: "1.0"
-entities:
-  %s:
-    label: %s
-    id_type: short
-    id_prefix: %s-
-    properties:
-      title: {type: string, required: true}
-`, t.kind, strings.TrimSuffix(t.title, "s"), strings.ToUpper(t.kind[:3]))
-	config := fmt.Sprintf(`app: {name: %s}
-lists:
-  %s:
-    title: %s
-    entity_type: %s
-    create_form: entry
-    columns: [{property: title}]
-forms:
-  entry:
-    title: %s
-    entity_type: %s
-    fields:
-      - property: title
-`, t.title, key, t.title, t.kind, strings.TrimSuffix(t.title, "s"), t.kind)
-	for _, field := range strings.Split(t.additional, ",") {
-		schema += "      " + field + ": {type: string}\n"
-		config += "      - property: " + field + "\n"
-	}
-	config += fmt.Sprintf(`spaces:
-  - id: main
-    label: %s
-    home: {list: %s}
-    navigation:
-      - {label: %s, list: %s}
-      - {label: New %s, form: entry}
-`, t.title, key, t.title, key, t.kind)
-	for name, data := range map[string]string{"app.yaml": config, "schema.yaml": schema} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+	for _, name := range []string{"schema.yaml", "app.yaml"} {
+		data, err := templates.ReadFile("templates/" + key + "/" + name)
+		if err != nil {
+			return errors.New("unknown template")
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
 			return err
 		}
 	}
@@ -183,7 +150,7 @@ func startDocumentRequest(session documentSession, c documentCommand) error {
 	documents.requests[c.Request] = w
 	session.active.Go(func() {
 		defer close(w.parts)
-		session.project.ServeHTTP(w, req.WithContext(ctx))
+		session.project.ServeHTTP(w, req.WithContext(pages.WithAppLibrary(ctx)))
 		w.Flush()
 	})
 	return nil

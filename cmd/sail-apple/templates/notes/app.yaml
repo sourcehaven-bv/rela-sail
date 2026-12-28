@@ -1,0 +1,44 @@
+app:
+  name: Notes
+  language: en
+spaces:
+  - id: main
+    label: Notes
+    builtins:
+      analysis: {hidden: true}
+    home: {list: notes}
+    navigation:
+      - {label: Notes, list: notes}
+      - {label: Pinned, list: pinned}
+lists:
+  notes:
+    title: Notes
+    entity_type: note
+    create_form: entry
+    empty_message: Write your first note.
+    columns:
+      - {property: title, sortable: true}
+      - {property: topic, sortable: true}
+      - {property: pinned, sortable: true}
+    sort:
+      - {property: pinned, direction: desc}
+      - {property: title, direction: asc}
+    filter_controls:
+      - {property: topic, widget: search}
+  pinned:
+    title: Pinned
+    entity_type: note
+    where: ["pinned = true"]
+    empty_message: Pin a note to keep it here.
+    columns:
+      - {property: title, sortable: true}
+      - {property: topic, sortable: true}
+forms:
+  entry:
+    title: New note
+    entity_type: note
+    body: true
+    fields:
+      - {property: title, placeholder: Give your note a title}
+      - {property: topic, placeholder: Ideas}
+      - {property: pinned}

@@ -39,6 +39,8 @@ targets:
       - Sources/NoteRecord.swift
       - Sources/DocumentTransport.swift
       - Sources/AppLibrary.swift
+      - Sources/AppAppearance.swift
+      - Sources/ExampleProject.swift
     dependencies:
       - package: Halyard
         product: HalyardSettings

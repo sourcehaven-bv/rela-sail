@@ -41,6 +41,8 @@ replace(root / 'halyard/swift/Sources/Halyard/Client.swift',
             config.protocolClasses = [local]
         }''')
 PY
+# Scope Apple presentation changes to the library builds. Fail on pin drift.
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/library.patch
 for package in halyard components; do
     rm -rf "$dest/$package"
     mv "$tmp/$package" "$dest/"

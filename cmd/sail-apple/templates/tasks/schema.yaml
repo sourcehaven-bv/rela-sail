@@ -1,0 +1,28 @@
+version: "1.0"
+entities:
+  task:
+    label: Task
+    label_plural: Tasks
+    id_type: short
+    id_prefix: TAS-
+    properties:
+      title: {type: string, label: Task, required: true}
+      status: {label: Status, type: enum, values: [todo, in_progress, done], labels: {todo: To do, in_progress: In progress, done: Done}, default: todo, required: true}
+      start: {type: date, label: Start date}
+      deadline: {type: date, label: Due date}
+  project:
+    label: Project
+    label_plural: Projects
+    id_type: short
+    id_prefix: PRJ-
+    properties:
+      title: {type: string, label: Project name, required: true}
+      start: {type: date, label: Start date}
+      deadline: {type: date, label: Target date}
+relations:
+  contains:
+    label: Tasks
+    inverse: {id: part_of, label: Project}
+    from: [project]
+    to: [task]
+    max_incoming: 1

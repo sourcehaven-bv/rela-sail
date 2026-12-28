@@ -55,6 +55,14 @@ type sideBuild struct {
 	top      bool
 }
 
+type appLibraryKey struct{}
+
+// WithAppLibrary marks embedded documents whose settings and connections
+// are managed by the native app library. This only changes presentation.
+func WithAppLibrary(ctx context.Context) context.Context {
+	return context.WithValue(ctx, appLibraryKey{}, true)
+}
+
 func buildSide(ctx context.Context, in Input) (Built, error) {
 	space := in.Target.Space
 	sb, err := getJSON[v1.SidebarResponse](ctx, in.API, sidebarPath(space))
@@ -249,6 +257,9 @@ func (b *sideBuild) addSwitch() {
 			sw.Selected, label = int64(len(sw.Options)), orStr(sp.Label, sp.ID)
 		}
 		sw.Options = append(sw.Options, vocab.Option{Label: orStr(sp.Label, sp.ID), Path: path})
+	}
+	if len(sw.Options) < 2 {
+		return
 	}
 	b.page.Blocks = append(b.page.Blocks, halyard.Block{
 		ID: "spaces", Type: vocab.TypePlacesV1, Label: orStr(label, T(b.in, "Space")), Props: sw.Encode(),
@@ -744,14 +755,20 @@ func (b *sideBuild) addFooter() {
 			b.item("conflicts", T(b.in, "Resolve conflicts"), "bell", b.href("/conflicts"), -1, vocab.ToneDanger)
 		}
 	}
-	me, _ := getJSON[meResponse](b.ctx, b.in.API, "/api/v1/_me")
+	embedded := b.ctx.Value(appLibraryKey{}) != nil
+	var me *meResponse
+	if !embedded {
+		me, _ = getJSON[meResponse](b.ctx, b.in.API, "/api/v1/_me")
+	}
 	if me != nil {
 		b.watch("me", "/api/v1/_me")
 	}
 	if me != nil && me.CanConfigure && b.in.Target.Read.AsOf == "" {
 		b.item("configure", T(b.in, "Configure"), "settings", b.href("/configure"), -1, "")
 	}
-	b.item("settings", T(b.in, "Settings"), "settings", b.href("/settings"), -1, "")
+	if !embedded && !b.hiddenRow("settings") {
+		b.item("settings", T(b.in, "Settings"), "settings", b.href("/settings"), -1, "")
+	}
 	if me != nil && me.CanRemoteSync {
 		b.item("remotes", T(b.in, "Remotes"), "folder", b.href("/remotes"), -1, "")
 	}

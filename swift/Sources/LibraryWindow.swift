@@ -5,29 +5,6 @@ import HalyardUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-extension AppIcon {
-    var tint: Color {
-        switch self {
-        case .notes: .orange
-        case .tasks: .blue
-        case .recipes: .pink
-        case .inventory: .indigo
-        case .contacts: .green
-        case .document: .teal
-        case .remote: .purple
-        }
-    }
-
-    func tile(_ side: CGFloat) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: side * 0.46, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: side, height: side)
-            .background(tint.gradient, in: RoundedRectangle(cornerRadius: side * 0.27))
-            .accessibilityHidden(true)
-    }
-}
-
 enum SetupPage: Identifiable {
     case add, templates, create(AppIcon), install(URL), remote, edit(LibraryApp), hidden
     var id: String {
@@ -82,7 +59,7 @@ struct LibraryWindow: View {
                 VStack(spacing: 0) {
                     switcher(app)
                     Divider()
-                    content(app).id(session)
+                    content(app).id(session).tint(app.tint)
                 }
             } else if library.apps.isEmpty {
                 welcome
@@ -147,7 +124,7 @@ struct LibraryWindow: View {
                 if library.apps.count > 1 {
                     ForEach(library.apps) { other in
                         Button { if other.id != selected { show(other) } } label: {
-                            Label(other.name, systemImage: other.id == selected ? "checkmark" : other.icon.symbol)
+                            Label(other.name, systemImage: other.id == selected ? "checkmark" : other.symbol)
                         }
                     }
                     Divider()
@@ -156,7 +133,7 @@ struct LibraryWindow: View {
                     .keyboardShortcut("l", modifiers: [.command, .shift])
             } label: {
                 HStack(spacing: 9) {
-                    app.icon.tile(27)
+                    app.tile(27)
                     Text(app.name).font(.headline).lineLimit(1)
                     Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(.secondary)
                 }.frame(minHeight: 44).contentShape(Rectangle())
@@ -201,13 +178,13 @@ struct LibraryWindow: View {
                     Text("My apps").font(.largeTitle.bold())
                     Spacer()
                     Button("Add app", systemImage: "plus") { setup = .add }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.teal)
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 14)], spacing: 14) {
                     ForEach(library.apps) { app in
                         Button { show(app) } label: {
                             VStack(alignment: .leading, spacing: 9) {
-                                app.icon.tile(46).padding(.bottom, 9)
+                                app.tile(46).padding(.bottom, 9)
                                 Text(app.name).font(.headline).lineLimit(2, reservesSpace: true)
                                 sourceLabel(app).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
@@ -257,7 +234,8 @@ struct LibraryWindow: View {
             defer { copying = false }
             do {
                 if duplicate {
-                    let copy = LibraryApp(name: library.uniqueName(app.name), icon: app.icon, source: .document)
+                    let copy = LibraryApp(name: library.uniqueName(app.name), icon: app.icon, source: .document,
+                                          customSymbol: app.customSymbol, accent: app.accent)
                     try await library.install(copy, from: app.file)
                 } else {
                     let tmp = URL.temporaryDirectory.appending(path: UUID().uuidString + ".rela")

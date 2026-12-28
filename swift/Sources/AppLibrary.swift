@@ -26,16 +26,20 @@ enum AppIcon: String, Codable, CaseIterable {
     var description: String {
         switch self {
         case .notes: "Capture ideas and observations"
-        case .tasks: "Track status and deadlines"
+        case .tasks: "Plan projects, tasks and deadlines"
         case .recipes: "Collect ingredients and instructions"
-        case .contacts: "Keep names, emails and numbers"
-        case .inventory: "Track belongings and locations"
+        case .contacts: "Keep in touch and plan follow-ups"
+        case .inventory: "Track belongings and warranties"
         case .document: "Install a copy of a .rela file"
         case .remote: "Use an existing online app"
         }
     }
 
     static let templates: [Self] = [.notes, .tasks, .recipes, .contacts, .inventory]
+}
+
+enum AppAccent: String, Codable, CaseIterable {
+    case red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown
 }
 
 struct LibraryApp: Identifiable, Codable, Equatable {
@@ -47,6 +51,9 @@ struct LibraryApp: Identifiable, Codable, Equatable {
     var endpoint: URL?
     var legacyToken = false
     var hidden = false
+    var customSymbol: String?
+    var accent: AppAccent?
+    var symbol: String { customSymbol ?? icon.symbol }
 
     var folder: URL { URL.applicationSupportDirectory.appending(path: "Sail/Apps/" + id.uuidString) }
     var file: URL { folder.appending(path: "App.rela") }
@@ -125,7 +132,7 @@ final class AppLibrary {
         return name
     }
 
-    func install(_ app: LibraryApp, template: AppIcon? = nil, from file: URL? = nil) async throws {
+    func install(_ app: LibraryApp, template: AppIcon? = nil, example: Bool = false, from file: URL? = nil) async throws {
         guard app.source == .document, !entries.contains(where: { $0.id == app.id }) else {
             throw WorkspaceError(message: "Choose a new app.")
         }
@@ -154,6 +161,7 @@ final class AppLibrary {
                 } else if let template {
                     try DocumentCommand(op: "create", path: app.file.path(percentEncoded: false),
                                         template: template.rawValue).run()
+                    if template == .tasks, example { try await addExampleProject(to: app.file) }
                 }
                 try DocumentCommand(op: "inspect", path: app.file.path(percentEncoded: false)).run()
             } catch {

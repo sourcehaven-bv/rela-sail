@@ -1,5 +1,6 @@
 #if PERSONAL
 import Foundation
+import AppKit
 import Halyard
 import HalyardComponents
 import HalyardUI
@@ -19,22 +20,117 @@ import Testing
         let client = try HalyardClient(base: base, caps: Renderers.components().caps)
         let shell = try await client.shell()
         #expect(shell.home == "/s/main/list/" + key)
+        let menu = try await client.page("/s/main/_side")
+        let ids = Set(menu.blocks.map { $0.id.string })
+        #expect(ids.isDisjoint(with: ["spaces", "analysis", "settings", "remotes", "me"]))
         let list = try await client.page(try #require(shell.home))
         #expect(list.title == key.capitalized)
+        var projectID: String?
+        if key == "tasks" {
+            let path = "/s/main/form/project"
+            let project = try await client.page(path)
+            var create = Submit(path: path, position: project.position, action: "save")
+            create.subject = "form:save"
+            create.values = ["p:title": .string("Spring launch"), "p:start": .string("2027-05-01"),
+                             "p:deadline": .string("2027-05-15")]
+            let saved = try await client.submit(create)
+            #expect(saved.outcome == "stored")
+            let projects = try await client.page("/s/main/list/projects")
+            projectID = try #require(projects.blocks.first { $0.label == "Spring launch" }?.id.string)
+        }
         let form = try await client.page("/s/main/form/entry")
+        let inputs = form.blocks.filter { $0.type == Baseline.InputV1.typeName }.compactMap { Baseline.InputV1.decode($0.props) }
+        let body = try #require(inputs.first { $0.name == "content" })
+        #expect(body.input == "longtext" && body.format == "markdown")
         var submit = Submit(path: "/s/main/form/entry", position: form.position, action: "save")
         submit.subject = "form:save"
         submit.values = ["p:title": .string("First " + key)]
+        submit.values?["content"] = .string("## Details\n\n**Saved**")
+        switch key {
+        case "tasks":
+            let project = try #require(inputs.first { $0.input == "relation" })
+            let id = try #require(projectID)
+            submit.values?[project.name] = .string("project:" + id)
+            submit.values?["p:start"] = .string("2027-05-05")
+            let status = try #require(inputs.first { $0.name == "p:status" })
+            #expect(status.input == "choice" && status.value == "todo")
+            #expect(status.choices.map(\.value) == ["todo", "in_progress", "done"])
+            #expect(inputs.contains { $0.name == "p:deadline" && $0.input == "date" })
+            submit.values?["p:status"] = .string("in_progress")
+            submit.values?["p:deadline"] = .string("2027-05-10")
+        case "notes":
+            #expect(inputs.contains { $0.name == "p:pinned" && $0.input == "boolean" })
+            submit.values?["p:pinned"] = .bool(true)
+            submit.values?["p:topic"] = .string("Ideas")
+        case "recipes":
+            #expect(inputs.contains { $0.name == "p:ingredients" && $0.input == "longtext" })
+            #expect(inputs.filter { $0.input == "number" }.count == 2)
+            submit.values?["p:ingredients"] = .string("Flour\nWater")
+            submit.values?["p:servings"] = .number(2)
+            submit.values?["p:minutes"] = .number(30)
+        case "inventory":
+            #expect(inputs.contains { $0.name == "p:purchased" && $0.input == "date" })
+            #expect(inputs.contains { $0.name == "p:quantity" && $0.input == "number" && $0.value == "1" })
+            submit.values?["p:quantity"] = .number(4)
+            submit.values?["p:location"] = .string("Garage")
+        case "contacts":
+            #expect(inputs.contains { $0.name == "p:birthday" && $0.input == "date" })
+            var invalid = submit
+            invalid.values?["p:email"] = .string("not-an-address")
+            let rejection = try await client.submit(invalid)
+            #expect(rejection.outcome == "refused")
+            submit.values?["p:email"] = .string("test@example.com")
+            submit.values?["p:phone"] = .string("+31 06 0012")
+        default: break
+        }
         let outcome = try await client.submit(submit)
+        if key == "tasks" {
+            let board = try await client.page("/s/main/kanban/board")
+            #expect(board.title == "Board")
+            let projects = try await client.page("/s/main/list/projects")
+            #expect(projects.title == "Projects")
+            let timeline = try await client.page("/s/main/gantt/plan")
+            #expect(timeline.title == "Timeline")
+            let plan = String(decoding: try JSONEncoder().encode(timeline), as: UTF8.self)
+            #expect(plan.contains("Spring launch") && plan.contains("First tasks"))
+            let calendar = try await client.page("/s/main/calendar/deadlines")
+            #expect(calendar.title == "Due dates")
+        } else if key == "recipes" {
+            let cookbook = try await client.page("/s/main/kanban/cookbook")
+            #expect(cookbook.title == "Cookbook")
+        } else if key == "notes" {
+            let pinned = try await client.page("/s/main/list/pinned")
+            #expect(pinned.blocks.contains { $0.label == "First notes" })
+        } else {
+            let schedule = try await client.page("/s/main/calendar/schedule")
+            #expect(schedule.title == (key == "contacts" ? "Follow-ups" : "Warranties"))
+        }
         #expect(outcome.outcome == "stored")
         let updated = try await client.page(try #require(shell.home))
         let data = try JSONEncoder().encode(updated)
         #expect(String(decoding: data, as: UTF8.self).contains("First " + key))
+        if key == "tasks" {
+            let row = try #require(updated.blocks.last)
+            let detail = try await client.page("/s/main/entity/task/" + row.id.string + "?panel=1")
+            let header = try #require(detail.blocks.first)
+            #expect(header.label == "First tasks")
+            let panel = String(decoding: try JSONEncoder().encode(detail), as: UTF8.self)
+            #expect(panel.contains("Spring launch"))
+            #expect(!panel.contains("part_of"))
+            let record = try #require(Components.RecordV1.decode(header.props))
+            #expect(!record.fields.contains { $0.field == "_kind" })
+        }
         try await DocumentCommand(op: "close", session: session).execute()
         try await DocumentCommand(op: "open", path: path, session: session).execute()
         let reopened = try await client.page(try #require(shell.home))
         let persisted = try JSONEncoder().encode(reopened)
         #expect(String(decoding: persisted, as: UTF8.self).contains("First " + key))
+        let open = try #require(reopened.actions?.first { $0.id.string == "open" }?.to)
+        let id = try #require(reopened.blocks.last?.id.string)
+        let detail = try await client.page(open.replacingOccurrences(of: "{id}", with: id))
+        let bodyBlock = try #require(detail.blocks.first { $0.id.string == "body" })
+        let text = try #require(Components.TextV1.decode(bodyBlock.props))
+        #expect(text.markdown.contains("**Saved**"))
     }
 }
 
@@ -56,7 +152,7 @@ import Testing
         try? FileManager.default.removeItem(at: local.folder)
         try? FileManager.default.removeItem(at: copy.folder)
     }
-    try await library.install(local, template: .tasks)
+    try await library.install(local, template: .tasks, example: true)
     try await library.install(copy, from: local.file)
     #expect(local.file != copy.file)
     #expect(FileManager.default.contentsEqual(atPath: local.file.path, andPath: copy.file.path))
@@ -64,6 +160,8 @@ import Testing
     library.remember(local.id)
     func reload() -> AppLibrary { AppLibrary(defaults: defaults, legacyServer: nil, personalExists: false) }
     #expect(reload().last == local.id)
+    local.customSymbol = "sailboat.fill"
+    local.accent = .indigo
     local.hidden = true
     library.store(local)
     #expect(reload().last == nil)
@@ -72,6 +170,14 @@ import Testing
     library.store(local)
     #expect(reload().apps.count == 4)
     #expect(reload().last == nil)
+}
+
+@Test @MainActor func librarySymbols() {
+    for group in AppearancePicker.groups {
+        for symbol in group.1.split(separator: " ") {
+            #expect(NSImage(systemSymbolName: String(symbol), accessibilityDescription: nil) != nil, "Missing symbol \(symbol)")
+        }
+    }
 }
 
 @Test func rejectUnsafeAddresses() {

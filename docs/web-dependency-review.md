@@ -135,3 +135,37 @@ another origin without asking.
 All tests passed at the pinned commits: `go/client/tui`, `go/tuilens`, Halyard
 for Swift (209 at `a7488967`, 210 at `d4e3db73`) and Halyard Components for
 Swift (177 at both).
+
+## Review for the move to upstream main
+
+This covers the web, Go and terminal pins. Both commits are on upstream main,
+so the pinned Halyard code no longer sits on a side branch. The Swift pins did
+not change.
+
+- Halyard, [8a6a1981 to 61c752b1](https://github.com/vloothuis-lieuwes/halyard/compare/8a6a198181a975c4f9ff9832cb7f0d4e23e406bb...61c752b1f6f39d58b3181107b493dcdf19a3a154).
+  Only the Lit client changed.
+- Halyard Components, [d915689c to 9b305261](https://github.com/vloothuis-lieuwes/halyard-components/compare/d915689c1a4cfd08f74024cdfd5c624182283752...9b30526111ff528e1670b19f6335dcb3efae8e1d).
+
+Claude Code read the changed web source and styles, and the changed Go source
+in Halyard Components. It did not review the tests, demo files or Swift source.
+The four upstream PRs
+([Halyard 204](https://github.com/vloothuis-lieuwes/halyard/pull/204) and
+Halyard Components
+[153](https://github.com/vloothuis-lieuwes/halyard-components/pull/153),
+[155](https://github.com/vloothuis-lieuwes/halyard-components/pull/155) and
+[157](https://github.com/vloothuis-lieuwes/halyard-components/pull/157)) have no
+recorded review. Approval of the Sail PR that adds this section, by someone
+other than the author, is the independent review.
+
+- A menu page can ask for a bar at the top of the window. Sail does not ask for
+  it and keeps the sidebar.
+- An app can set more theme variables. Sail sets none of the new ones, so
+  their fallbacks apply, which keep the current look.
+- A new command generates brand themes. Sail does not build it. Its colour code
+  is in a package that the terminal client uses, but Sail does not call it.
+- The added web code makes no network requests, stores nothing in the browser
+  and inserts no raw HTML.
+- No third-party dependency or install script changed.
+
+All tests passed at the pinned commits: Halyard Lit (336), Halyard Components
+web (1,239), and the Go and terminal tests of both.

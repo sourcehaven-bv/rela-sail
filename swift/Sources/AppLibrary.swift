@@ -1,0 +1,167 @@
+#if PERSONAL
+import Foundation
+import HalyardSettings
+import Observation
+import UniformTypeIdentifiers
+
+extension UTType {
+    static let relaDocument = UTType(importedAs: "com.sourcehaven.rela.document", conformingTo: .data)
+}
+
+enum AppIcon: String, Codable, CaseIterable {
+    case notes, tasks, recipes, contacts, inventory, document, remote
+
+    var symbol: String {
+        switch self {
+        case .notes: "note.text"
+        case .tasks: "checklist"
+        case .recipes: "fork.knife"
+        case .contacts: "person.2.fill"
+        case .inventory: "shippingbox.fill"
+        case .document: "square.grid.2x2.fill"
+        case .remote: "building.2.fill"
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .notes: "Capture ideas and observations"
+        case .tasks: "Track status and deadlines"
+        case .recipes: "Collect ingredients and instructions"
+        case .contacts: "Keep names, emails and numbers"
+        case .inventory: "Track belongings and locations"
+        case .document: "Install a copy of a .rela file"
+        case .remote: "Use an existing online app"
+        }
+    }
+
+    static let templates: [Self] = [.notes, .tasks, .recipes, .contacts, .inventory]
+}
+
+struct LibraryApp: Identifiable, Codable, Equatable {
+    enum Source: String, Codable { case document, personal, remote }
+    var id = UUID()
+    var name: String
+    var icon: AppIcon
+    let source: Source
+    var endpoint: URL?
+    var legacyToken = false
+    var hidden = false
+
+    var folder: URL { URL.applicationSupportDirectory.appending(path: "Sail/Apps/" + id.uuidString) }
+    var file: URL { folder.appending(path: "App.rela") }
+    var keychain: KeychainStore {
+        KeychainStore(service: "com.sourcehaven.sail.token" + (legacyToken ? "" : "." + id.uuidString))
+    }
+
+    static func server(_ address: String) throws -> URL {
+        guard let raw = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
+              allowedServer(raw), let endpoint = SailConnection.endpoint(raw),
+              allowedServer(endpoint), endpoint.host?.lowercased().hasSuffix(".sail.invalid") == false else {
+            throw WorkspaceError(message: "Use an HTTPS address without credentials or a query. HTTP is available on localhost.")
+        }
+        return endpoint
+    }
+}
+
+@MainActor @Observable
+final class AppLibrary {
+    private let defaults: UserDefaults
+    private let key = "appLibrary.v1"
+    private(set) var entries: [LibraryApp] = []
+    private(set) var last: UUID?
+    private(set) var loadError: String?
+    var apps: [LibraryApp] { entries.filter { !$0.hidden } }
+    var hidden: [LibraryApp] { entries.filter(\.hidden) }
+    var hasPersonal: Bool { entries.contains { $0.source == .personal } }
+
+    init(defaults: UserDefaults = .standard, legacyServer: URL?, personalExists: Bool) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: key) {
+            do {
+                entries = try JSONDecoder().decode([LibraryApp].self, from: data)
+                if let id = defaults.string(forKey: "lastSailApp") { last = UUID(uuidString: id) }
+            } catch {
+                loadError = "Sail could not read your app library. Your documents are still on this device."
+            }
+            return
+        }
+        if let server = legacyServer, let url = try? LibraryApp.server(server.absoluteString) {
+            entries.append(LibraryApp(name: url.host ?? "Remote", icon: .remote, source: .remote,
+                                      endpoint: url, legacyToken: true))
+        }
+        if personalExists {
+            entries.append(LibraryApp(name: "Personal notes", icon: .notes, source: .personal))
+        }
+        remember(defaults.bool(forKey: "personalWorkspace") ? apps.last?.id : apps.first?.id)
+        persist()
+    }
+
+    func remember(_ id: UUID?) {
+        last = id
+        defaults.set(id?.uuidString ?? "library", forKey: "lastSailApp")
+    }
+
+    private func persist() {
+        guard loadError == nil else { return }
+        do { defaults.set(try JSONEncoder().encode(entries), forKey: key) }
+        catch { loadError = error.localizedDescription }
+    }
+
+    func store(_ app: LibraryApp) {
+        if let index = entries.firstIndex(where: { $0.id == app.id }) { entries[index] = app }
+        else { entries.append(app) }
+        if app.hidden && last == app.id { remember(nil) }
+        persist()
+    }
+
+    func uniqueName(_ base: String) -> String {
+        var name = base
+        var n = 2
+        while entries.contains(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) {
+            name = "\(base) \(n)"
+            n += 1
+        }
+        return name
+    }
+
+    func install(_ app: LibraryApp, template: AppIcon? = nil, from file: URL? = nil) async throws {
+        guard app.source == .document, !entries.contains(where: { $0.id == app.id }) else {
+            throw WorkspaceError(message: "Choose a new app.")
+        }
+        try await Task.detached {
+            let fm = FileManager.default
+            try fm.createDirectory(at: app.folder.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.createDirectory(at: app.folder, withIntermediateDirectories: false)
+            do {
+                if let file {
+                    let access = file.startAccessingSecurityScopedResource()
+                    defer { if access { file.stopAccessingSecurityScopedResource() } }
+                    var coordinationError: NSError?
+                    var copyError: Error?
+                    NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: &coordinationError) { url in
+                        do {
+                            guard url.pathExtension.lowercased() == "rela",
+                                  try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]).isRegularFile == true,
+                                  try url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else {
+                                throw WorkspaceError(message: "Choose a .rela document.")
+                            }
+                            try DocumentCommand(op: "copy", path: url.path(percentEncoded: false),
+                                                destination: app.file.path(percentEncoded: false)).run()
+                        } catch { copyError = error }
+                    }
+                    if let error = coordinationError ?? copyError { throw error }
+                } else if let template {
+                    try DocumentCommand(op: "create", path: app.file.path(percentEncoded: false),
+                                        template: template.rawValue).run()
+                }
+                try DocumentCommand(op: "inspect", path: app.file.path(percentEncoded: false)).run()
+            } catch {
+                try? fm.removeItem(at: app.folder)
+                throw error
+            }
+        }.value
+        store(app)
+    }
+}
+#endif

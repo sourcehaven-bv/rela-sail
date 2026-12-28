@@ -5,6 +5,23 @@ import SwiftUI
 
 @main
 struct SailApp: App {
+    #if PERSONAL
+    @State private var library = AppLibrary(
+        legacyServer: ServerSettings(keychain: KeychainStore(service: "com.sourcehaven.sail.token"),
+                                     endpoint: SailConnection.endpoint).server,
+        personalExists: FileManager.default.fileExists(atPath: URL.applicationSupportDirectory
+            .appending(path: "Sail/Personal/Personal.rela").path(percentEncoded: false)))
+
+    var body: some Scene {
+        WindowGroup(for: UUID.self) { $requested in
+            LibraryWindow(library: library, requested: requested)
+                #if SAIL_CLOUD
+                .task { await PersonalWorkspace.shared.restore() }
+                #endif
+        }
+        .defaultSize(width: 1280, height: 900)
+    }
+    #else
     @State private var settings = ServerSettings(
         keychain: KeychainStore(service: "com.sourcehaven.sail.token"),
         prompt: "https://sail.example.com",
@@ -14,9 +31,6 @@ struct SailApp: App {
         WindowGroup {
             SailWindow(settings: settings)
                 .id(settings.revision)
-                #if SAIL_CLOUD
-                .task { await PersonalWorkspace.shared.restore() }
-                #endif
         }
         .defaultSize(width: 1280, height: 900)
         #if os(macOS)
@@ -25,13 +39,12 @@ struct SailApp: App {
         }
         #endif
     }
+    #endif
 }
 
+#if !PERSONAL
 private struct SailWindow: View {
     let settings: ServerSettings
-    #if PERSONAL
-    @AppStorage("personalWorkspace") private var personal = false
-    #endif
     @State private var editing = false
     @State private var requested: String?
     @State private var start: String?
@@ -39,24 +52,13 @@ private struct SailWindow: View {
 
     var body: some View {
         Group {
-            #if PERSONAL
-            if personal {
-                PersonalView { personal = false }
-            } else {
-                serverView
-            }
-            #else
             serverView
-            #endif
         }
         .sheet(isPresented: $editing) {
             NavigationStack {
                 SettingsView(settings: settings)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) { Button("Done") { editing = false } }
-                        #if PERSONAL
-                        ToolbarItem { Button("Personal notes") { editing = false; personal = true } }
-                        #endif
                     }
             }
             #if os(macOS)
@@ -64,9 +66,6 @@ private struct SailWindow: View {
             #endif
         }
         .onOpenURL { url in
-            #if PERSONAL
-            guard !personal else { return }
-            #endif
             if settings.server != nil { requested = SailConnection.page(url) }
         }
         .alert("Open link in Sail?", isPresented: Binding(
@@ -90,13 +89,10 @@ private struct SailWindow: View {
             NavigationStack {
                 VStack {
                     Label("Sail", systemImage: "sailboat.fill").font(.largeTitle.bold())
-                    #if PERSONAL
-                    Button("Open personal notes", systemImage: "note.text") { personal = true }
-                        .buttonStyle(.borderedProminent)
-                    #endif
                     SettingsView(settings: settings)
                 }.padding(.top)
             }
         }
     }
 }
+#endif

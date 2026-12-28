@@ -8,7 +8,7 @@ struct PersonalView: View {
     @State private var query = ""
     @State private var archived = false
     @State private var confirmSync = false
-    let leave: () -> Void
+
 
     private var visible: [PersonalNote] {
         workspace.notes.filter { note in
@@ -53,9 +53,8 @@ struct PersonalView: View {
                 }
             }
             .searchable(text: $query, prompt: "Search notes")
-            .navigationTitle("Personal")
+            .navigationTitle(archived ? "Archive" : "Notes")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Server", action: leave) }
                 ToolbarItem {
                     Menu {
                         Toggle("Show archive", isOn: $archived)

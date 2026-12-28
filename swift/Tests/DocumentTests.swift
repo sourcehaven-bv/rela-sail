@@ -28,7 +28,13 @@ import Testing
         let outcome = try await client.submit(submit)
         #expect(outcome.outcome == "stored")
         let updated = try await client.page(try #require(shell.home))
-        #expect(updated != list)
+        let data = try JSONEncoder().encode(updated)
+        #expect(String(decoding: data, as: UTF8.self).contains("First " + key))
+        try await DocumentCommand(op: "close", session: session).execute()
+        try await DocumentCommand(op: "open", path: path, session: session).execute()
+        let reopened = try await client.page(try #require(shell.home))
+        let persisted = try JSONEncoder().encode(reopened)
+        #expect(String(decoding: persisted, as: UTF8.self).contains("First " + key))
     }
 }
 

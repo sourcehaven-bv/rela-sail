@@ -30,6 +30,9 @@ targets:
     info:
       properties:
         LSSupportsOpeningDocumentsInPlace: false
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations: {}
   SailTests:
     sources:
       - Sources/Personal.swift

@@ -1,0 +1,19 @@
+include: [personal.yml]
+settings:
+  base:
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: "${SAIL_DEVELOPMENT_TEAM}"
+targets:
+  Sail-iOS:
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: iOS.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SAIL_CLOUD"
+    info:
+      properties:
+        UIBackgroundModes: [remote-notification]
+  Sail-macOS:
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: macOS.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SAIL_CLOUD"

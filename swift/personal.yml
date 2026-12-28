@@ -1,0 +1,12 @@
+include: [project.yml]
+settings:
+  base:
+    ARCHS: arm64
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) PERSONAL"
+    SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/.build/core/$(PLATFORM_NAME)/libsail.h"
+    OTHER_LDFLAGS: ["$(inherited)", "$(SRCROOT)/.build/core/$(PLATFORM_NAME)/libsail.a", "-framework", "Security", "-framework", "CoreFoundation", "-framework", "Foundation", "-lresolv"]
+targets:
+  SailTests:
+    sources:
+      - Sources/Personal.swift
+      - Sources/NoteRecord.swift

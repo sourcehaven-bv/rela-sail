@@ -14,7 +14,7 @@ if [[ ! -d "$dir/swift" ]]; then
   git -C "$tmp" checkout --quiet "$revision" -- swift
   mv "$tmp" "$dir"
 fi
-COMPONENTS_PATH="$dir/swift" xcodegen generate
+COMPONENTS_PATH="$dir/swift" xcodegen generate --spec "${1:-project.yml}"
 pins=Sail.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
 mkdir -p "$pins"
 cp Package.resolved "$pins/"

@@ -212,6 +212,10 @@ Older builds predating this check cannot display the upgrade prompt.
 
 ## iPhone, iPad and Mac
 
+The [personal workspace preview](swift/README.md#personal-workspace-preview)
+adds offline notes and optional private iCloud sync to the Swift app.
+It requires a local rela checkout with the replica package.
+
 Install Xcode and XcodeGen, then run `just swift-project` and open
 `swift/Sail.xcodeproj`. Choose Sail-iOS or Sail-macOS. The command-line
 builds are `just build-ios` (simulator) and `just build-macos`. Device and

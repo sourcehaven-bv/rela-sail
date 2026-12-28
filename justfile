@@ -72,3 +72,16 @@ package-desktop: build-desktop
 
 test-desktop:
     {{if os() == "macos" { "CGO_LDFLAGS='-framework UniformTypeIdentifiers' MACOSX_DEPLOYMENT_TARGET=14.0" } else { "" }}} go test -tags desktop,sqlite ./cmd/rela-sail-desktop
+
+# Personal workspaces use the local rela checkout until pkg/replica is released.
+personal-project mode="personal":
+    ./swift/build-core.sh macosx
+    ./swift/build-core.sh iphonesimulator
+    ./swift/build-core.sh iphoneos
+    ./swift/generate.sh "{{mode}}.yml"
+
+check-personal:
+    go test -tags sailapple,sqlite ./cmd/sail-apple github.com/Sourcehaven-BV/rela/pkg/replica
+    ./swift/build-core.sh macosx
+    ./swift/generate.sh personal.yml
+    cd swift && xcodebuild -quiet -project Sail.xcodeproj -scheme SailTests -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/Xcode test

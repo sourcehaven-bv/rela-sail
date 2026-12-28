@@ -212,9 +212,9 @@ Older builds predating this check cannot display the upgrade prompt.
 
 ## iPhone, iPad and Mac
 
-The [personal workspace preview](swift/README.md#personal-workspace-preview)
-adds offline notes and optional private iCloud sync to the Swift app.
-It requires a local rela checkout with the replica package.
+The [app library preview](swift/README.md#sail-app-library-preview) adds
+local `.rela` apps, multiple server connections and optional private
+iCloud Notes. Run `just personal-project` for the embedded build.
 
 Install Xcode and XcodeGen, then run `just swift-project` and open
 `swift/Sail.xcodeproj`. Choose Sail-iOS or Sail-macOS. The command-line

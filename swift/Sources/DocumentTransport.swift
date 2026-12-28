@@ -62,7 +62,7 @@ final class SailDocumentProtocol: URLProtocol, @unchecked Sendable {
 
     override func stopLoading() {
         lock.withLock { stopped = true }
-        cancelRequest()
+        DispatchQueue.global(qos: .userInitiated).async { self.cancelRequest() }
     }
 
     private func cancelRequest() {

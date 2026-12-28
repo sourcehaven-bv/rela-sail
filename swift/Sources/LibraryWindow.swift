@@ -323,7 +323,8 @@ private struct DocumentHost: View {
                 try Task.checkCancellation()
                 base = URL(string: "https://\(id).sail.invalid/api/halyard")
                 defer { base = nil }
-                while !Task.isCancelled { try await Task.sleep(for: .seconds(3600)) }
+                // Keep this window’s handle alive until SwiftUI cancels its task.
+                for await _ in AsyncStream<Void>(bufferingPolicy: .bufferingNewest(1), { _ in }) {}
             } catch is CancellationError {} catch { problem = error.localizedDescription }
         }
     }

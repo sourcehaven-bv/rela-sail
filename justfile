@@ -73,7 +73,7 @@ package-desktop: build-desktop
 test-desktop:
     {{if os() == "macos" { "CGO_LDFLAGS='-framework UniformTypeIdentifiers' MACOSX_DEPLOYMENT_TARGET=14.0" } else { "" }}} go test -tags desktop,sqlite ./cmd/rela-sail-desktop
 
-# Personal workspaces use the local rela checkout until pkg/replica is released.
+# Embedded app library with optional CloudKit support on Apple silicon.
 personal-project mode="personal":
     ./swift/build-core.sh macosx
     ./swift/build-core.sh iphonesimulator

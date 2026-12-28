@@ -63,12 +63,41 @@ func createDocument(path, key string) error {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	schema := fmt.Sprintf("version: \"1.0\"\nentities:\n  %s:\n    label: %s\n    id_type: short\n    id_prefix: %s-\n    properties:\n      title: {type: string, required: true}\n", t.kind, strings.TrimSuffix(t.title, "s"), strings.ToUpper(t.kind[:3]))
-	config := fmt.Sprintf("app: {name: %s}\nlists:\n  %s:\n    title: %s\n    entity_type: %s\n    create_form: entry\n    columns: [{property: title}]\nforms:\n  entry:\n    title: %s\n    entity_type: %s\n    fields:\n      - property: title\n", t.title, key, t.title, t.kind, strings.TrimSuffix(t.title, "s"), t.kind)
+	schema := fmt.Sprintf(`version: "1.0"
+entities:
+  %s:
+    label: %s
+    id_type: short
+    id_prefix: %s-
+    properties:
+      title: {type: string, required: true}
+`, t.kind, strings.TrimSuffix(t.title, "s"), strings.ToUpper(t.kind[:3]))
+	config := fmt.Sprintf(`app: {name: %s}
+lists:
+  %s:
+    title: %s
+    entity_type: %s
+    create_form: entry
+    columns: [{property: title}]
+forms:
+  entry:
+    title: %s
+    entity_type: %s
+    fields:
+      - property: title
+`, t.title, key, t.title, t.kind, strings.TrimSuffix(t.title, "s"), t.kind)
 	for _, field := range strings.Split(t.additional, ",") {
 		schema += "      " + field + ": {type: string}\n"
 		config += "      - property: " + field + "\n"
 	}
+	config += fmt.Sprintf(`spaces:
+  - id: main
+    label: %s
+    home: {list: %s}
+    navigation:
+      - {label: %s, list: %s}
+      - {label: New %s, form: entry}
+`, t.title, key, t.title, key, t.kind)
 	for name, data := range map[string]string{"app.yaml": config, "schema.yaml": schema} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
 			return err
@@ -80,6 +109,7 @@ func createDocument(path, key string) error {
 type documentSession struct {
 	path    string
 	project *localproject.Project
+	active  *sync.WaitGroup
 }
 
 var documents = struct {
@@ -128,9 +158,9 @@ func (r *documentResponse) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-func startDocumentRequest(p *localproject.Project, c documentCommand) error {
+func startDocumentRequest(session documentSession, c documentCommand) error {
 	u, err := url.ParseRequestURI(c.Route)
-	if err != nil || u.IsAbs() || !strings.HasPrefix(u.Path, halyardui.Prefix+"/") || strings.Contains(u.Path, "..") || (c.Method != "GET" && c.Method != "POST") {
+	if err != nil || u.IsAbs() || !strings.HasPrefix(u.Path, halyardui.Prefix+"/") || (strings.Contains(u.Path, "..") || strings.Contains(u.Path, "\\")) || (c.Method != "GET" && c.Method != "POST") {
 		return errors.New("invalid local route")
 	}
 	if c.Request == "" || documents.requests[c.Request] != nil {
@@ -151,11 +181,11 @@ func startDocumentRequest(p *localproject.Project, c documentCommand) error {
 	ctx, cancel := context.WithCancel(req.Context())
 	w := &documentResponse{session: c.Session, ctx: ctx, cancel: cancel, parts: make(chan documentReply, 4), header: make(http.Header)}
 	documents.requests[c.Request] = w
-	go func() {
+	session.active.Go(func() {
 		defer close(w.parts)
-		p.ServeHTTP(w, req.WithContext(ctx))
+		session.project.ServeHTTP(w, req.WithContext(ctx))
 		w.Flush()
-	}()
+	})
 	return nil
 }
 
@@ -236,7 +266,7 @@ func handleDocument(c documentCommand) (documentReply, error) {
 		if err != nil {
 			return empty, err
 		}
-		documents.open[c.Session] = documentSession{c.Path, p}
+		documents.open[c.Session] = documentSession{c.Path, p, new(sync.WaitGroup)}
 	case "close":
 		session := documents.open[c.Session]
 		delete(documents.open, c.Session)
@@ -254,13 +284,15 @@ func handleDocument(c documentCommand) (documentReply, error) {
 				return empty, nil
 			}
 		}
+		// A canceled request can still be unwinding a database operation.
+		session.active.Wait()
 		return empty, session.project.Close()
 	case "start":
 		session := documents.open[c.Session]
 		if session.project == nil {
 			return empty, errors.New("app closed")
 		}
-		return empty, startDocumentRequest(session.project, c)
+		return empty, startDocumentRequest(session, c)
 	case "cancel":
 		if r := documents.requests[c.Request]; r != nil && r.session == c.Session {
 			r.cancel()

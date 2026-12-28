@@ -26,3 +26,10 @@ the request and the evidence for its current status.
 | 19 | Avoid a placeholder unknown user in the menu. | Local document menus skip the server account section. |
 | 20 | Remove the arbitrary teal Add app button. | Removed the explicit tint. |
 | 21 | Add projects to Tasks and show relationships and alternative views across starters without excessive setup. | Tested project links and the timeline, boards, calendars and pinned notes. Added an opt-in example project. |
+| 22 | Does the New task sheet follow iOS conventions for Close, Create and Create and add another? | Create sheets use inline titles, Cancel and confirmation icons, required-input validation, a repeat toggle and discard confirmation. |
+| 23 | Free space for the title on narrow list screens. | New uses a plus. Sort, filter and Select move to the overflow menu on phones. |
+| 24 | Reclaim the switcher's extra row on iPhone. | Menu hosts the switcher. The first tab displays the current app. |
+| 25 | Hide blank dates such as Target date – in compact rows. | Compact rows omit empty field values. |
+| 26 | Description should edit the entity body with full Buttermilk support. | The content body uses Buttermilk with a visible formatting toolbar. |
+| 27 | Calendar title overlaps period controls, cramped navigation and hidden last week. | Calendar has an inline title, shorter arrows, a controls popover and scrollable weeks. |
+| 28 | Home shows Search while Home is selected. | Route Menu search to the Search tab. Verified returning to Recipes from Search on iPhone. |

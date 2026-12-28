@@ -135,7 +135,7 @@ struct LibraryWindow: View {
         case .remote:
             if let server = app.endpoint {
                 HalyardApp(server: server, renderers: .components(), token: tokenProvider(app.keychain, server: server),
-                           settings: { setup = .edit(app) }, start: start)
+                           start: start)
                     .environment(\.recordKeysVisible, false)
             }
         }
@@ -152,25 +152,20 @@ struct LibraryWindow: View {
                     }
                     Divider()
                 }
-                Button("All apps", systemImage: "square.grid.2x2") { show(nil) }
+                Button("My apps", systemImage: "square.grid.2x2") { show(nil) }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
-                Button("Add app", systemImage: "plus") { setup = .add }
-                Button("App settings", systemImage: "gearshape") { setup = .edit(app) }
             } label: {
                 HStack(spacing: 9) {
                     app.icon.tile(27)
                     Text(app.name).font(.headline).lineLimit(1)
                     Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(.secondary)
-                }.contentShape(Rectangle())
+                }.frame(minHeight: 44).contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize(horizontal: false, vertical: true)
             .tint(.primary)
             Spacer()
-            Button { show(nil) } label: {
-                Image(systemName: "square.grid.2x2").font(.body.weight(.medium)).frame(width: 44, height: 44)
-            }.buttonStyle(.plain).accessibilityLabel("All apps").help("All apps")
         }
-        .padding(.leading, 16).padding(.trailing, 6)
+        .padding(.horizontal, 16)
         .background(.bar)
     }
 

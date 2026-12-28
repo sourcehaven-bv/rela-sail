@@ -40,8 +40,9 @@ On first launch choose one of three ways to add an app.
 - **Connect to a server** saves a remote app. Use HTTPS or loopback HTTP.
   Each entry has its own Keychain token. Remote records stay on the server.
 
-Use the app name to switch, or the grid button for **My apps**. Sail
-remembers the last app or the library if you returned there. Previous
+Use the app name to switch apps or open **My apps** (Shift-Command-L).
+Choose **Add app** in the header or **App settings** from the ellipsis
+on a tile. Sail remembers the last app or the library if you returned there. Previous
 server and Personal settings are picked up on first launch. The library
 menu on each tile lets you change its name or icon, hide and restore it,
 or open another window on supported devices. Hiding keeps the data and

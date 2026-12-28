@@ -37,7 +37,8 @@ attachments or relations, share notes, or replicate a Sail server.
 ### Build
 
 From the repository root, use a sibling rela checkout containing
-`pkg/replica`. The current module pin predates that package. If there is no
+`pkg/replica` and the local version-tag API in `pkg/relaapp` and
+`pkg/localbackend`. The current module pin predates these changes. If there is no
 `go.work`, run `go work init . ../rela`. Use Go 1.27.5, Xcode and XcodeGen.
 
 ```sh
@@ -101,10 +102,23 @@ CKSyncEngine without the simulator polling fallback.
 The app keeps `Sail/Personal/Personal.rela` in Application Support. Only
 the embedded Go runtime opens the document. Requests run through the
 existing in-process local project handler. No listening socket is opened.
-A single note write includes both the fields and a checkpoint with the
-last remote snapshot, archived CloudKit system fields and conflict names.
-These checkpoints stay local. The CloudKit payload contains only the three
-user fields. Each record uses a stable note ID in the private PersonalV1 zone.
+Sail pins a local rela revision with the per-note tag `sync/cloudkit`.
+The checkpoint stores a fingerprint of that revision's user fields and
+the CloudKit system fields needed for conditional writes. Local edits leave
+the tag in place. To reconstruct the last remote state, Sail reads the
+tagged revision and applies any differing remote fields stored in the
+checkpoint. These differences can occur during concurrent edits, partial
+merges and conflicts. A fully synced note has no such differences.
+Only the three user fields go to CloudKit, under a stable note ID in the
+private PersonalV1 zone. Each device keeps its own history.
+
+Opening an older workspace converts embedded base snapshots one note at a
+time. Keep a backup before upgrading and use the new client for that local
+document afterwards. Previous history entries are retained. The field and
+checkpoint write precedes the tag move. If interrupted, Sail can finish
+tagging on the next read when the current fields match the fingerprint.
+If neither the tag nor the live note matches, Sail reports an error instead
+of guessing a merge base. Normal history purges protect tagged revisions.
 
 Swift persists the CKSyncEngine cursor separately in `engine.json` and
 reconstructs pending uploads from the document on open. The provider

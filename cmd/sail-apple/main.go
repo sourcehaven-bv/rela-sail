@@ -128,47 +128,36 @@ func request(p *localproject.Project, method, path string, body, output any) err
 	return nil
 }
 
-func decodeNote(row v1.Entity) (note, error) {
-	n := note{ID: row.ID, Fields: replica.Fields{}}
-	for _, k := range []string{"title", "text", "archive"} {
-		n.Fields[k], _ = row.Properties[k].(string)
-	}
-	if raw, _ := row.Properties["checkpoint"].(string); raw != "" {
-		if err := json.Unmarshal([]byte(raw), &n.State); err != nil {
-			return note{}, err
-		}
-	}
-	n.Pending = n.State.Pending(n.Fields)
-
-	return n, nil
-}
-
 func read(p *localproject.Project, id string) (note, error) {
 	var row v1.Entity
 	if err := request(p, "GET", "/"+id, nil, &row); err != nil {
 		return note{}, err
 	}
-	return decodeNote(row)
+	return decodeNote(p, row)
 }
 
 func list(p *localproject.Project) ([]note, error) {
-	var notes []note
+	// A migration can change the list order. Finish paging before patching rows.
+	var all []v1.Entity
 	for page := 1; ; page++ {
 		var rows v1.ListResponse
 		if err := request(p, "GET", fmt.Sprintf("?page=%d&per_page=100", page), nil, &rows); err != nil {
 			return nil, err
 		}
-		for _, row := range rows.Data {
-			n, err := decodeNote(row)
-			if err != nil {
-				return nil, err
-			}
-			notes = append(notes, n)
-		}
+		all = append(all, rows.Data...)
 		if !rows.Meta.HasMore {
-			return notes, nil
+			break
 		}
 	}
+	notes := make([]note, 0, len(all))
+	for _, row := range all {
+		n, err := decodeNote(p, row)
+		if err != nil {
+			return nil, err
+		}
+		notes = append(notes, n)
+	}
+	return notes, nil
 }
 
 func apply(p *localproject.Project, c command) error {
@@ -210,12 +199,15 @@ func apply(p *localproject.Project, c command) error {
 	if err != nil {
 		return err
 	}
-	raw, err := json.Marshal(n.State)
-	if err != nil {
-		return err
-	}
 	props := maps.Clone(n.Fields)
-	props["checkpoint"] = string(raw)
+	// A local edit must leave the pinned version and its delta intact.
+	if c.Op != "save" {
+		raw, err := encodeCheckpoint(n)
+		if err != nil {
+			return err
+		}
+		props["checkpoint"] = raw
+	}
 	body := map[string]any{"properties": props}
 	if create {
 		body["id"] = c.ID
@@ -271,6 +263,15 @@ func SailCall(input *C.char) *C.char {
 	}
 	if err != nil {
 		out.Error = err.Error()
+	}
+	// Only conflict choices need remote field values in the Swift UI.
+	for i := range out.Notes {
+		state := &out.Notes[i].State
+		values := replica.Fields{}
+		for _, key := range state.Conflicts {
+			values[key] = state.Base[key]
+		}
+		state.Base = values
 	}
 	data, _ := json.Marshal(out)
 	return C.CString(string(data))

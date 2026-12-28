@@ -28,10 +28,10 @@ type checkpoint struct {
 	Legacy    replica.Fields `json:"base,omitempty"`
 }
 
-func fieldsOf(props map[string]any) replica.Fields {
+func fieldsOf[V any](props map[string]V) replica.Fields {
 	fields := replica.Fields{}
 	for _, k := range []string{"title", "text", "archive"} {
-		fields[k], _ = props[k].(string)
+		fields[k], _ = any(props[k]).(string)
 	}
 	return fields
 }
@@ -43,8 +43,8 @@ func fingerprint(fields replica.Fields) string {
 
 func encodeCheckpoint(n note) (string, error) {
 	var cp checkpoint
-	if n.State.Token != "" {
-		cp = checkpoint{Anchor: fingerprint(n.Fields), Token: n.State.Token, Conflicts: n.State.Conflicts, Delta: replica.Fields{}}
+	if n.State.Revision != "" {
+		cp = checkpoint{Anchor: fingerprint(n.Fields), Token: n.State.Revision, Conflicts: n.State.Conflicts, Delta: replica.Fields{}}
 		// A concurrent edit, partial merge or unresolved conflict can leave a
 		// remote value that never existed in any local revision.
 		for k, v := range n.State.Base {
@@ -78,7 +78,7 @@ func decodeNote(p *localproject.Project, row v1.Entity) (note, error) {
 				return note{}, errors.New("incomplete legacy sync checkpoint")
 			}
 		}
-		n.State = replica.State{Base: cp.Legacy, Token: cp.Token, Conflicts: cp.Conflicts}
+		n.State = replica.State{Base: cp.Legacy, Revision: cp.Token, Conflicts: cp.Conflicts}
 		compact, err := encodeCheckpoint(n)
 		if err != nil {
 			return note{}, err
@@ -110,7 +110,7 @@ func decodeNote(p *localproject.Project, row v1.Entity) (note, error) {
 			}
 			base[k] = v
 		}
-		n.State = replica.State{Base: base, Token: cp.Token, Conflicts: cp.Conflicts}
+		n.State = replica.State{Base: base, Revision: cp.Token, Conflicts: cp.Conflicts}
 	} else if cp.Anchor != "" || len(cp.Conflicts) > 0 || len(cp.Delta) > 0 {
 		return note{}, errors.New("missing sync token")
 	}

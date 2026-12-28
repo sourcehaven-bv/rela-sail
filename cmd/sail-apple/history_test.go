@@ -100,7 +100,7 @@ func TestLegacyCheckpointMigration(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			call, reopen := historyWorkspace(t)
 			local := replica.Fields{"title": "Marina", "text": "11:30", "archive": "no"}
-			old := replica.State{Base: maps.Clone(local), Token: "cloud"}
+			old := replica.State{Base: maps.Clone(local), Revision: "cloud"}
 			if mode != "clean" {
 				old.Base["text"] = "10:00"
 			}
@@ -115,7 +115,7 @@ func TestLegacyCheckpointMigration(t *testing.T) {
 			}
 			for range 2 {
 				n := reopen()
-				if !maps.Equal(n.Fields, local) || !maps.Equal(n.State.Base, old.Base) || n.State.Token != "cloud" || !slices.Equal(n.State.Conflicts, old.Conflicts) || n.Pending != (mode == "dirty") {
+				if !maps.Equal(n.Fields, local) || !maps.Equal(n.State.Base, old.Base) || n.State.Revision != "cloud" || !slices.Equal(n.State.Conflicts, old.Conflicts) || n.Pending != (mode == "dirty") {
 					t.Fatal(n)
 				}
 				storedCheckpoint(t)

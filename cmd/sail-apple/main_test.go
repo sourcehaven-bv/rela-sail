@@ -28,7 +28,7 @@ func TestLocal(t *testing.T) {
 	}
 	call(command{Op: "ack", ID: id, Fields: f, Token: "v1"})
 	rows := call(command{Op: "open", Path: dir})
-	if rows[0].Pending || rows[0].State.Token != "v1" {
+	if rows[0].Pending || rows[0].State.Revision != "v1" {
 		t.Fatal(rows)
 	}
 }

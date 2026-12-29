@@ -34,5 +34,5 @@ the request and the evidence for its current status.
 | 27 | Calendar title overlaps period controls, cramped navigation and hidden last week. | Calendar has an inline title, shorter arrows, a controls popover and scrollable weeks. |
 | 28 | Home shows Search while Home is selected. | Route Menu search to the Search tab. Verified returning to Recipes from Search on iPhone. |
 | 29 | Manually create and change local app schemas, including entity types and fields. | Added Design an app and Edit structure. Validated copies keep original records and expose added fields in new forms. |
-| 30 | Try Apple Intelligence for schema creation, updates and removals, with validation and retries. | Scripted correction works. On-device model reported modelNotReady for all three experiments. Rerun scripts/check-design-assistant to evaluate actual proposals. |
+| 30 | Try Apple Intelligence for schema creation, updates and removals, with validation and retries. | Mac model available on retest. Library reopened with different field keys, adding effort failed validation, and requested removals passed. See apple-designer.md. |
 | 31 | Give the macOS schema editor room and make it a complete app design experience. | Full-window workspace, entity navigation, field editing, interactive sample data and review. |

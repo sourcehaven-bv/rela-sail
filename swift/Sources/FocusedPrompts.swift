@@ -91,6 +91,10 @@ struct FocusedPrompts {
         """
         Classify one field. Use the explicitly stated type when provided.
         Examples:
+        photo (image) -> image
+        attachment (file) -> file
+        amount (decimal) -> decimal
+        appointment (date and time) -> datetime
         quantity (integer) -> integer
         enabled (boolean) -> boolean
         renewal (date) -> date

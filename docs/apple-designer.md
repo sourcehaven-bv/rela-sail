@@ -2,13 +2,36 @@
 
 Choose **Add app → Design an app** for a blank app or **My apps → … → Edit structure** on a closed local document. Edit a field label by tapping the field. Each new entity receives a title, Markdown body, list, form and navigation entry. Review the changes, undo unwanted steps and install a copy. The original stays in the library.
 
-On Mac, choose Library, Trips or Garden for a starting point, or add your own first entity. Click the app icon to choose a symbol and accent. Select an entity in the sidebar and click a field to edit it. You can revise the type and choices of fields created in this draft. Use the toolbar to undo or redo schema changes, describe a change to Apple Intelligence, or hide the preview. Sample values stay in memory and never become records. Review the draft before closing the window, as closing discards it.
+On Apple devices, choose **Start with an example** for Library, Trips or Garden. **Icon and color** changes the app’s appearance. The Mac inspector updates the form preview when you apply an edit. On smaller screens, open the preview from an entity. Uploads and record pickers are placeholders in the preview. Sample values never become records.
 
-This prototype targets single-space documents with lists and forms. It supports text, integer, boolean, date and choice fields. It does not convert existing field types or migrate stored values. Removing a field or entity can make data inaccessible in the copy. The designer protects required fields and the home entity. Rela checks view dependencies, so removing a date used by a calendar can fail. The editor does not yet update dependent views automatically.
+## Fields and rules
+
+Choose an entity and add a field. Text, long text, Markdown, email, links, tags, whole numbers, decimals, currency, dates, date and time, recurrence, yes/no, single and multiple choices, images, files, rows and external references are available. An image is a file with image display enabled. Define row columns with pairs such as `item:string, quantity:integer`. Rows are edited after creation. External references identify records in another system.
+
+Mark fields required, make supported scalar values unique, set whole-number bounds on numeric fields or specify decimal places. Rela checks the resulting configuration. Turn off the Markdown body to omit it from the form. Existing body text remains accessible. Undo and redo operate on the draft. Save a copy before closing to keep it.
+
+The designer targets single-space documents with lists and forms. It does not convert existing field types or migrate stored values. Removing a field or entity can make data inaccessible in the copy. The designer protects required fields and the home entity. Rela checks view dependencies, so removing a date used by a calendar can fail. The editor does not yet update dependent views automatically.
+
+## Web and terminal
+
+The same Halyard pages run in a local session shared by browser and terminal. From the repository root, build the browser client and choose an unused output path.
+
+```sh
+just build-web
+go run -tags sqlite ./cmd/sail-design -output /tmp/Library.rela
+```
+
+Add `-source /path/to/closed.rela` to edit an existing document. Open the printed loopback URL in a browser or use it in another terminal, replacing PORT with the printed number.
+
+```sh
+go run ./cmd/rela-sail-tui -server http://127.0.0.1:PORT
+```
+
+Reopen the page to see changes made in another client. Review and save the copy, then stop the command with Ctrl-C. The session serves one draft to local clients. The shared Sail server does not expose the designer. Apple Intelligence, starter examples and library appearance are available in the Apple apps.
 
 ## Relationships
 
-Select the entity whose form should have the picker. Choose **Add relationship**, select a target, then choose **One** or **Many**. For example, start on Book and choose Writer. Use **Many** for coauthors. Set the picker label to “Authors” and the reverse label to “Books”. The picker is optional. A writer can appear on any number of books. Save the copy, create a writer, then choose that writer on a book. Open the writer to see the book.
+Select the entity whose form should have the picker. Choose **Add relationship**, select a target, then turn on **Allow multiple records** if needed. For example, start on Book and choose Writer. Allow multiple writers for coauthors. Set the picker label to “Authors” and the reverse label to “Books”. The picker is optional. A writer can appear on any number of books. Save the copy, create a writer, then choose that writer on a book. Open the writer to see the book.
 
 The designer shows both ends of a link. Use a unique key for a second role between the same entities, such as editor. You can also link an entity to itself. Undo a new relationship before installing if you change your mind. Existing relationships are read-only and protect their endpoints from deletion.
 
@@ -16,7 +39,7 @@ With Apple Intelligence, ask for one relationship at a time, for example “Link
 
 ## Design with Apple Intelligence
 
-On a supported Mac or iPhone running version 26 or later with the on-device model available, choose **Describe your app**. Try “Create a Book entity with author (text), published (date) and status (choice: unread, reading, read).” Give the app a name. On Mac the sparkles button switches between the assistant and the sample form. Use **Refine** to focus on one entity. On iPhone open **Refine your app** from the editor.
+On a supported Mac or iPhone running version 26 or later with the on-device model available, choose **Apple Intelligence**. Try “Create a Book entity with author (text), published (date) and status (choice: unread, reading, read).” Give the app a name.
 
 Choose **Suggest** and inspect the proposed additions, label changes and removals. **Stop** cancels generation. **Revise** returns to the request without changing the draft. **Add to draft** accepts the proposal as one undoable step. Edit any field manually or request another change. Review the complete list before creating the app or installing a copy.
 

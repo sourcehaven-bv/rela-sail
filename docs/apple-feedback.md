@@ -42,3 +42,7 @@ the request and the evidence for its current status.
 | 35 | Improve prompts and wizard structure for relabeling and adding fields together. | Split decisions led the 72-trial comparison. Routing explicitly named targets scored 18/18 in an exploratory follow-up. See apple-designer-mixed.md. |
 | 36 | Make on-device design and manual editing one workflow. | Added Describe your app, entity targeting, live suggestions, review, undo and follow-ups to the Apple designer. |
 | 37 | Define relationships between entities. | Added optional single and multiple record pickers, reverse labels, a manual editor and reviewed Apple Intelligence proposals. |
+| 38 | Add missing field types, a body switch, required fields and simple validation. | Added 19 field options including images, body visibility, required and unique switches, bounds and decimal places. |
+| 39 | Remove the validation badge and manual preview refresh. | The preview follows applied changes and shows errors when needed. |
+| 40 | Build the editor with Halyard and improve the component library where needed. | Shared Go pages handle schema editing. Added a reusable Swift PagePane and fixed hidden browser fields. Apple Intelligence runs in a Sail renderer. |
+| 41 | Verify the designer on web and TUI. | Created Book and Cover in Chrome, turned off the body in the terminal, then added Price and saved the shared draft in Chrome. |

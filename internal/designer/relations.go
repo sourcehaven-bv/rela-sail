@@ -1,6 +1,6 @@
-//go:build sailapple && sqlite
+//go:build sqlite
 
-package main
+package designer
 
 import (
 	"errors"
@@ -9,14 +9,14 @@ import (
 	"strings"
 )
 
-type relationChange struct {
+type RelationChange struct {
 	Key     string `json:"key"`
 	Target  string `json:"target"`
 	Inverse string `json:"inverse"`
 	Many    bool   `json:"many"`
 }
 
-func (d design) addRelation(c change) error {
+func (d design) addRelation(c Change) error {
 	r := c.Relation
 	if r == nil || !designKey.MatchString(r.Key) {
 		return errors.New("use a lowercase relationship key, e.g. written_by")

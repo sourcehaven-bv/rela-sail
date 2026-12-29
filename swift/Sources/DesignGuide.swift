@@ -173,7 +173,7 @@ struct DesignDraft {
 
 @available(macOS 26, iOS 26, *)
 @Generable private struct FieldKind {
-    @Guide(.anyOf(["string", "integer", "date", "boolean", "enum"]))
+    @Guide(.anyOf(["string", "integer", "date", "boolean", "enum", "image", "file", "decimal", "datetime", "url", "email", "tags", "textarea", "markdown", "rrule"]))
     var type: String
 }
 
@@ -382,7 +382,7 @@ struct DesignGuide {
         if first == second { return first }
         let third = try await sample()
         guard third == first || third == second else {
-            throw DesignQuestion(message: "Specify a type for \(key), such as text, integer, date, boolean or choice.")
+            throw DesignQuestion(message: "Specify a type for \(key), such as image, text, decimal, date or choice.")
         }
         return third
     }

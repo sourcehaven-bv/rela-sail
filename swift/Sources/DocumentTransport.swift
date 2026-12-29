@@ -14,6 +14,7 @@ struct DocumentCommand: Encodable, Sendable {
     var body: Data?
     var appName: String?
     var temporaryDirectory: String?
+    var capabilities: String?
 
     struct Reply: Decodable, Sendable {
         var error: String?

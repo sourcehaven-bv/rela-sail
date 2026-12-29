@@ -12,6 +12,16 @@ struct SchemaChange: Codable, Equatable, Sendable {
     var type = "string"
     var options = ""
     var relation: Relation?
+    var body: Bool?
+    var rules: Rules?
+
+    struct Rules: Codable, Equatable, Sendable {
+        var required: Bool
+        var unique: Bool
+        var min: Int?
+        var max: Int?
+        var scale: Int?
+    }
 
     struct Relation: Codable, Equatable, Sendable {
         var key: String
@@ -34,6 +44,7 @@ struct SchemaChange: Codable, Equatable, Sendable {
             return "Link \(entity) → \(relation.many ? "many" : "one") \(relation.target) · \(label) / \(relation.inverse)"
         }
         return switch kind {
+        case "body": "Change Markdown body on \(entity)"
         case "addEntity": "Add \(label) (\(entity))"
         case "removeEntity": "Remove \(entity) and its forms and lists"
         case "removeField": "Remove \(entity).\(field)"
@@ -143,7 +154,7 @@ struct ProposedEdit {
     var field: String
     @Guide(description: "Display label, singular for entities")
     var label: String
-    @Guide(.anyOf(["string", "date", "integer", "boolean", "enum"]))
+    @Guide(.anyOf(["string", "date", "integer", "boolean", "enum", "image", "file", "decimal", "datetime", "url", "email", "tags", "textarea", "markdown", "rrule"]))
     var type: String
     @Guide(description: "Comma separated lowercase keys for enum choices, otherwise empty")
     var options: String

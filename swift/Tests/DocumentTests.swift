@@ -133,6 +133,59 @@ import Testing
     #expect(DesignPlan().draftFieldIndex(for: edit) == nil)
 }
 
+@Test @MainActor func halyardDesignerSession() async throws {
+    let caps = Renderers.components().caps + [editCap, navCap, manyCap, uploadCap]
+    let editor = DesignSession(capabilities: caps.joined(separator: ","))
+    let path = editor.destination.path(percentEncoded: false)
+    try await DocumentCommand(op: "designer-open", destination: path, session: editor.id,
+                              appName: "Library", temporaryDirectory: URL.temporaryDirectory.path).execute()
+    defer {
+        _ = try? DocumentCommand(op: "designer-close", session: editor.id).run()
+        try? FileManager.default.removeItem(at: editor.destination)
+    }
+    func send(_ path: String, _ values: Props, action: ID = "save") async throws {
+        let page = try await editor.page(path)
+        var s = Submit(path: path, position: page.position, action: action)
+        s.subject = action == "save" ? "form:edit" : nil
+        s.values = values
+        let result = try await editor.submit(s)
+        try #require(result.outcome == "stored", "\(result)")
+    }
+    try await send("/design/new", ["label": .string("Book"), "body": .bool(true)])
+    try await send("/design/field/book", ["label": .string("Cover"), "type": .string("image"), "required": .bool(true)])
+    try await send("/design/field/book", ["label": .string("Price"), "type": .string("decimal"),
+                                         "min": .number(0), "max": .number(100), "scale": .number(2), "required": .bool(true)])
+    try await send("/design/entity/book", [:], action: "body")
+    let state: DesignSession.State = try await editor.read("designer-read")
+    #expect(state.changes.count == 4)
+    #expect(state.schema["book"]?.properties?["price"]?.required == true)
+    let preview = try await editor.page("/design/preview/book")
+    #expect(preview.blocks.contains { $0.label == "Cover" })
+    #expect(!preview.blocks.contains { $0.label == "Description" })
+    let additions = state.changes + [SchemaChange(kind: "addField", entity: "book", field: "review", label: "Review", type: "markdown")]
+    try await DocumentCommand(op: "designer-accept", session: editor.id, body: JSONEncoder().encode(additions)).execute()
+    try await send("/design/review", [:], action: "install")
+    let session = UUID().uuidString.lowercased()
+    try await DocumentCommand(op: "open", path: path, session: session).execute()
+    defer { _ = try? DocumentCommand(op: "close", session: session).run() }
+    let base = try #require(URL(string: "https://\(session).sail.invalid/api/halyard"))
+    let client = try HalyardClient(base: base, caps: caps)
+    _ = try await client.shell()
+    let form = try await client.page("/s/main/form/book")
+    let inputs = form.blocks.compactMap { Baseline.InputV1.decode($0.props) }
+    #expect(!inputs.contains { $0.name == "content" })
+    #expect(inputs.contains { $0.input == "file" && $0.name == "f:cover" })
+    #expect(inputs.contains { $0.name == "p:price" && $0.required && $0.min == "0" && $0.max == "100" })
+    #expect(inputs.contains { $0.name == "p:review" && $0.format == "markdown" })
+    let png = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+    let upload = try await client.upload(png, filename: "cover.png", mimeType: "image/png")
+    var save = Submit(path: form.path, position: form.position, action: "save")
+    save.subject = "form:save"
+    save.values = ["p:title": .string("The Waves"), "p:price": .number(12.50), "f:cover": .string(upload)]
+    let saved = try await client.submit(save)
+    #expect(saved.outcome == "stored" && (saved.warnings ?? []).isEmpty, "\(saved)")
+}
+
 @Test @MainActor func designerRelationships() async throws {
     #expect(!DesignTarget("Add a text field called link").requestsLink)
     #expect(!DesignTarget("Remove the relationship").requestsLink)

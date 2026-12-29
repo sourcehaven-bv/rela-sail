@@ -39,6 +39,7 @@ targets:
       - Sources/NoteRecord.swift
       - Sources/DocumentTransport.swift
       - Sources/DesignPlan.swift
+      - Sources/DesignSession.swift
       - Sources/FocusedPrompts.swift
       - Sources/DesignGuide.swift
       - Sources/DesignConversation.swift

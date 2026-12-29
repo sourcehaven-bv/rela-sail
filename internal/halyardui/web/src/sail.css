@@ -108,3 +108,7 @@ hy-area .hy-table :is(td, th):first-child { padding-left: var(--rl-space-2); }
   border-radius: 6px;
   cursor: pointer;
 }
+
+/* Until the component update reaches the pinned web release. */
+/* Layout rules must not restore controls hidden by form conditions. */
+.hy-input[hidden], [data-hy-id][hidden]:has(.hy-input) { display: none !important; }

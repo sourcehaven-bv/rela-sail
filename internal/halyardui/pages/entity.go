@@ -379,6 +379,9 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 		// Only entry content owns the body editor and its actions.
 		// Content collected by a traversal belongs to the related rows.
 		entryBody := s.Display == "content" && (s.Source == "" || s.Source == "entry")
+		if entryBody && !bodyEnabled(ec.in.Config, ec.typ) && s.Content == "" && ec.e.Content == "" {
+			continue
+		}
 		switch {
 		case s.Display == "properties":
 			blocks, forms = ec.propertiesBlocks(pb, i, s)

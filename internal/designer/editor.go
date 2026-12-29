@@ -24,6 +24,7 @@ import (
 type Editor struct {
 	mu         sync.Mutex
 	source     Request
+	original   Result
 	apple      bool
 	current    Draft
 	undo, redo []Draft
@@ -49,13 +50,20 @@ func New(r Request, apple bool) (*Editor, error) {
 		return nil, err
 	}
 	e.current.result = result
+	e.original = result
+	if r.Path != "" && r.AppName == "My app" {
+		if name := text(obj(result.app["app"])["name"]); name != "" {
+			e.current.Name = name
+			e.source.AppName = name
+		}
+	}
 	return e, nil
 }
 
 func (e *Editor) Snapshot() any {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return object{"name": e.current.Name, "changes": e.current.Changes, "schema": json.RawMessage(e.current.result.Data)}
+	return object{"name": e.current.Name, "changes": e.current.Changes, "schema": json.RawMessage(e.current.result.Data), "features": e.current.result.features()}
 }
 
 func (e *Editor) Accept(changes []Change) error {
@@ -158,6 +166,10 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		p.row("Add entity", "A new kind of record", "/design/new")
 		p.group(0, "Entities")
 		start := len(p.Blocks)
+		if len(keys) > 0 {
+			p.row("Add a view", "Lists, boards, calendars and timelines", "/design/view")
+			p.row("Configuration", "Model, views, navigation and automation", "/design/config")
+		}
 		p.row("App settings", d.Name, "/design/settings")
 		if e.apple {
 			p.row("Icon and color", "", "/design/appearance")
@@ -166,7 +178,7 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 			}
 			p.row("Apple Intelligence", "Describe your app or suggest a change", "/design/assistant")
 		}
-		if len(d.Changes) > 0 {
+		if len(d.Changes) > 0 || (len(keys) > 0 && d.Name != e.source.AppName) {
 			p.row("Review changes", fmt.Sprintf("%d changes", len(d.Changes)), "/design/review")
 		}
 		p.group(start, "App")
@@ -190,16 +202,21 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 	}
 	if path == "/design/new" {
 		p.Title = "New entity"
-		pages.EditorForm(p.Page, "Add entity", []input{nameInput("Book"), keyInput(), {Name: "body", Label: "Markdown body", Type: "boolean", Value: true}})
+		fields := []input{nameInput("Book"), keyInput(), {Name: "body", Label: "Markdown body", Type: "boolean", Value: true}}
+		if field := d.result.spacePicker(); field != nil {
+			fields = append(fields, *field)
+		}
+		pages.EditorForm(p.Page, "Add entity", fields)
 		return p.Page, nil
 	}
-	if path == "/design/review" && len(d.Changes) > 0 {
-		p.Title = "Review " + d.Name
-		for _, c := range d.Changes {
-			p.row(c.summary(), c.detail(), "")
-		}
-		p.action("install", "Save copy", "Save this design as a new app?")
-		return p.Page, nil
+	if path == "/design/view" || strings.HasPrefix(path, "/design/view/") {
+		return d.viewPage(p)
+	}
+	if strings.HasPrefix(path, "/design/config") {
+		return d.configPage(p, e.apple)
+	}
+	if path == "/design/review" || strings.HasPrefix(path, "/design/review/") {
+		return e.review(p)
 	}
 	parts := strings.Split(strings.TrimPrefix(path, "/design/"), "/")
 	if !strings.HasPrefix(path, "/design/") || len(parts) < 2 || len(parts) > 3 {
@@ -230,7 +247,7 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		p.row("Add field", "", "/design/field/"+k)
 		p.group(0, "Fields")
 		start := len(p.Blocks)
-		for _, link := range seq(m["designer_relations"]) {
+		for _, link := range seq(obj(d.result.projected[k])["designer_relations"]) {
 			l := obj(link)
 			direction := "To"
 			if l["incoming"] == true {
@@ -240,7 +257,7 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 			if l["many"] == true {
 				count = "many"
 			}
-			p.row(label(l, text(l["key"])), direction+" "+strings.Trim(text(l["targets"]), "[]")+" · "+count, "")
+			p.row(label(l, text(l["key"])), direction+" "+strings.Trim(text(l["targets"]), "[]")+" · "+count, route("browse", "schema", "relations", text(l["key"])))
 		}
 		p.row("Add relationship", "", "/design/link/"+k)
 		p.group(start, "Relationships")
@@ -249,7 +266,12 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		} else {
 			p.action("body", "Turn on Markdown body", "")
 		}
-		p.row("Preview form", "", "/design/preview/"+k)
+		p.row("Entity settings", "Identity, labels and display", route("form", "schema", "entities", k))
+		if form, _ := d.result.form(k); form != "" {
+			p.row("Form layout", "Fields, sections and pickers", route("browse", "app", "forms", form))
+			p.row("Preview form", "", "/design/preview/"+k)
+		}
+		p.row("Add a view", "", "/design/view/"+k)
 		if len(keys) > 1 {
 			p.action("remove", "Remove entity", "Remove this entity and its forms and lists from the copy?")
 		}
@@ -262,6 +284,9 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 			}
 		}
 		d.field(p, k, field, obj(props[field]))
+		if field != "" {
+			p.row("Field settings", "Defaults, format, formulas and display", route("browse", "schema", "entities", k, "properties", field))
+		}
 	case "link":
 		p.Title = "Link " + p.Title
 		choices := []baseline.Choice{}

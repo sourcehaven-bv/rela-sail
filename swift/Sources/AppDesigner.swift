@@ -14,6 +14,7 @@ struct AppDesigner: View {
     @State private var session = DesignSession(capabilities: Renderers.components().caps.joined(separator: ","))
     @State private var revision = 0
     @State private var path = "/design"
+    @State private var trail: [String] = []
     @State private var selected: String?
     @State private var draft = DesignDraft(plan: DesignPlan(), schema: [:])
     @State private var name = ""
@@ -38,7 +39,7 @@ struct AppDesigner: View {
                                 description: Text("Choose an entity, add a new one or describe your app with Apple Intelligence."))
                         } else {
                             VStack(alignment: .leading, spacing: 0) {
-                                if path.hasPrefix("/design/field/") || path.hasPrefix("/design/link/") || path.hasPrefix("/design/preview/") {
+                                if !trail.isEmpty && !isAssistant(path) {
                                     Button("Back", systemImage: "chevron.left") { back() }
                                         .buttonStyle(.borderless).padding(.leading).padding(.top)
                                 }
@@ -68,7 +69,7 @@ struct AppDesigner: View {
                 VStack(spacing: 0) {
                     if path != "/design" {
                         HStack {
-                            Button("Designer", systemImage: "chevron.left") { path = "/design" }
+                            Button("Back", systemImage: "chevron.left") { back() }
                                 .disabled(chat.pending)
                             Spacer()
                         }.padding(.horizontal)
@@ -111,7 +112,7 @@ struct AppDesigner: View {
             }
         }
         .onChange(of: chat.visible) { _, visible in
-            if !visible && path == "/design/assistant" { back() }
+            if !visible && isAssistant(path) { back() }
         }
         .alert("Designer", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
     }
@@ -129,7 +130,7 @@ struct AppDesigner: View {
     private func renderers(_ route: String) -> Renderers {
         var r = Renderers.components()
         switch route {
-        case "/design/assistant":
+        case _ where isAssistant(route):
             r.block(Baseline.EntryV1.self, ownControls: true) { _ in
                 DesignPanel(chat: chat, draft: draft, selected: selected) {
                     if let result = chat.accept(current: draft.plan) { append(result.plan.changes) }
@@ -162,7 +163,8 @@ struct AppDesigner: View {
             try await DocumentCommand(op: "designer-accept", session: session.id,
                                       body: JSONEncoder().encode(changes)).execute()
             try await refresh()
-            path = selected.map { "/design/entity/" + $0 } ?? "/design"
+            trail = []
+            path = "/design/review"
         }
     }
 
@@ -177,8 +179,26 @@ struct AppDesigner: View {
                 finish(copy)
                 return
             }
-            if to == "/design/assistant" { chat.visible = true }
-            if to.hasPrefix("/design/entity/") { selected = String(to.dropFirst("/design/entity/".count)) }
+            if isAssistant(to) {
+                if to.hasPrefix("/design/config/assistant/") {
+                    var key = String(to.split(separator: "/").last ?? "").replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+                    while !key.count.isMultiple(of: 4) { key.append("=") }
+                    if let data = Data(base64Encoded: key) {
+                        chat.scope = .configuration(try JSONDecoder().decode([String].self, from: data))
+                    }
+                } else { chat.scope = .automatic }
+                chat.visible = true
+            }
+            if ["/design/entity/", "/design/field/", "/design/link/", "/design/preview/"].contains(where: { to.hasPrefix($0) }) {
+                selected = String(to.split(separator: "/")[2])
+            }
+            if to == "/design" || to == "/design/config" || to == "/design/review" {
+                trail.removeAll()
+            } else if let index = trail.lastIndex(of: to) {
+                trail.removeSubrange(index...)
+            } else if path != to && path != "/design" && !isAssistant(path) {
+                trail.append(path)
+            }
             path = to
         }
     }
@@ -187,13 +207,17 @@ struct AppDesigner: View {
         let state: DesignSession.State = try await session.read("designer-read")
         let plan = DesignPlan(source: original?.file.path(percentEncoded: false), changes: state.changes)
         name = state.name
-        draft = DesignDraft(plan: plan, schema: state.schema)
+        draft = DesignDraft(plan: plan, schema: state.schema, features: state.features)
         if draft.schema[selected ?? ""] == nil { selected = draft.schema.keys.sorted().first }
         revision += 1
     }
 
+    private func isAssistant(_ path: String) -> Bool {
+        path == "/design/assistant" || path.hasPrefix("/design/config/assistant/")
+    }
+
     private func back() {
-        path = path.hasPrefix("/design/entity/") ? "/design" : selected.map { "/design/entity/" + $0 } ?? "/design"
+        path = trail.popLast() ?? "/design"
     }
 
     private func run(_ work: @escaping @MainActor () async throws -> Void) {

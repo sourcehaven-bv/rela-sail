@@ -100,12 +100,23 @@ final class DesignConversation {
 struct DesignChangeLabel: View {
     let edit: SchemaChange
     var body: some View {
-        let removal = edit.kind.hasPrefix("remove")
-        let adding = edit.kind.hasPrefix("add")
+        let removal = edit.kind.hasPrefix("remove") || edit.setting?.operation == "remove"
+        let adding = edit.kind.hasPrefix("add") || edit.setting?.operation == "add" || edit.setting?.operation == "append"
         HStack(alignment: .firstTextBaseline, spacing: 9) {
             Image(systemName: removal ? "minus.circle.fill" : adding ? "plus.circle.fill" : "pencil.circle.fill")
                 .foregroundStyle(removal ? Color.red : adding ? Color.green : Color.blue)
-            Text(edit.summary).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(edit.summary).fixedSize(horizontal: false, vertical: true)
+                if let setting = edit.setting, !removal {
+                    Text(setting.value).font(.system(.caption, design: .monospaced))
+                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    if setting.navigate == true { Text("Also add to navigation").font(.caption) }
+                }
+                if let rules = edit.rules {
+                    Text([rules.required ? "Required" : "", rules.unique ? "Unique" : ""]
+                        .filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption)
+                }
+            }
         }
     }
 }
@@ -150,7 +161,7 @@ struct DesignPanel: View {
                             } else {
                                 Label("Ready for review", systemImage: "checkmark.seal")
                                     .foregroundStyle(.secondary).font(.callout)
-                                if chat.edits.contains(where: { $0.kind.hasPrefix("remove") }) {
+                                if chat.edits.contains(where: { $0.kind.hasPrefix("remove") || $0.setting?.operation == "remove" }) {
                                     Text("Removing fields or entities can make data inaccessible in the copy.")
                                         .foregroundStyle(.red).font(.callout)
                                 }
@@ -203,7 +214,7 @@ struct DesignPanel: View {
                 .accessibilityHidden(true)
             Text(empty ? "Describe your app" : "Refine your app").font(.title2.bold())
             Text(empty ? "What would you like to keep track of?" :
-                    "Ask for fields, link two entities or change a label. Choose App structure to add an entity.")
+                    "Choose a target to design a view, refine a field or change how your app works.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button {
                 if empty {
@@ -225,6 +236,16 @@ struct DesignPanel: View {
                 Picker("Target", selection: $chat.scope) {
                     Text("Automatic").tag(DesignScope.automatic)
                     Text("App structure").tag(DesignScope.structure)
+                    if case .configuration(let path) = chat.scope, path.count > 2 {
+                        Text(path.joined(separator: " › ")).tag(DesignScope.configuration(path))
+                    }
+                    ForEach(Array(Set(draft.features.map(\.group))).sorted(), id: \.self) { group in
+                        Section(group) {
+                            ForEach(draft.features.filter { $0.group == group }) { feature in
+                                Text(feature.title).tag(DesignScope.configuration(feature.path))
+                            }
+                        }
+                    }
                     ForEach(draft.schema.keys.sorted(), id: \.self) { key in
                         Text(draft.schema[key]?.label ?? key).tag(DesignScope.entity(key))
                     }

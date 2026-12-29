@@ -158,11 +158,24 @@ import Testing
     try await send("/design/entity/book", [:], action: "body")
     let state: DesignSession.State = try await editor.read("designer-read")
     #expect(state.changes.count == 4)
+    #expect(state.features.contains { $0.id == "app.kanbans" })
+    #expect(state.features.contains { $0.id == "sail.screens" })
+    #expect(DesignTarget("Create a calendar called Schedule for task using deadline.").explicitTitle == "Schedule")
+    #expect(!DesignTarget("Add a required file field called receipt").namesField("file"))
+    let review = try await editor.page("/design/review")
+    #expect((review.actions ?? []).contains { $0.to == "/design/review/1" })
+    let detail = try await editor.page("/design/review/1")
+    #expect((detail.actions ?? []).contains { $0.to == "/design/field/book/cover" })
     #expect(state.schema["book"]?.properties?["price"]?.required == true)
     let preview = try await editor.page("/design/preview/book")
     #expect(preview.blocks.contains { $0.label == "Cover" })
     #expect(!preview.blocks.contains { $0.label == "Description" })
-    let additions = state.changes + [SchemaChange(kind: "addField", entity: "book", field: "review", label: "Review", type: "markdown")]
+    let setting = SchemaChange.Setting(path: ["app","lists","reading"], operation: "view",
+                                       value: #"{"entity":"book","label":"Reading","columns":["title"]}"#, navigate: true)
+    let additions = state.changes + [
+        SchemaChange(kind: "addField", entity: "book", field: "review", label: "Review", type: "markdown"),
+        SchemaChange(kind: "configure", entity: "", setting: setting)
+    ]
     try await DocumentCommand(op: "designer-accept", session: editor.id, body: JSONEncoder().encode(additions)).execute()
     try await send("/design/review", [:], action: "install")
     let session = UUID().uuidString.lowercased()

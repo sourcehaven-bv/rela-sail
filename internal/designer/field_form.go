@@ -58,6 +58,12 @@ func keyInput() input {
 func (d Draft) index(k, field string) int {
 	for i := len(d.Changes) - 1; i >= 0; i-- {
 		c := d.Changes[i]
+		if c.Setting != nil && len(c.Setting.Path) >= 2 && c.Setting.Path[0] == "schema" && c.Setting.Path[1] == "entities" {
+			p := c.Setting.Path
+			if (len(p) < 3 || p[2] == k) && (len(p) < 4 || p[3] == "properties") && (len(p) < 5 || p[4] == field) {
+				return -1
+			}
+		}
 		if c.Entity == k && c.Field == field && field != "" && c.Kind == "addField" {
 			return i
 		}
@@ -88,7 +94,13 @@ func (d Draft) field(p screen, k, key string, f object) {
 			kind = d.Changes[idx].Type
 			options = d.Changes[idx].Options
 		}
-		fields = append(fields, input{Name: "type", Label: "Type", Type: "choice", Choices: kinds, Value: kind, Required: true})
+		available := slices.Clone(kinds)
+		for _, key := range sortedKeys(obj(d.result.schema["types"])) {
+			if !slices.ContainsFunc(available, func(o baseline.Choice) bool { return o.Value == key }) {
+				available = append(available, baseline.Choice{Label: "Custom · " + title(key), Value: key})
+			}
+		}
+		fields = append(fields, input{Name: "type", Label: "Type", Type: "choice", Choices: available, Value: kind, Required: true})
 		for _, o := range optionFields {
 			in := input{Name: o.id, Label: o.label, Type: "text", Placeholder: o.example, Help: o.help}
 			if slices.Contains(o.kinds, kind) {
@@ -156,6 +168,10 @@ var optionFields = []struct {
 
 func numeric(t string) bool { return t == "integer" || t == "decimal" || t == "currency" }
 func (c Change) summary() string {
+	if s := c.Setting; s != nil {
+		verb := map[string]string{"view": "Add view", "add": "Add", "append": "Add to", "remove": "Remove", "up": "Move up", "down": "Move down", "set": "Edit"}[s.Operation]
+		return verb + " · " + title(s.Path[len(s.Path)-1])
+	}
 	switch c.Kind {
 	case "body":
 		if c.Body != nil && *c.Body {
@@ -171,16 +187,26 @@ func (c Change) summary() string {
 	case "addEntity":
 		return "Add " + c.Label
 	case "labelField":
-		return "Edit " + c.Entity + "." + c.Field + " · " + c.Label
+		return "Edit " + c.Label
 	default:
-		return "Add " + c.Entity + "." + c.Field + " · " + c.Label
+		return "Add " + c.Label
 	}
 }
 
 func (c Change) detail() string {
+	if s := c.Setting; s != nil {
+		detail := strings.Join(s.Path[1:], " › ")
+		if s.Navigate {
+			detail += " · Show in navigation"
+		}
+		return detail
+	}
 	var a []string
 	if c.Kind == "addField" {
-		a = append(a, c.Type, c.Options)
+		a = append(a, kindLabel(object{"type": c.Type}), c.Options)
+	}
+	if c.Kind == "labelField" {
+		a = append(a, c.Field)
 	}
 	if c.Kind == "addRelation" {
 		a = append(a, map[bool]string{true: "Many", false: "One"}[c.Relation.Many], c.Relation.Inverse)

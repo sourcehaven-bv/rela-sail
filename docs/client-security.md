@@ -1,6 +1,8 @@
 # Terminal, iOS and macOS client threat model
 
-Scope covers `cmd/rela-sail-tui/` and the apps in `swift/`. Sail Desktop, the
+Scope covers `cmd/rela-sail-tui/`, the remote, library and cloud builds in
+`swift/`, the native bridge in `cmd/sail-apple/` and the in-process host in
+`internal/localproject/`. Sail Desktop, the
 web client and the release workflow have their own model. This model was
 written after the first version of these clients. Review it when a client
 gains a new input, file access, credential, link type or way to distribute it,
@@ -8,8 +10,8 @@ and when a Halyard pin changes.
 
 ## Assets and trust boundaries
 
-Protect the server token, the project data on screen and on disk, and the
-user's other files. The OS account, the device and the chosen server are
+Protect each server token, the library registry, installed projects, exports,
+note history, account binding, sync state and the user's other files. The OS account, the device and the chosen server are
 trusted to run the client and hold the data. Text, links, images and files
 from a server or project are not trusted: any contributor can write them.
 rela decides what a user may read and change. The clients enforce no
@@ -19,7 +21,10 @@ permissions of their own.
 | --- | --- | --- |
 | Terminal, `--server` | One remote Sail server | No |
 | Terminal, `--project` | A local project, inside the same process | Yes |
-| iOS and macOS apps | One remote Sail server | No |
+| Apple server-only app | One remote Sail server | No |
+| Apple library, remote entry | A server and Keychain identity per entry | No |
+| Apple library, starter or imported document | Embedded rela and a private copy of the project | Yes, including scripts and background jobs |
+| Apple cloud build, optional personal Notes | Embedded rela and the user's private CloudKit database | Bundled Notes configuration only |
 
 ## Shared threats
 
@@ -42,18 +47,58 @@ permissions of their own.
 | A download replaces an existing file. | Downloads never overwrite a file and are readable only by the user. They stop at 1 GiB. | The downloaded content is not scanned. |
 | Copies of record text stay on disk. | A text opened in `$EDITOR` is stored in a private temporary folder, which the client removes afterwards. | A crash can leave that folder behind. An editor can keep its own backup. With `HALYARD_REVIEW_DIR` set, a review capture saves screen content until the user deletes it. |
 
-## iOS and macOS apps
+## Apple library and local execution
+
+A trusted project author can configure executable behavior. Treat an
+import as installing software. The OS sandbox surrounds Sail as a whole.
+A separate document, session UUID or window does not isolate malicious
+code from the rest of the process.
 
 | Threat | Controls | Remaining risk |
 | --- | --- | --- |
-| Someone reads the stored token. | Tokens are in the Keychain, one per server origin, and are not synced. On iOS they are readable only while the device is unlocked. The app shows the token in a secure field. | On macOS the login keychain protects the item, so the iOS unlock rule does not apply. The apps have no lock of their own. |
-| A token goes to a new server. | Each request reads the token of the connected origin. The settings form fills in only the token stored for the address typed. | Changing the server keeps the old token in the Keychain. "Forget this server" removes only the token of the connected server. Use it before changing the server, or connect to the old server again first. |
+| An external file or link starts a malicious project. | The file picker and incoming file URLs lead to the same explicit trust prompt. Sail copies the selected file under Application Support, inspects it through rela and refuses preview documents. Opening a document starts its local backend. | Inspection checks compatibility, not authorship. Scripts and jobs may act with Sail's permissions, including network access. Reopening a trusted app can restart jobs without another prompt. |
+| A request crosses windows or leaks a remote credential into a local project. | The embedded URL protocol requires an HTTPS UUID host ending in `.sail.invalid` and refuses Authorization headers. The Go bridge maps open session IDs to projects and limits requests to GET and POST under the Halyard prefix. No TCP listener is opened. | A compromised process can reach other sessions. Windows for the same document share a project. |
+| Local records escape through export or persist after hiding. | Import and export use separate copies of closed documents. The bridge refuses an active journal or WAL and creates destinations exclusively. | Exports can contain history and executable configuration. Recipients, temporary files, backups and storage outside the sandbox are separate trust decisions. Hiding an app retains its files and credentials. Large files can exhaust memory or disk. |
+
+## Private iCloud Notes
+
+The cloud build adds a signed container entitlement and remote change
+notifications. Selecting iCloud Notes connects the personal workspace.
+After first connection Sail can reconnect on launch. Other library
+documents and remote credentials stay outside this sync path.
+
+| Threat | Controls | Remaining risk |
+| --- | --- | --- |
+| Notes cross Apple Accounts. | Sail stores the initial CloudKit user record name, checks it on connection and before upload, and pauses on account changes. It uses the private database and the PersonalV1 zone. | Signing out does not erase SQLite, history, account metadata or engine state. Anyone with access to the unlocked app can read local notes. |
+| Note contents are exposed to the provider. | Title, body and archive flag are encoded together in the new encrypted Bytes field `encryptedPayload` using [CKRecord.encryptedValues](https://developer.apple.com/documentation/cloudkit/ckrecord/encryptedvalues). Updates clear the old ordinary `payload` value. | Stable IDs, timing and system metadata remain visible. Exclusive user control of encryption keys depends on Advanced Data Protection. Untouched legacy preview records retain the old field until rewritten. Field encryption does not protect local history or a compromised endpoint. |
+| Stale or malformed cloud data overwrites local edits. | Check record zone, type and payload format. Restore system fields for conditional saves, merge through rela history and stop advancing the cursor after failed application. Conflicting fields block upload. | An authorized peer can submit bad data. Lost connectivity, a format mismatch or an external deletion can pause sync and require user intervention. |
+
+CloudKit is a development preview. Use synthetic data with dedicated
+test accounts. Service classification, CISO approval and any required
+supplier registration remain open under the [security review of Sail
+#73](https://github.com/sourcehaven-bv/rela-sail/pull/73). Development
+entitlements do not grant organizational approval for production use.
+
+## iOS and macOS remote connections
+
+| Threat | Controls | Remaining risk |
+| --- | --- | --- |
+| Someone reads the stored token. | Tokens are in the Keychain by server origin and, for new library entries, by app ID. They are not synced. On iOS they are readable only while the device is unlocked. The app shows the token in a secure field. | On macOS the login keychain protects the item, so the iOS unlock rule does not apply. The apps have no lock of their own. |
+| A token goes to a new server. | Each request reads the token of the connected origin. Library entries have separate Keychain services except for the migrated server entry. | Changing an address or hiding an entry can leave a token for the old origin in the Keychain. Clear the token before changing servers. |
 | A `rela-sail://` link from another app misleads the user. | A link can choose a page, never a server or credentials. The app checks the path and asks before opening it. | The prompt does not show the path. Opening the page discards unsaved changes, which the prompt says. |
 | Data stays on the device. | The network session keeps no cache or cookies. macOS saves a download only where the user chooses. | iOS writes a download to its temporary folder with file protection and shares it. The app does not delete that copy; iOS clears the folder at a time of its choosing. The server address is stored in the app preferences. |
 | A crafted image or response exhausts memory. | Page, image and download responses stop at 8 MiB. Images over 50 million pixels are not decoded. SVG is drawn without scripts or references. | A flaw in Apple's image decoder. Keep the OS up to date. |
 | The macOS app reaches files it does not need. | The app sandbox allows outgoing connections and files the user selects. | A file picked for an upload field goes to the server at once, before the form is submitted. This also applies on iOS. |
 
 ## Dependencies and distribution
+
+The library build also trusts `swift/embedded-packages.sh` and
+`swift/patches/library.patch`. They rewrite temporary copies of the pinned
+packages to install the local transport and change SwiftUI rendering and
+actions. A malicious adapter could intercept data or misrepresent an
+action. Review the generated differences and test local and remote routing
+on each adapter or pin change. A clean patch application checks source
+compatibility only. Prior reviews of upstream code exclude these changes.
 
 Most controls above are in Halyard, at the revisions in `go.mod`,
 `swift/project.yml` and `swift/generate.sh`. The

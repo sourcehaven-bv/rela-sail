@@ -94,8 +94,20 @@ private container `iCloud.com.sourcehaven.sail` for both. Enable iCloud
 (CloudKit) and Push Notifications on both app IDs. The iOS app also uses
 the remote notification background mode. The supplied entitlements are
 for development. Provision both targets before running. The development
-schema needs record type `SailNote` with a Bytes field named `payload`.
-No production schema deployment is part of this preview.
+schema needs record type `SailNote` with an **encrypted Bytes** field
+named `encryptedPayload`. Let the development client create it on first
+write. Never create it as an ordinary Bytes field. [CloudKit fixes field
+encryption at creation](https://developer.apple.com/documentation/cloudkit/ckrecord/encryptedvalues).
+No production schema deployment is part of this preview. Cloud service
+approval and registration are pending.
+
+Upgrade all development clients together. Sail reads the earlier ordinary
+`payload` field only when the encrypted field is absent. On the next save
+it writes the encrypted field and removes the old value in the same record
+update. This does not rewrite untouched notes. Older builds cannot read
+the new format. For a migration check with synthetic data, edit a legacy
+note, sync, then verify the peer reads the new body and CloudKit reports
+the old field as unset. Confirm a fresh note also uses the encrypted field.
 
 ### Simulator accounts
 

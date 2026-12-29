@@ -53,14 +53,40 @@ import CloudKit
     var note = PersonalNote()
     note.fields["title"] = "Example"
     let record = try NoteRecord.encode(note)
+    #expect(record["payload"] == nil)
+    #expect(record.encryptedValues["encryptedPayload"] is Data)
     let command = try NoteRecord.decode(record)
     #expect(command.fields == note.fields && command.id == note.id)
     note.state.token = command.token
     note.fields["text"] = "New body"
     let update = try NoteRecord.encode(note)
     #expect(update.recordID == record.recordID)
+    #expect(update.encryptedValues["encryptedPayload"] is Data)
+    #expect(update["payload"] == nil)
     #expect(try NoteRecord.decode(update).fields == note.fields)
     note.id = PersonalNote().id
     #expect(throws: WorkspaceError.self) { try NoteRecord.encode(note) }
+}
+
+@Test func legacyNoteUpgrade() throws {
+    var note = PersonalNote()
+    let id = CKRecord.ID(recordName: note.id, zoneID: NoteRecord.zone)
+    let legacy = CKRecord(recordType: "SailNote", recordID: id)
+    legacy["payload"] = try JSONEncoder().encode(note.fields)
+    let incoming = try NoteRecord.decode(legacy)
+    #expect(incoming.fields == note.fields)
+    note.state.token = incoming.token
+    note.fields["text"] = "Updated"
+    let migrated = try NoteRecord.encode(note)
+    #expect(migrated.recordID == id)
+    #expect(migrated["payload"] == nil)
+    #expect(migrated.changedKeys().contains("payload"))
+    #expect(try NoteRecord.decode(migrated).fields == note.fields)
+
+    // A corrupt encrypted payload must never silently select an old value.
+    legacy.encryptedValues["encryptedPayload"] = try JSONEncoder().encode(note.fields) as NSData
+    #expect(try NoteRecord.decode(legacy).fields == note.fields)
+    legacy.encryptedValues["encryptedPayload"] = Data([0xff]) as NSData
+    #expect(throws: DecodingError.self) { try NoteRecord.decode(legacy) }
 }
 #endif

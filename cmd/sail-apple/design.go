@@ -155,7 +155,8 @@ func (d design) apply(c change) error {
 func designDocument(c documentCommand) (documentReply, error) {
 	var reply documentReply
 	ctx := context.Background()
-	dir, err := os.MkdirTemp("", "sail-design-")
+	// Foundation resolves the sandbox container even when Go inherits the host TMPDIR.
+	dir, err := os.MkdirTemp(c.TemporaryDirectory, "sail-design-")
 	if err != nil {
 		return reply, err
 	}

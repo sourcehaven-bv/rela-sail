@@ -11,10 +11,12 @@ import (
 
 func TestDesign(t *testing.T) {
 	dir := t.TempDir()
+	// Simulate a sandboxed app with an inaccessible inherited temporary root.
+	t.Setenv("TMPDIR", filepath.Join(dir, "unavailable"))
 	path := filepath.Join(dir, "Books.rela")
 	run := func(src, dst string, changes ...change) string {
 		body, _ := json.Marshal(changes)
-		r, err := handleDocument(documentCommand{Op: "design", Path: src, Destination: dst, Body: body})
+		r, err := handleDocument(documentCommand{Op: "design", TemporaryDirectory: dir, Path: src, Destination: dst, Body: body})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -29,7 +31,7 @@ func TestDesign(t *testing.T) {
 	run(out, "", change{Kind: "removeEntity", Entity: "author"})
 	for _, x := range []change{{Kind: "removeField", Entity: "book", Field: "title"}, {Kind: "addField", Entity: "book", Field: "status", Type: "enum", Label: "Status", Options: "new,new"}} {
 		body, _ := json.Marshal([]change{x})
-		if _, err := handleDocument(documentCommand{Op: "design", Path: path, Body: body}); err == nil {
+		if _, err := handleDocument(documentCommand{Op: "design", TemporaryDirectory: dir, Path: path, Body: body}); err == nil {
 			t.Fatal("accepted invalid change")
 		}
 	}

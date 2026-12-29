@@ -27,17 +27,18 @@ import (
 // Managed documents use a separate runtime from the synchronized notes store.
 // Handles are random per open window. No HTTP request can open a file.
 type documentCommand struct {
-	AppName     string
-	Destination string
-	Op          string
-	Path        string
-	Template    string
-	Session     string
-	Request     string
-	Method      string
-	Route       string
-	Headers     map[string]string
-	Body        []byte
+	TemporaryDirectory string
+	AppName            string
+	Destination        string
+	Op                 string
+	Path               string
+	Template           string
+	Session            string
+	Request            string
+	Method             string
+	Route              string
+	Headers            map[string]string
+	Body               []byte
 }
 type documentReply struct {
 	Error   string            `json:"error,omitempty"`

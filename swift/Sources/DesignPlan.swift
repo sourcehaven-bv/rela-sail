@@ -41,7 +41,8 @@ struct DesignPlan: Sendable {
     func validate(to destination: URL? = nil, name: String? = nil) async throws -> DesignSchema {
         try await Task.detached {
             let cmd = DocumentCommand(op: "design", path: source, destination: destination?.path(percentEncoded: false),
-                                      body: try JSONEncoder().encode(changes), appName: name)
+                                      body: try JSONEncoder().encode(changes), appName: name,
+                                      temporaryDirectory: URL.temporaryDirectory.path(percentEncoded: false))
             return try JSONDecoder().decode(DesignSchema.self, from: cmd.run().data ?? Data())
         }.value
     }

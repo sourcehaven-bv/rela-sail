@@ -72,21 +72,17 @@ func parse(_ text: String) throws -> [SchemaChange] {
     }
 }
 
+#if !WIZARD
 @main
+#endif
 struct Benchmark {
-    @MainActor static func main() async throws {
-        guard #available(macOS 26, *), SystemLanguageModel.default.isAvailable else {
-            throw WorkspaceError(message: "On-device model unavailable")
-        }
-        let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
-        defer { try? FileManager.default.removeItem(at: dir) }
+    @MainActor static func scenarios(_ dir: URL) async throws -> [Scenario] {
         let tasks = dir.appending(path: "Tasks.rela")
         try await DocumentCommand(op: "create", path: tasks.path, template: "tasks").execute()
         let library = dir.appending(path: "Library.rela")
         let seed = try parse("ENTITY|book|Book\nENTITY|writer|Writer\nFIELD|book|genre|string|Genre")
         try await DesignPlan(changes: seed).validate(to: library)
-        let cases = try [
+        return try [
             Scenario(name: "create", request: "Create a Book entity (book). Add author (text), published (date) and status (choice: unread, reading, read). Use the exact keys given.",
                      source: nil, expected: parse("ENTITY|book|Book\nFIELD|book|author|string|Author\nFIELD|book|published|date|Published\nFIELD|book|status|enum|Status|unread,reading,read")),
             Scenario(name: "extend", request: "Add an integer field called effort to task. Keep all existing fields and entities.",
@@ -96,6 +92,16 @@ struct Benchmark {
             Scenario(name: "mixed", request: "Change the display label of book.genre to Category without changing its key. Add a boolean field signed to book and a date field born to writer. Keep everything else.",
                      source: library.path, expected: parse("LABEL|book|genre|Category\nFIELD|book|signed|boolean|Signed\nFIELD|writer|born|date|Born"))
         ]
+    }
+
+    @MainActor static func main() async throws {
+        guard #available(macOS 26, *), SystemLanguageModel.default.isAvailable else {
+            throw WorkspaceError(message: "On-device model unavailable")
+        }
+        let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let cases = try await scenarios(dir)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         for round in 0..<3 {

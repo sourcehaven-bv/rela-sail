@@ -5,8 +5,10 @@ import statistics
 import sys
 from itertools import product
 
-flows = ("structured", "flat", "single", "pair")
-cases = ("create", "extend", "remove", "mixed")
+wizard = "--wizard" in sys.argv
+flows = ("baseline", "idempotent", "quorum", "wizard", "stageVote", "adaptive") if wizard else (
+    "structured", "flat", "single", "pair")
+cases = ("create", "extend", "remove", "mixed") + (("trips", "planning") if wizard else ())
 
 
 def score(row):
@@ -42,13 +44,14 @@ def score(row):
         output_bytes=sum(len(s.encode()) for s in row["outputs"]),
         missing_or_wrong=" ".join(sorted(wrong)), unexpected=" ".join(sorted(extra)),
         rejected=len(row["failures"]),
+        **({key: row[key] for key in ("fresh", "ignored", "votes", "splits")} if wizard else {}),
     )
 
 
 def main():
     rows = [score(json.loads(line)) for line in sys.stdin]
     if sorted((r["round"], r["scenario"], r["flow"]) for r in rows) != sorted(product(range(1, 4), cases, flows)):
-        sys.exit("Expected three complete rounds of four cases and four methods")
+        sys.exit(f"Expected three full rounds of {len(cases)} cases and {len(flows)} methods")
     writer = csv.DictWriter(sys.stdout, fieldnames=rows[0].keys(), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
@@ -56,6 +59,8 @@ def main():
         trials = [r for r in rows if r["flow"] == flow]
         counts = {key: sum(r[key] for r in trials) for key in
                   ("success", "exact", "complete", "reopened", "matched", "calls", "corrections")}
+        if wizard:
+            counts.update({key: sum(r[key] for r in trials) for key in ("fresh", "ignored", "votes", "splits")})
         counts["unexpected"] = sum(bool(r["unexpected"]) for r in trials)
         per_case = [sum(r["success"] for r in trials if r["scenario"] == case) for case in cases]
         medians = {key: statistics.median(r[key] for r in trials) for key in ("seconds", "output_bytes")}

@@ -8,9 +8,12 @@ for group in "$@"; do
     flags=(-D WIZARD)
     case "$group" in
         batch) ;;
-        stages) flags+=(-D STAGES Experiments/Stages.swift) ;;
+        stages|focused)
+            flags+=(-D STAGES Experiments/Stages.swift Experiments/FocusedPrompts.swift)
+            if [[ $group == focused ]]; then flags+=(-D FOCUSED); fi
+            ;;
         replay) flags+=(-D REPLAY Experiments/Replay.swift) ;;
-        *) echo "Use batch, stages or replay" >&2; exit 1 ;;
+        *) echo "Use batch, stages, focused or replay" >&2; exit 1 ;;
     esac
     swiftc -swift-version 6 -D PERSONAL -import-objc-header .build/core/macosx/libsail.h \
       Sources/{DesignPlan,Personal,DocumentTransport}.swift Experiments/{Benchmark,Wizard}.swift "${flags[@]}" \

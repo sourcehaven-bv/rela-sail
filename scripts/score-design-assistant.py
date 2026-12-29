@@ -5,9 +5,12 @@ import statistics
 import sys
 from itertools import product
 
-wizard = "--wizard" in sys.argv
+focused = "--focused" in sys.argv
+wizard = focused or "--wizard" in sys.argv
 flows = ("baseline", "idempotent", "quorum", "wizard", "stageVote", "adaptive") if wizard else (
     "structured", "flat", "single", "pair")
+if focused:
+    flows = ("wizard", "stageVote", "adaptive")
 cases = ("create", "extend", "remove", "mixed") + (("trips", "planning") if wizard else ())
 
 

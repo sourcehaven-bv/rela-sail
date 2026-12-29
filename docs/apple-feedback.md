@@ -38,3 +38,4 @@ the request and the evidence for its current status.
 | 31 | Give the macOS schema editor room and make it a complete app design experience. | Full-window workspace, entity navigation, field editing, interactive sample data and review. |
 | 32 | Compare four AI schema workflows on predefined cases with retries. | Completed 48 live Mac trials. Structured batches led with 7/12 correct completions. See apple-designer-benchmark.md. |
 | 33 | Test duplicate handling, quorum voting and wizard-style schema generation. | Ran 108 trials and replayed 171 proposals. Structured batches with duplicate handling led at 15/18. See apple-designer-wizard.md. |
+| 34 | Retry the wizard using focused context and worked examples. | Completed 54 trials. Stage voting scored 18/18, plain and adaptive each scored 15/18. See apple-designer-prompts.md. |

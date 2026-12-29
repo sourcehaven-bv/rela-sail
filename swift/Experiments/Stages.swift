@@ -1,6 +1,12 @@
 import Foundation
 import FoundationModels
 
+#if FOCUSED
+private let focused = true
+#else
+private let focused = false
+#endif
+
 @available(macOS 26, *)
 @Generable
 private struct EntityStep: Codable {
@@ -68,11 +74,12 @@ private func majority(_ ballots: [Shape]) throws -> Shape {
     var voting = trial.flow == "stageVote"
     for index in 0..<3 {
         let question = prompt + feedback
+        let outputCount = trial.outputs.count
         if !feedback.isEmpty { trial.corrections += 1 }
         do {
             let response: T = try await draws.get(question, index, &trial) {
                 let session = LanguageModelSession(model: .default, instructions:
-                    "You are one step of an app design wizard. Answer only this step. Preserve explicit names. Never invent unrelated changes.")
+                    focused ? FocusedPrompts.instructions : "You are one step of an app design wizard. Answer only this step. Preserve explicit names. Never invent unrelated changes.")
                 return try await session.respond(to: question, generating: T.self).content
             }
             let ballot = try decode(response)
@@ -83,6 +90,9 @@ private func majority(_ ballots: [Shape]) throws -> Shape {
         } catch {
             trial.failures.append(error.localizedDescription)
             feedback = "\nCorrect this error: " + error.localizedDescription
+            if focused && trial.outputs.count > outputCount, let previous = trial.outputs.last {
+                feedback = "\nRejected answer: " + previous + feedback + "\nReturn a complete replacement for this step."
+            }
         }
     }
     guard voting else { throw error("Step exhausted retries") }
@@ -102,7 +112,8 @@ private func majority(_ ballots: [Shape]) throws -> Shape {
     let words = Set(request.lowercased().split { !$0.isLetter && $0 != "_" }.map(String.init))
     let existing = schema.keys.sorted()
     let prefix = "Request: \(request)\n"
-    let entities = try await decide(prefix + """
+    let prompts = FocusedPrompts(request: request)
+    let entities = try await decide(focused ? prompts.entities(schema) : prefix + """
         Existing entity keys: \(existing). Identify only the entities the request changes.
         A field belongs to an entity and is never an entity itself. Include the owner of any field edits.
         Do not include an entity just because the user wants to keep it unchanged.
@@ -132,7 +143,8 @@ private func majority(_ ballots: [Shape]) throws -> Shape {
             current = try await plan.validate()
         }
         let properties = current[entity]?.properties ?? [:]
-        let fields = try await decide(prefix + """
+        let context = prompts.excerpt(for: entity, owners: Set(existing).union(entities.keys))
+        let fields = try await decide(focused ? prompts.fields(entity, keys: properties.keys.sorted(), context: context) : prefix + """
             Focus only on the entity named \(entity). Existing fields: \(properties.keys.sorted()).
             List only field changes on \(entity). Omit unchanged fields, automatic title and notes.
             Use relabel to change a display label. Do not list other entities, types or choice values as fields.
@@ -159,7 +171,8 @@ private func majority(_ ballots: [Shape]) throws -> Shape {
             var edit: SchemaChange
             if action == "add" {
                 let subject = prefix + "Only consider field \(key) of entity \(entity). "
-                let kind = try await decide(subject + "Choose its type. Text means string, choice means enum.",
+                let detail = prompts.detail(key, in: context)
+                let kind = try await decide(focused ? prompts.type(key, detail: detail) : subject + "Choose its type. Text means string, choice means enum.",
                     draws, &trial, ambiguous: { ballot in
                         let kind = ballot["type"] ?? ""
                         return !words.contains(kind) && !(kind == "string" && words.contains("text"))
@@ -168,7 +181,7 @@ private func majority(_ ballots: [Shape]) throws -> Shape {
                 guard let type = kind["type"] else { throw error("No type selected") }
                 var options = ""
                 if type == "enum" {
-                    let choices = try await decide(subject + "List only its choice values in the requested order.",
+                    let choices = try await decide(focused ? prompts.options(detail) : subject + "List only its choice values in the requested order.",
                         draws, &trial, ambiguous: { ballot in
                             (ballot["options"] ?? "").split(separator: ",").contains { !words.contains(String($0)) }
                         }) { (answer: OptionsStep) in

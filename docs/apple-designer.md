@@ -19,3 +19,5 @@ On 29 December 2026 the Mac reported the on-device model available. In one live 
 See the [controlled comparison of four generation approaches](apple-designer-benchmark.md) for the repeated on-device benchmark.
 
 The [wizard and voting follow-up](apple-designer-wizard.md) compares six approaches, including duplicate handling and staged generation.
+
+The [focused prompt comparison](apple-designer-prompts.md) reruns the three wizard variants with examples and shorter excerpts.

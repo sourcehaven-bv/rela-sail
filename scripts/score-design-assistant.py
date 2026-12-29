@@ -6,12 +6,19 @@ import sys
 from itertools import product
 
 focused = "--focused" in sys.argv
-wizard = focused or "--wizard" in sys.argv
+mixed = "--mixed" in sys.argv
+wizard = mixed or focused or "--wizard" in sys.argv
 flows = ("baseline", "idempotent", "quorum", "wizard", "stageVote", "adaptive") if wizard else (
     "structured", "flat", "single", "pair")
 if focused:
     flows = ("wizard", "stageVote", "adaptive")
 cases = ("create", "extend", "remove", "mixed") + (("trips", "planning") if wizard else ())
+if mixed:
+    flows = ("wizard", "combined", "split", "fieldVote")
+    cases = ("mixed", "same", "reverse", "two", "keep", "only")
+if mixed:
+    flows = ("wizard", "combined", "split", "fieldVote", "routed")
+    cases = ("mixed", "same", "reverse", "two", "keep", "only")
 
 
 def score(row):

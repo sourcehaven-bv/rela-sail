@@ -153,7 +153,11 @@ struct WizardBenchmark {
         let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: dir) }
+        #if MIXED
+        let cases = try await mixedScenarios(dir)
+        #else
         let cases = try await scenarios(dir)
+        #endif
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         for round in 0..<3 {
@@ -162,7 +166,11 @@ struct WizardBenchmark {
                 let schema = try await DesignPlan(source: item.source).validate()
                 let expected = try await DesignPlan(source: item.source, changes: item.expected).validate()
                 let draws = Draws()
-                #if STAGES
+                #if ROUTED
+                let methods = ["routed"]
+                #elseif MIXED
+                let methods = ["wizard", "combined", "split", "fieldVote"]
+                #elseif STAGES
                 let methods = ["wizard", "stageVote", "adaptive"]
                 #else
                 let methods = ["baseline", "idempotent", "quorum"]

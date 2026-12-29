@@ -21,3 +21,5 @@ See the [controlled comparison of four generation approaches](apple-designer-ben
 The [wizard and voting follow-up](apple-designer-wizard.md) compares six approaches, including duplicate handling and staged generation.
 
 The [focused prompt comparison](apple-designer-prompts.md) reruns the three wizard variants with examples and shorter excerpts.
+
+The [mixed-edit experiment](apple-designer-mixed.md) compares relabeling and adding fields in one request.

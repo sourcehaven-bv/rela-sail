@@ -48,7 +48,7 @@ private struct OptionsStep: Codable {
     var values: [String]
 }
 
-private func keyOK(_ key: String) -> Bool {
+func keyOK(_ key: String) -> Bool {
     key.range(of: "^[a-z][a-z0-9_]{0,39}$", options: .regularExpression) != nil
 }
 
@@ -65,13 +65,13 @@ private func majority(_ ballots: [Shape]) throws -> Shape {
 }
 
 @available(macOS 26, *)
-@MainActor private func decide<T: Generable & Codable>(
+@MainActor func decide<T: Generable & Codable>(
     _ prompt: String, _ draws: Draws, _ trial: inout Attempt,
     ambiguous: (Shape) -> Bool, decode: (T) throws -> Shape
 ) async throws -> Shape {
     var ballots: [Shape] = []
     var feedback = ""
-    var voting = trial.flow == "stageVote"
+    var voting = trial.flow == "stageVote" || (trial.flow == "fieldVote" && T.self == FieldStep.self)
     for index in 0..<3 {
         let question = prompt + feedback
         let outputCount = trial.outputs.count
@@ -113,27 +113,35 @@ private func majority(_ ballots: [Shape]) throws -> Shape {
     let existing = schema.keys.sorted()
     let prefix = "Request: \(request)\n"
     let prompts = FocusedPrompts(request: request)
-    let entities = try await decide(focused ? prompts.entities(schema) : prefix + """
-        Existing entity keys: \(existing). Identify only the entities the request changes.
-        A field belongs to an entity and is never an entity itself. Include the owner of any field edits.
-        Do not include an entity just because the user wants to keep it unchanged.
-        """, draws, &trial, ambiguous: { ballot in
-            ballot.keys.contains { !words.contains($0) } ||
-                existing.contains { words.contains($0) && ballot[$0] == nil } ||
-                ballot.values.contains("delete")
-        }) { (answer: EntityStep) in
-            var actions: Shape = [:]
-            for key in answer.targets {
-                guard keyOK(key) else { throw error("Invalid entity key " + key) }
-                actions[key] = "edit"
+    let entities: Shape
+    if trial.flow == "routed" {
+        // This arm is limited to field edits on explicitly named existing entities.
+        let owners = existing.filter { words.contains($0) }
+        guard !owners.isEmpty else { throw error("Select a record type first") }
+        entities = Dictionary(uniqueKeysWithValues: owners.map { ($0, "edit") })
+    } else {
+        entities = try await decide(focused ? prompts.entities(schema) : prefix + """
+            Existing entity keys: \(existing). Identify only the entities the request changes.
+            A field belongs to an entity and is never an entity itself. Include the owner of any field edits.
+            Do not include an entity just because the user wants to keep it unchanged.
+            """, draws, &trial, ambiguous: { ballot in
+                ballot.keys.contains { !words.contains($0) } ||
+                    existing.contains { words.contains($0) && ballot[$0] == nil } ||
+                    ballot.values.contains("delete")
+            }) { (answer: EntityStep) in
+                var actions: Shape = [:]
+                for key in answer.targets {
+                    guard keyOK(key) else { throw error("Invalid entity key " + key) }
+                    actions[key] = "edit"
+                }
+                for key in answer.deletions {
+                    guard schema[key] != nil && actions[key] == nil else { throw error("Invalid entity deletion " + key) }
+                    actions[key] = "delete"
+                }
+                guard !actions.isEmpty else { throw error("Specify an affected entity") }
+                return actions
             }
-            for key in answer.deletions {
-                guard schema[key] != nil && actions[key] == nil else { throw error("Invalid entity deletion " + key) }
-                actions[key] = "delete"
-            }
-            guard !actions.isEmpty else { throw error("Specify an affected entity") }
-            return actions
-        }
+    }
     var plan = DesignPlan(source: source)
     var current = schema
     for entity in entities.keys.sorted() where entities[entity] == "edit" {
@@ -144,28 +152,7 @@ private func majority(_ ballots: [Shape]) throws -> Shape {
         }
         let properties = current[entity]?.properties ?? [:]
         let context = prompts.excerpt(for: entity, owners: Set(existing).union(entities.keys))
-        let fields = try await decide(focused ? prompts.fields(entity, keys: properties.keys.sorted(), context: context) : prefix + """
-            Focus only on the entity named \(entity). Existing fields: \(properties.keys.sorted()).
-            List only field changes on \(entity). Omit unchanged fields, automatic title and notes.
-            Use relabel to change a display label. Do not list other entities, types or choice values as fields.
-            """, draws, &trial, ambiguous: { ballot in
-                ballot.isEmpty || ballot.keys.contains { !words.contains($0) } || ballot.values.contains("remove")
-            }) { (answer: FieldStep) in
-                var actions: Shape = [:]
-                for field in answer.fields {
-                    let key = field.key
-                    guard keyOK(key), key != "title" else { throw error("Invalid or automatic field " + key) }
-                    let action = field.action == "relabel" ? "label:" + field.label : field.action
-                    if let prior = actions[key], prior != action { throw error("Conflicting edits to " + key) }
-                    guard (properties[key] == nil) == (action == "add") else {
-                        throw error("Check existing fields before choosing action for " + key)
-                    }
-                    guard action != "label:" else { throw error("Missing display label") }
-                    actions[key] = action
-                }
-                guard new || !actions.isEmpty else { throw error("Identify the requested field changes on " + entity) }
-                return actions
-            }
+        let fields = try await fieldActions(entity, properties, focused ? context : request, new, words, draws, &trial)
         for key in fields.keys.sorted() {
             let action = fields[key]!
             var edit: SchemaChange
@@ -209,4 +196,45 @@ private func majority(_ ballots: [Shape]) throws -> Shape {
     guard !plan.changes.isEmpty else { throw error("No changes proposed.") }
     try await plan.validate()
     return plan
+}
+
+@available(macOS 26, *)
+@MainActor private func fieldActions(_ entity: String, _ properties: [String: DesignEntity.Field],
+                                     _ context: String, _ new: Bool, _ words: Set<String>,
+                                     _ draws: Draws, _ trial: inout Attempt) async throws -> Shape {
+    #if MIXED
+    if trial.flow == "split" || trial.flow == "routed" {
+        return try await splitFields(entity, properties.keys.sorted(), context, draws, &trial)
+    }
+    #endif
+    let prompts = FocusedPrompts(request: context)
+    let prefix = "Request: \(context)\n"
+    var question = focused ? prompts.fields(entity, keys: properties.keys.sorted(), context: context) : prefix + """
+        Focus only on the entity named \(entity). Existing fields: \(properties.keys.sorted()).
+        List only field changes on \(entity). Omit unchanged fields, automatic title and notes.
+        Use relabel to change a display label. Do not list other entities, types or choice values as fields.
+        """
+    #if MIXED
+    if trial.flow == "combined" || trial.flow == "fieldVote" {
+        question = combinedQuestion(entity, properties.keys.sorted(), context)
+    }
+    #endif
+    return try await decide(question, draws, &trial, ambiguous: { ballot in
+            ballot.isEmpty || ballot.keys.contains { !words.contains($0) } || ballot.values.contains("remove")
+        }) { (answer: FieldStep) in
+            var actions: Shape = [:]
+            for field in answer.fields {
+                let key = field.key
+                guard keyOK(key), key != "title" else { throw error("Invalid or automatic field " + key) }
+                let action = field.action == "relabel" ? "label:" + field.label : field.action
+                if let prior = actions[key], prior != action { throw error("Conflicting edits to " + key) }
+                guard (properties[key] == nil) == (action == "add") else {
+                    throw error("Check existing fields before choosing action for " + key)
+                }
+                guard action != "label:" else { throw error("Missing display label") }
+                actions[key] = action
+            }
+            guard new || !actions.isEmpty else { throw error("Identify the requested field changes on " + entity) }
+            return actions
+        }
 }

@@ -39,3 +39,4 @@ the request and the evidence for its current status.
 | 32 | Compare four AI schema workflows on predefined cases with retries. | Completed 48 live Mac trials. Structured batches led with 7/12 correct completions. See apple-designer-benchmark.md. |
 | 33 | Test duplicate handling, quorum voting and wizard-style schema generation. | Ran 108 trials and replayed 171 proposals. Structured batches with duplicate handling led at 15/18. See apple-designer-wizard.md. |
 | 34 | Retry the wizard using focused context and worked examples. | Completed 54 trials. Stage voting scored 18/18, plain and adaptive each scored 15/18. See apple-designer-prompts.md. |
+| 35 | Improve prompts and wizard structure for relabeling and adding fields together. | Split decisions led the 72-trial comparison. Routing explicitly named targets scored 18/18 in an exploratory follow-up. See apple-designer-mixed.md. |

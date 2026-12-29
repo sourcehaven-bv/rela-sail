@@ -6,6 +6,97 @@ import HalyardComponents
 import HalyardUI
 import Testing
 
+@Test @MainActor func conversationLifecycle() async throws {
+    let chat = DesignConversation()
+    let plan = DesignPlan(changes: [SchemaChange(kind: "addEntity", entity: "book", label: "Book")])
+    let original = DesignDraft(plan: plan, schema: try await plan.validate())
+    let field = SchemaChange(kind: "addField", entity: "book", field: "pages", label: "Pages", type: "integer")
+    var candidate = original
+    try await candidate.append(field, request: "Add pages")
+    chat.request = "Add pages"
+    let stopped = chat.begin(original) { _ in candidate }
+    chat.discard()
+    await stopped?.value
+    #expect(!chat.pending && chat.history.isEmpty)
+    #expect(chat.accept(current: plan) == nil)
+    let task = chat.begin(original) { report in
+        report("Checking", candidate)
+        #expect(chat.accept(current: plan) == nil)
+        return candidate
+    }
+    await task?.value
+    #expect(chat.edits == [field])
+    #expect(chat.accept(current: DesignPlan()) == nil)
+    let accepted = chat.accept(current: plan)
+    #expect(accepted?.plan.changes == candidate.plan.changes)
+    #expect(!chat.pending && chat.history.count == 1)
+    chat.request = "Rename it to Length"
+    #expect(chat.prompt(for: candidate) == "Change the display label of book.pages to Length")
+    #expect(chat.prompt(for: original) == chat.request)
+    chat.request = "Remove it"
+    #expect(chat.prompt(for: candidate) == chat.request)
+}
+
+@Test @MainActor func assistantTargetsAndExcerpts() async throws {
+    let seeds = [
+        SchemaChange(kind: "addEntity", entity: "book", label: "Book"),
+        SchemaChange(kind: "addEntity", entity: "writer", label: "Author")
+    ]
+    let schema = try await DesignPlan(changes: seeds).validate()
+    func owners(_ request: String, _ scope: DesignScope = .automatic) -> [String]? {
+        DesignTarget(request).resolve(schema, scope: scope, selected: "book")
+    }
+    #expect(owners("Add date to Authors") == ["writer"])
+    #expect(owners("Update writer and Book") == ["book", "writer"])
+    #expect(owners("Add score to it") == ["book"])
+    #expect(owners("Add score") == [])
+    #expect(owners("Add score", .entity("writer")) == ["writer"])
+    #expect(owners("Add an entity for reviews") == nil)
+    #expect(owners("Add score", .structure) == nil)
+    let request = "Relabel book.genre to Category. Add a boolean field signed to book and a date field born to writer."
+    let prompts = FocusedPrompts(request: request)
+    let excerpt = prompts.excerpt(for: "writer", owners: ["book", "writer"])
+    #expect(excerpt == "Add a date field born to writer.")
+    #expect(!DesignTarget(excerpt).namesField("date"))
+    #expect(DesignTarget(excerpt).namesField("born"))
+    #expect(DesignTarget("Add a field called date").namesField("date"))
+    #expect(prompts.detail("size", in: "Add size (choice: small, large) and color (text)") == "size (choice: small, large)")
+}
+
+@Test @MainActor func assistantDraftValidation() async throws {
+    let book = SchemaChange(kind: "addEntity", entity: "book", label: "Book")
+    let field = SchemaChange(kind: "addField", entity: "book", field: "pages", label: "Pages", type: "integer")
+    let original = DesignDraft(plan: DesignPlan(), schema: [:])
+    var progress: [Int] = []
+    var attempts = 0
+    var draft = try await original.batch("Build a library", generate: { prompt in
+        attempts += 1
+        if attempts == 1 { return [field] }
+        #expect(prompt.contains("unknown entity"))
+        return [book, book, field, field]
+    }, report: { _, candidate in progress.append(candidate.plan.changes.count) })
+    #expect(attempts == 2)
+    #expect(progress.suffix(2) == [1, 2])
+    #expect(original.plan.changes.isEmpty)
+    #expect(draft.plan.changes == [book, field])
+    var conflict = field
+    conflict.type = "date"
+    do {
+        try await draft.append(conflict, request: "Add a date")
+        Issue.record("Conflicting types must be rejected")
+    } catch {}
+    let remove = SchemaChange(kind: "removeField", entity: "book", field: "pages")
+    do {
+        try await draft.append(remove, request: "Add a cover")
+        Issue.record("Unexpected removal accepted")
+    } catch {}
+    #expect(draft.schema["book"]?.properties?["pages"]?.type == "integer")
+    let removed = try await draft.append(remove, request: "Remove pages")
+    let repeated = try await draft.append(remove, request: "Remove pages")
+    #expect(removed && !repeated)
+    #expect(draft.plan.changes.count == 3)
+}
+
 @Test @MainActor func designerExamples() async throws {
     for example in DesignExample.allCases {
         let plan = DesignPlan(changes: example.changes)

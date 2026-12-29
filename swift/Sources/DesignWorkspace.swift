@@ -8,9 +8,14 @@ struct DesignWorkspace: View {
     @Binding var accent: AppAccent?
     @Binding var selected: String?
     @Binding var editing: SchemaChange?
-    @Binding var request: String
+    @Bindable var chat: DesignConversation
     let plan: DesignPlan
-    let schema: DesignSchema
+    let committed: DesignSchema
+    private var schema: DesignSchema { chat.preview?.schema ?? committed }
+    private var showing: String? {
+        if let selected, schema[selected] != nil { return selected }
+        return chat.pending ? schema.keys.sorted().first : nil
+    }
     let busy: Bool
     let ready: Bool
     let canUndo: Bool
@@ -19,12 +24,11 @@ struct DesignWorkspace: View {
     let back: () -> Void
     let forward: () -> Void
     let apply: (DesignPlan) -> Void
-    let suggest: () -> Void
+    let accept: () -> Void
     let install: () -> Void
 
     @State private var filter = ""
     @State private var appearance = false
-    @State private var assistant = false
     @State private var reviewing = false
     @State private var discarding = false
     @State private var preview = true
@@ -46,19 +50,29 @@ struct DesignWorkspace: View {
             sidebar.navigationSplitViewColumnWidth(min: 194, ideal: 228, max: 320)
         } detail: {
             HStack(spacing: 0) {
-                if let selected, let entity = schema[selected] {
+                if let selected = showing, let entity = schema[selected] {
                     fieldList(selected, entity)
-                    if preview {
+                    if preview && !chat.visible {
                         Divider()
                         SampleRecord(entity: entity, key: selected, values: $previewValues)
                             .frame(minWidth: 250, idealWidth: 314, maxWidth: 370)
                             .background(.regularMaterial)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
+                } else if chat.visible && schema.isEmpty {
+                    Spacer(minLength: 0)
                 } else if ready && schema.isEmpty && original == nil {
                     welcome
                 } else {
                     ContentUnavailableView(ready ? "Select an entity" : "No schema loaded", systemImage: "square.stack.3d.up")
+                }
+                if chat.visible {
+                    if !schema.isEmpty { Divider() }
+                    DesignPanel(chat: chat, draft: DesignDraft(plan: plan, schema: committed),
+                                selected: selected, accept: accept)
+                        .frame(minWidth: 250, idealWidth: 340, maxWidth: schema.isEmpty ? 520 : 370)
+                        .background(.regularMaterial)
+                    if schema.isEmpty { Spacer(minLength: 0) }
                 }
             }
             .background(Color(nsColor: .textBackgroundColor))
@@ -70,6 +84,9 @@ struct DesignWorkspace: View {
         .disabled(busy)
         .overlay {
             if busy { ProgressView().padding(20).background(.regularMaterial, in: .rect(cornerRadius: 16)) }
+        }
+        .onChange(of: chat.pending) { _, pending in
+            if !pending && committed[selected ?? ""] == nil { selected = committed.keys.sorted().first }
         }
         .onChange(of: selected) { _, selection in
             if let selection, !entities.contains(selection) { filter = "" }
@@ -98,29 +115,31 @@ struct DesignWorkspace: View {
         ToolbarItem(placement: .navigation) {
             Button("My apps", systemImage: "chevron.backward") {
                 if plan.changes.isEmpty { cancel() } else { discarding = true }
-            }.help("Return to My apps")
+            }.help("Return to My apps").disabled(chat.pending)
         }
         ToolbarItemGroup {
             Button("Undo", systemImage: "arrow.uturn.backward", action: back)
-                .disabled(!canUndo).help("Undo schema change")
+                .disabled(!canUndo || chat.pending).help("Undo schema change")
             Button("Redo", systemImage: "arrow.uturn.forward", action: forward)
-                .disabled(!canRedo).help("Redo schema change")
+                .disabled(!canRedo || chat.pending).help("Redo schema change")
         }
         ToolbarItem {
             if #available(macOS 26, *) {
-                Button("Apple Intelligence", systemImage: "sparkles") { assistant.toggle() }
-                    .disabled(!ready).help("Describe a change with Apple Intelligence")
-                    .popover(isPresented: $assistant) { prompt }
+                Toggle("Apple Intelligence", systemImage: "sparkles", isOn: $chat.visible)
+                    .disabled(!ready || chat.pending).help("Describe a change with Apple Intelligence")
             }
         }
         ToolbarItem {
-            Toggle("Preview", systemImage: "sidebar.right", isOn: $preview.animation(.easeInOut(duration: 0.18)))
-                .disabled(schema.isEmpty).help("Show a sample record")
+            Toggle("Preview", systemImage: "sidebar.right", isOn: Binding(
+                get: { preview && !chat.visible },
+                set: { preview = $0; chat.visible = false }
+            ))
+                .disabled(schema.isEmpty || chat.pending).help("Show a sample record")
         }
         ToolbarItem(placement: .confirmationAction) {
             Button("Review changes") { reviewing = true }
                 .buttonStyle(.borderedProminent)
-                .disabled(plan.changes.isEmpty || !validName || !ready)
+                .disabled(plan.changes.isEmpty || !validName || !ready || chat.pending)
                 .help(validName ? "Review before installing" : "Enter an app name")
         }
     }
@@ -167,7 +186,7 @@ struct DesignWorkspace: View {
             Divider()
             Button("Add entity", systemImage: "plus", action: addEntity)
                 .buttonStyle(.plain).padding(.horizontal, 18).padding(.bottom, 16)
-                .disabled(!ready).keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(!ready || chat.pending).keyboardShortcut("n", modifiers: [.command, .shift])
         }
     }
 
@@ -191,8 +210,13 @@ struct DesignWorkspace: View {
                 Text("What will you keep track of?").font(.system(size: 28, weight: .bold))
                 Text("Start with an entity like Book or Client. Each one gets a list, a form and a space for notes.")
                     .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 370)
-                Button("Add your first entity", systemImage: "plus", action: addEntity)
-                    .controlSize(.large).buttonStyle(.borderedProminent)
+                HStack {
+                    if #available(macOS 26, *) {
+                        Button("Describe your app", systemImage: "sparkles") { chat.visible = true }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    Button("Add your first entity", systemImage: "plus", action: addEntity)
+                }.controlSize(.large)
                 HStack { Rectangle().fill(.quaternary).frame(height: 1); Text("Or try a starting point").fixedSize().foregroundStyle(.secondary); Rectangle().fill(.quaternary).frame(height: 1) }
                     .padding(.top, 18)
                 HStack(spacing: 14) {
@@ -229,7 +253,13 @@ struct DesignWorkspace: View {
                     Text(key).font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if schema.count > 1 {
+                if #available(macOS 26, *), !chat.pending && !chat.visible {
+                    Button("Refine", systemImage: "sparkles") {
+                        chat.scope = .entity(key)
+                        chat.visible = true
+                    }.help("Suggest edits for this entity")
+                }
+                if schema.count > 1 && !chat.pending {
                     Menu {
                         Button("Remove entity…", role: .destructive) {
                             editing = SchemaChange(kind: "removeEntity", entity: key)
@@ -244,17 +274,27 @@ struct DesignWorkspace: View {
                 Spacer()
                 Button("Add field", systemImage: "plus") {
                     editing = SchemaChange(kind: "addField", entity: key)
-                }.keyboardShortcut("f", modifiers: [.command, .shift])
+                }.disabled(chat.pending).keyboardShortcut("f", modifiers: [.command, .shift])
             }.padding(.bottom, 12)
             Divider()
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(entity.fieldKeys, id: \.self) { field in
                         if let info = properties[field] {
-                            Button {
-                                editing = SchemaChange(kind: "labelField", entity: key, field: field, label: info.label ?? field)
-                            } label: { FieldRow(key: field, info: info) }
-                            .buttonStyle(.plain)
+                            if chat.pending {
+                                HStack {
+                                    if let step = chat.edits.last(where: { $0.entity == key && $0.field == field }) {
+                                        Image(systemName: step.kind == "addField" ? "plus.circle.fill" : "pencil.circle.fill")
+                                            .foregroundStyle(step.kind == "addField" ? Color.green : Color.blue)
+                                    }
+                                    FieldRow(key: field, info: info)
+                                }
+                            } else {
+                                Button {
+                                    editing = SchemaChange(kind: "labelField", entity: key, field: field, label: info.label ?? field)
+                                } label: { FieldRow(key: field, info: info) }
+                                .buttonStyle(.plain)
+                            }
                             Divider()
                         }
                     }
@@ -263,29 +303,13 @@ struct DesignWorkspace: View {
             Divider()
             HStack {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                Text(plan.changes.isEmpty ? "No changes" : "Validated by rela")
+                Text(chat.pending ? "Suggestion preview" : plan.changes.isEmpty ? "No changes" : "Validated by rela")
                 Spacer()
-                if !plan.changes.isEmpty {
+                if !plan.changes.isEmpty && !chat.pending {
                     Button("Changes (\(plan.changes.count))") { reviewing = true }.buttonStyle(.link)
                 }
             }.foregroundStyle(.secondary).padding(.vertical, 16)
         }.padding(.horizontal, 26).padding(.top, 28).frame(minWidth: 410, maxWidth: .infinity)
-    }
-
-    private var prompt: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("Apple Intelligence", systemImage: "sparkles").font(.title3.bold())
-            Text("Describe a change. Sail checks the suggestion with rela before adding it to this draft.")
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            TextField("Add a due date and a priority choice…", text: $request, axis: .vertical)
-                .lineLimit(4...9).textFieldStyle(.roundedBorder)
-            HStack {
-                Spacer()
-                Button("Suggest changes") { assistant = false; suggest() }
-                    .disabled(request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .buttonStyle(.borderedProminent)
-            }
-        }.padding(20).frame(width: 375)
     }
 
     private var review: some View {
@@ -299,9 +323,7 @@ struct DesignWorkspace: View {
             }
             List(plan.changes.indices, id: \.self) { i in
                 let change = plan.changes[i]
-                let removing = change.kind.hasPrefix("remove")
-                Label(change.summary, systemImage: removing ? "minus.circle.fill" : "checkmark.circle.fill")
-                    .foregroundStyle(removing ? Color.red : Color.primary).padding(.vertical, 5)
+                DesignChangeLabel(edit: change).padding(.vertical, 5)
             }.clipShape(.rect(cornerRadius: 10))
             HStack {
                 Button("Keep editing") { reviewing = false }.keyboardShortcut(.cancelAction)

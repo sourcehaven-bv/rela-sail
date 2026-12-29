@@ -6,6 +6,18 @@ On Mac, choose Library, Trips or Garden for a starting point, or add your own fi
 
 This prototype targets single-space documents with lists and forms. It supports text, integer, boolean, date and choice fields. It does not convert existing field types or migrate stored values. Removing a field or entity can make data inaccessible in the copy. The designer protects required fields and the home entity. Rela checks view dependencies, so removing a date used by a calendar can fail. The editor does not yet update dependent views automatically.
 
+## Design with Apple Intelligence
+
+On a supported Mac or iPhone running version 26 or later with the on-device model available, choose **Describe your app**. Try “Create a Book entity with author (text), published (date) and status (choice: unread, reading, read).” Give the app a name. On Mac the sparkles button switches between the assistant and the sample form. Use **Refine** to focus on one entity. On iPhone open **Refine your app** from the editor.
+
+Choose **Suggest** and inspect the proposed additions, label changes and removals. **Stop** cancels generation. **Revise** returns to the request without changing the draft. **Add to draft** accepts the proposal as one undoable step. Edit any field manually or request another change. Review the complete list before creating the app or installing a copy.
+
+- **Automatic** recognizes schema keys and singular and plural labels. For a request like “Add a boolean field signed to book and a date field born to writer”, Sail asks separate questions for each entity. With several possible targets it may suggest one and ask you to choose.
+- **An entity target** limits the request to that entity's fields. Try “Add a date field called acquired”, then “Rename it to Purchase date”. The short rename refers to the last accepted single-field edit if it is still in the draft.
+- **App structure** uses a structured batch for adding or removing entities. Matching declarations can be skipped. Conflicting definitions must pass rela validation. Removals are highlighted and must name the item.
+
+The assistant uses the current draft and the new request. Its history stays in the editor and is not sent as a full transcript. It uses the on-device model, with the text you enter and schema metadata, never record contents. When a field type is unclear it can ask for more samples and use a majority. The field routing heuristics are English-specific and may miss indirect wording. Use explicit keys and verbs such as add, relabel or remove. Always check the preview for missing or extra changes. Manual editing remains available without the model.
+
 ## Evaluating Apple Intelligence
 
 Run `scripts/check-design-assistant` on a Mac with Xcode 26 or newer and the on-device model available. The experiment uses disposable documents. The model sees the request, schema keys and types, and correction feedback. Sail keeps records out of the prompt. The model proposes structured operations, never raw config files. The same Go builder validates manual and generated changes through rela. A rejected proposal gets up to two corrections. A valid proposal still needs human review for intent.

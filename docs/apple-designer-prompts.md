@@ -18,7 +18,7 @@ The historical duplicate-tolerant batch also scored 15/18 in 7.0 seconds median.
 
 ## What the wizard sees
 
-The [prompt builder](../swift/Experiments/FocusedPrompts.swift) uses the user's words and schema keys. It has no access to the expected answers. Each generation still uses a fresh Apple Foundation Models session on the Mac. The shared instructions are:
+The [prompt builder](../swift/Sources/FocusedPrompts.swift) uses the user's words and schema keys. It has no access to the expected answers. Each generation still uses a fresh Apple Foundation Models session on the Mac. The shared instructions are:
 
 > Extract database design decisions from the user's words. An entity is a kind of record. A field is a property of one record. A key is the stable lowercase snake_case identifier. A label is the name shown to people. Follow the examples for format, using only the user's data.
 

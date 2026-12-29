@@ -9,7 +9,7 @@ for group in "$@"; do
     case "$group" in
         batch) ;;
         stages|focused|mixed|routed)
-            flags+=(-D STAGES Experiments/Stages.swift Experiments/FocusedPrompts.swift)
+            flags+=(-D STAGES Experiments/Stages.swift Sources/FocusedPrompts.swift)
             if [[ $group != stages ]]; then flags+=(-D FOCUSED); fi
             if [[ $group == mixed || $group == routed ]]; then flags+=(-D MIXED Experiments/MixedEdits.swift); fi
             if [[ $group == routed ]]; then flags+=(-D ROUTED); fi

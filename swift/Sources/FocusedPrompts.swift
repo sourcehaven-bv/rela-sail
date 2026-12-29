@@ -1,3 +1,4 @@
+#if PERSONAL
 import Foundation
 
 // Restrict the question's context, leaving every decision to the same generated
@@ -108,3 +109,4 @@ struct FocusedPrompts {
         """
     }
 }
+#endif

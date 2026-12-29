@@ -33,6 +33,11 @@ struct DesignEntity: Decodable, Sendable {
     }
     let label: String?
     let properties: [String: Field]?
+    let plural: String?
+    enum CodingKeys: String, CodingKey {
+        case label, properties
+        case plural = "label_plural"
+    }
 }
 typealias DesignSchema = [String: DesignEntity]
 
@@ -129,7 +134,7 @@ enum DesignAssistant {
         Only remove something when explicitly requested. Do not invent relationships or unrelated fields.
         """
 
-    static func generate(_ prompt: String) async throws -> [SchemaChange] {
+    static func checkAvailability() throws {
         let model = SystemLanguageModel.default
         guard model.isAvailable else {
             let reason: String
@@ -140,7 +145,11 @@ enum DesignAssistant {
             }
             throw WorkspaceError(message: reason + " You can still edit manually.")
         }
-        let session = LanguageModelSession(model: model, instructions: instructions)
+    }
+
+    static func generate(_ prompt: String) async throws -> [SchemaChange] {
+        try checkAvailability()
+        let session = LanguageModelSession(model: .default, instructions: instructions)
         let result = try await session.respond(to: prompt, generating: Proposal.self)
         return result.content.edits.map(\.change)
     }

@@ -12,7 +12,7 @@ struct AppDesigner: View {
     @State private var schema: DesignSchema = [:]
     @State private var editing: SchemaChange?
     @State private var problem: String?
-    @State private var request = ""
+    @State private var chat = DesignConversation()
     @State private var ready = false
     @State private var confirming = false
 
@@ -26,15 +26,16 @@ struct AppDesigner: View {
         Group {
             #if os(macOS)
             DesignWorkspace(original: original, name: $name, symbol: $symbol, accent: $accent,
-                            selected: $selected, editing: $editing, request: $request, plan: plan,
-                            schema: schema, busy: busy, ready: ready, canUndo: !undo.isEmpty, canRedo: !redo.isEmpty,
+                            selected: $selected, editing: $editing, chat: chat, plan: plan,
+                            committed: schema, busy: busy, ready: ready, canUndo: !undo.isEmpty, canRedo: !redo.isEmpty,
                             cancel: cancel, back: { travel(forward: false) }, forward: { travel(forward: true) },
                             apply: { draft in run { try await update(draft) } },
-                            suggest: suggest, install: { run { try await install() } })
+                            accept: accept, install: { run { try await install() } })
             #else
             mobile
             #endif
         }
+        .onDisappear { chat.discard() }
         .task {
             guard !ready else { return }
             symbol = original?.customSymbol
@@ -72,15 +73,11 @@ struct AppDesigner: View {
         .alert("Designer", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
     }
 
-    private func suggest() {
-        #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
-            run {
-                let next = try await plan.proposing(request, schema: schema, generate: DesignAssistant.generate)
-                try await update(next)
-                request = ""
-            }
-        }
+    private func accept() {
+        guard let candidate = chat.accept(current: plan) else { return }
+        commit(candidate.plan, revised: candidate.schema)
+        #if os(iOS)
+        chat.visible = false
         #endif
     }
 
@@ -96,15 +93,19 @@ struct AppDesigner: View {
             }
             #if canImport(FoundationModels)
             if #available(macOS 26, iOS 26, *) {
-                Section {
-                    TextField("Describe what you want to build or change", text: $request, axis: .vertical)
-                        .lineLimit(2...6)
-                    Button("Suggest changes", systemImage: "sparkles") {
-                        suggest()
-                    }.disabled(request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                } header: { Text("Apple Intelligence") }
+                Section("Apple Intelligence") {
+                    Button(schema.isEmpty ? "Describe your app" : "Refine your app", systemImage: "sparkles") {
+                        chat.visible = true
+                    }
+                }
             }
             #endif
+            if !undo.isEmpty || !redo.isEmpty {
+                Section {
+                    Button("Undo", systemImage: "arrow.uturn.backward") { travel(forward: false) }.disabled(undo.isEmpty)
+                    Button("Redo", systemImage: "arrow.uturn.forward") { travel(forward: true) }.disabled(redo.isEmpty)
+                }
+            }
             Section("Entity types") {
                 Button("Add entity", systemImage: "plus.square") {
                     editing = SchemaChange(kind: "addEntity", entity: "")
@@ -117,19 +118,25 @@ struct AppDesigner: View {
                 Section("Changes") {
                     ForEach(plan.changes.indices, id: \.self) { i in
                         let change = plan.changes[i]
-                        Label(change.summary, systemImage: change.kind.hasPrefix("remove") ? "minus.circle" : "checkmark.circle")
-                            .foregroundStyle(change.kind.hasPrefix("remove") ? Color.red : Color.primary)
-                    }
-                    Button("Undo last change", systemImage: "arrow.uturn.backward") {
-                        var next = plan
-                        next.changes.removeLast()
-                        run { try await update(next) }
+                        DesignChangeLabel(edit: change)
                     }
                 }
             }
         }
         .formStyle(.grouped)
         .disabled(busy || !ready)
+        .sheet(isPresented: $chat.visible) {
+            NavigationStack {
+                DesignPanel(chat: chat, draft: DesignDraft(plan: plan, schema: schema), selected: selected, accept: accept)
+                    .navigationTitle("Apple Intelligence")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { chat.visible = false }.disabled(chat.pending)
+                        }
+                    }
+            }.interactiveDismissDisabled(chat.pending)
+        }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(original == nil ? "Create" : "Save copy") { confirming = true }
@@ -184,7 +191,10 @@ struct AppDesigner: View {
 
     private func update(_ next: DesignPlan, remember: Bool = true) async throws {
         let revised = try await next.validate()
-        #if os(macOS)
+        commit(next, revised: revised, remember: remember)
+    }
+
+    private func commit(_ next: DesignPlan, revised: DesignSchema, remember: Bool = true) {
         if remember {
             undo.append(plan)
             redo.removeAll()
@@ -194,7 +204,6 @@ struct AppDesigner: View {
         } else if revised[selected ?? ""] == nil {
             selected = revised.keys.sorted().first
         }
-        #endif
         schema = revised
         plan = next
     }

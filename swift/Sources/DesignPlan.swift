@@ -11,9 +11,29 @@ struct SchemaChange: Codable, Equatable, Sendable {
     var label = ""
     var type = "string"
     var options = ""
+    var relation: Relation?
+
+    struct Relation: Codable, Equatable, Sendable {
+        var key: String
+        var target: String
+        var inverse: String
+        var many: Bool
+    }
+
+    static func link(from source: String, to target: String, many: Bool, schema: DesignSchema) -> Self {
+        let single = schema[target]?.label ?? target
+        let label = many ? (schema[target]?.plural ?? single + "s") : single
+        let inverse = schema[source]?.plural ?? (schema[source]?.label ?? source) + "s"
+        let key = String(source.prefix(18)) + "_to_" + String(target.prefix(18))
+        return Self(kind: "addRelation", entity: source, label: label,
+                    relation: Relation(key: key, target: target, inverse: inverse, many: many))
+    }
 
     var summary: String {
-        switch kind {
+        if let relation {
+            return "Link \(entity) → \(relation.many ? "many" : "one") \(relation.target) · \(label) / \(relation.inverse)"
+        }
+        return switch kind {
         case "addEntity": "Add \(label) (\(entity))"
         case "removeEntity": "Remove \(entity) and its forms and lists"
         case "removeField": "Remove \(entity).\(field)"
@@ -34,9 +54,20 @@ struct DesignEntity: Decodable, Sendable {
     let label: String?
     let properties: [String: Field]?
     let plural: String?
+    struct Link: Decodable, Sendable, Identifiable {
+        let key: String
+        let targets: [String]?
+        let label: String?
+        let incoming: Bool
+        let many: Bool
+        var id: String { key + (incoming ? ":in" : ":out") }
+    }
+    private let links: [Link]?
+    var relationships: [Link] { (links ?? []).sorted { $0.id < $1.id } }
     enum CodingKeys: String, CodingKey {
         case label, properties
         case plural = "label_plural"
+        case links = "designer_relations"
     }
 }
 typealias DesignSchema = [String: DesignEntity]

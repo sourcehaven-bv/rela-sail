@@ -298,6 +298,18 @@ struct DesignWorkspace: View {
                             Divider()
                         }
                     }
+                    HStack {
+                        Text("Relationships").font(.title2.bold())
+                        Spacer()
+                        Button("Add relationship", systemImage: "link") {
+                            editing = SchemaChange(kind: "addRelation", entity: key)
+                        }.disabled(chat.pending)
+                    }.padding(.top, 24).padding(.bottom, 12)
+                    Divider()
+                    ForEach(entity.relationships) { link in
+                        RelationshipRow(link: link, schema: schema)
+                        Divider()
+                    }
                 }
             }.id(key)
             Divider()

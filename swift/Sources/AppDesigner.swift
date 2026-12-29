@@ -49,7 +49,14 @@ struct AppDesigner: View {
             } catch { problem = error.localizedDescription }
         }
         .sheet(isPresented: .presenting($editing)) {
-            if let editing {
+            if let editing, editing.kind == "addRelation" {
+                RelationshipEditor(source: editing.entity, schema: schema) { change in
+                    var next = plan
+                    next.changes.append(change)
+                    try await update(next)
+                    self.editing = nil
+                }
+            } else if let editing {
                 #if os(macOS)
                 let index = plan.draftFieldIndex(for: editing)
                 let info = schema[editing.entity]?.properties?[editing.field]
@@ -163,6 +170,12 @@ struct AppDesigner: View {
             }
             Button("Add field", systemImage: "plus") {
                 editing = SchemaChange(kind: "addField", entity: key)
+            }
+            ForEach(entity.relationships) { link in
+                RelationshipRow(link: link, schema: schema)
+            }
+            Button("Add relationship", systemImage: "link") {
+                editing = SchemaChange(kind: "addRelation", entity: key)
             }
         } header: {
             HStack {

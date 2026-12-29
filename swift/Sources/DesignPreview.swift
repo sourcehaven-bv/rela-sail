@@ -132,6 +132,13 @@ struct SampleRecord: View {
                             }
                         }
                     }
+                    ForEach(entity.relationships.filter { !$0.incoming }) { link in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(link.label ?? link.key).fontWeight(.medium)
+                            Label(link.many ? "Choose records" : "Choose a record", systemImage: "link")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     Divider()
                     Text("Try the fields here. Sample values won’t be saved.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

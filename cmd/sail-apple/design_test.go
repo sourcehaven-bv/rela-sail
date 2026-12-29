@@ -62,3 +62,35 @@ func TestDesignRejectReferencedField(t *testing.T) {
 		t.Fatal("calendar still refers to task.deadline")
 	}
 }
+
+func TestDesignRelations(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Tasks.rela")
+	if err := createDocument(path, "tasks"); err != nil {
+		t.Fatal(err)
+	}
+	run := func(src, dst string, changes ...change) (string, error) {
+		body, _ := json.Marshal(changes)
+		reply, err := handleDocument(documentCommand{Op: "design", Path: src, Destination: dst, Body: body})
+		return string(reply.Data), err
+	}
+	link := func(key, target string) change {
+		return change{Kind: "addRelation", Entity: "task", Label: "Depends on", Relation: &relationChange{Key: key, Target: target, Inverse: "Needed by", Many: true}}
+	}
+	out := filepath.Join(dir, "Linked.rela")
+	if _, err := run(path, out, link("depends_on", "task")); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []change{link("depends_on", "project"), link("contains", "task"), link("part_of", "task"), link("bad key", "task"), link("missing", "unknown"), {Kind: "removeEntity", Entity: "project"}} {
+		if _, err := run(out, "", x); err == nil {
+			t.Errorf("accepted invalid change %+v", x)
+		}
+	}
+	data, err := run(out, "")
+	if err != nil || !strings.Contains(data, "Needed by") || !strings.Contains(data, "Depends on") {
+		t.Fatalf("missing relationship %s: %v", data, err)
+	}
+	if original, err := run(path, ""); err != nil || strings.Contains(original, "depends_on") {
+		t.Fatal("original changed", err)
+	}
+}

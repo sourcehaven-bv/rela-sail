@@ -43,6 +43,34 @@ struct DesignTarget {
 
     var removing: Bool { !words.isDisjoint(with: ["remove", "delete", "drop"]) }
 
+    var requestsLink: Bool {
+        guard !removing, request.range(of: #"(?i)\b(?:field|called|named)\s+(?:link|relation|relationship)\b"#,
+                                      options: .regularExpression) == nil else { return false }
+        let text = request.lowercased()
+        return !words.isDisjoint(with: ["relationship", "relationships", "relation", "relations", "linked", "connect"])
+            || (!words.isDisjoint(with: ["link", "links"]) && !words.contains("field"))
+            || ["belongs to", "belong to", "has many", "one-to-many", "many-to-many"].contains { text.contains($0) }
+    }
+
+    // Explicit quantities override guesses from the model, including reversed endpoints.
+    func explicitLink(keys: [String], schema: DesignSchema) -> SchemaChange? {
+        guard keys.count == 2 else { return nil }
+        for target in keys {
+            let names = [target, schema[target]?.label, schema[target]?.plural].compactMap { $0 }
+            for name in names {
+                let suffix = NSRegularExpression.escapedPattern(for: name) + #"\b"#
+                for quantity in ["one", "a", "an", "many", "multiple"] {
+                    if request.range(of: #"\bto\s+"# + quantity + #"\s+"# + suffix,
+                                     options: [.regularExpression, .caseInsensitive]) != nil {
+                        return .link(from: keys[0] == target ? keys[1] : keys[0], to: target,
+                                     many: quantity == "many" || quantity == "multiple", schema: schema)
+                    }
+                }
+            }
+        }
+        return nil
+    }
+
     // nil means a structural request. An empty list requires clarification.
     func resolve(_ schema: DesignSchema, scope: DesignScope, selected: String?) -> [String]? {
         guard !schema.isEmpty, scope != .structure else { return nil }
@@ -156,6 +184,16 @@ struct DesignDraft {
 }
 
 @available(macOS 26, iOS 26, *)
+@Generable private struct LinkChoice {
+    @Guide(description: "Existing key of the entity with the picker")
+    var source: String
+    @Guide(description: "Existing key of the record chosen in that picker")
+    var target: String
+    @Guide(description: "True only if each source may select multiple targets")
+    var many: Bool
+}
+
+@available(macOS 26, iOS 26, *)
 @Generable private struct OwnerChoice {
     @Guide(description: "One existing record key or empty when uncertain")
     var key: String
@@ -186,6 +224,14 @@ struct DesignGuide {
     func suggest(_ request: String, draft: DesignDraft, scope: DesignScope, selected: String?) async throws -> DesignDraft {
         try DesignAssistant.checkAvailability()
         let intent = DesignTarget(request)
+        if intent.requestsLink {
+            var candidate = draft
+            if draft.schema.isEmpty {
+                let setup = request + "\nCreate the entity types and scalar fields only. Links are handled separately. Never represent a related record as a field."
+                candidate = try await draft.batch(setup, generate: DesignAssistant.generate, report: report)
+            }
+            return try await link(intent, draft: candidate, scope: scope)
+        }
         guard let owners = intent.resolve(draft.schema, scope: scope, selected: selected) else {
             return try await draft.batch(request, generate: DesignAssistant.generate, report: report)
         }
@@ -206,6 +252,45 @@ struct DesignGuide {
         guard candidate.plan.changes != draft.plan.changes else {
             throw DesignQuestion(message: "No changes found. Name a field to relabel or remove, or ask to add one.")
         }
+        return candidate
+    }
+
+    private func link(_ intent: DesignTarget, draft: DesignDraft, scope: DesignScope) async throws -> DesignDraft {
+        let schema = draft.schema
+        var keys = schema.keys.sorted().filter { intent.mentions($0, label: schema[$0]?.label, plural: schema[$0]?.plural) }
+        var context = ""
+        if case .entity(let key) = scope, schema[key] != nil {
+            if !keys.contains(key) { keys.append(key) }
+            context = "Selected entity is \(key)."
+        }
+        guard keys.count == 2 else {
+            throw DesignQuestion(message: "Name two existing entities, for example “Link each book to one author”. Add missing entities first.")
+        }
+        report("Choosing the relationship…", draft)
+        let prompt = """
+            Define one relationship using both keys \(keys). \(context)
+            Each task belongs to one project → source task, target project, many false.
+            Each book links to multiple authors → source book, target author, many true.
+            A project has many tasks and each task has one project → source task, target project, many false.
+            Use exact keys. Request: \(intent.request)
+            """
+        let edit: SchemaChange
+        if let explicit = intent.explicitLink(keys: keys, schema: schema) {
+            edit = explicit
+        } else {
+            edit = try await ask(prompt) { (answer: LinkChoice) in
+                guard Set([answer.source, answer.target]) == Set(keys) else {
+                    throw DesignQuestion(message: "Use both keys \(keys) exactly once.")
+                }
+                return SchemaChange.link(from: answer.source, to: answer.target, many: answer.many, schema: schema)
+            }
+        }
+        if let relation = edit.relation, let owner = schema[edit.entity],
+           owner.relationships.contains(where: { $0.targets?.contains(relation.target) == true }) {
+            throw DesignQuestion(message: "These entities are already linked. Use Add relationship for a distinct role.")
+        }
+        var candidate = draft
+        try await candidate.append(edit, request: intent.request)
         return candidate
     }
 

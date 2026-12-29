@@ -6,6 +6,14 @@ On Mac, choose Library, Trips or Garden for a starting point, or add your own fi
 
 This prototype targets single-space documents with lists and forms. It supports text, integer, boolean, date and choice fields. It does not convert existing field types or migrate stored values. Removing a field or entity can make data inaccessible in the copy. The designer protects required fields and the home entity. Rela checks view dependencies, so removing a date used by a calendar can fail. The editor does not yet update dependent views automatically.
 
+## Relationships
+
+Select the entity whose form should have the picker. Choose **Add relationship**, select a target, then choose **One** or **Many**. For example, start on Book and choose Writer. Use **Many** for coauthors. Set the picker label to “Authors” and the reverse label to “Books”. The picker is optional. A writer can appear on any number of books. Save the copy, create a writer, then choose that writer on a book. Open the writer to see the book.
+
+The designer shows both ends of a link. Use a unique key for a second role between the same entities, such as editor. You can also link an entity to itself. Undo a new relationship before installing if you change your mind. Existing relationships are read-only and protect their endpoints from deletion.
+
+With Apple Intelligence, ask for one relationship at a time, for example “Link each book to many writers” or “Each task belongs to one project”. Name both entity types. In an existing app, add any missing entities first. On a blank draft you can ask for two new entities and their relationship together. Sail uses explicit quantities where possible and asks the model about ambiguous direction and quantity. Check both in the proposal. Use the manual editor for self-links, additional roles and custom labels.
+
 ## Design with Apple Intelligence
 
 On a supported Mac or iPhone running version 26 or later with the on-device model available, choose **Describe your app**. Try “Create a Book entity with author (text), published (date) and status (choice: unread, reading, read).” Give the app a name. On Mac the sparkles button switches between the assistant and the sample form. Use **Refine** to focus on one entity. On iPhone open **Refine your app** from the editor.

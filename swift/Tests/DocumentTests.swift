@@ -133,6 +133,58 @@ import Testing
     #expect(DesignPlan().draftFieldIndex(for: edit) == nil)
 }
 
+@Test @MainActor func designerRelationships() async throws {
+    #expect(!DesignTarget("Add a text field called link").requestsLink)
+    #expect(!DesignTarget("Remove the relationship").requestsLink)
+    for many in [true, false] {
+        let url = URL.temporaryDirectory.appending(path: UUID().uuidString + ".rela")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var plan = DesignPlan(changes: [SchemaChange(kind: "addEntity", entity: "book", label: "Book"),
+                                        SchemaChange(kind: "addEntity", entity: "writer", label: "Writer")])
+        let schema = try await plan.validate()
+        let request = DesignTarget(many ? "Link a book to many writers" : "Each book belongs to one writer")
+        #expect(request.requestsLink)
+        let edit = try #require(request.explicitLink(keys: ["writer", "book"], schema: schema))
+        #expect(edit == SchemaChange.link(from: "book", to: "writer", many: many, schema: schema))
+        plan.changes.append(edit)
+        try await plan.validate(to: url)
+        let path = url.path(percentEncoded: false)
+        let reopened = try await DesignPlan(source: path).validate()
+        #expect(reopened["book"]?.relationships.first?.many == many)
+        #expect(reopened["writer"]?.relationships.first?.label == "Books")
+
+        let session = UUID().uuidString.lowercased()
+        try await DocumentCommand(op: "open", path: path, session: session).execute()
+        defer { _ = try? DocumentCommand(op: "close", session: session).run() }
+        let base = try #require(URL(string: "https://\(session).sail.invalid/api/halyard"))
+        let client = try HalyardClient(base: base, caps: Renderers.components().caps)
+        _ = try await client.shell()
+        var writer = ""
+        for key in ["writer", "book"] {
+            let formPath = "/s/main/form/" + key
+            let form = try await client.page(formPath)
+            var create = Submit(path: formPath, position: form.position, action: "save")
+            create.subject = "form:save"
+            create.values = ["p:title": .string(key == "book" ? "The Waves" : "Virginia Woolf")]
+            if key == "book" {
+                let picker = try #require(form.blocks.compactMap { Baseline.InputV1.decode($0.props) }.first { $0.input == "relation" })
+                #expect(picker.name == (many ? "r+:" : "r:") + "book_to_writer")
+                create.values?[picker.name] = .string("writer:" + writer)
+            }
+            let saved = try await client.submit(create)
+            #expect(saved.outcome == "stored")
+            let list = try await client.page("/s/main/list/" + key)
+            let row = try #require(list.blocks.last)
+            if key == "writer" { writer = row.id.string }
+        }
+        try await DocumentCommand(op: "close", session: session).execute()
+        try await DocumentCommand(op: "open", path: path, session: session).execute()
+        let detail = try await client.page("/s/main/entity/writer/" + writer + "?panel=1")
+        let data = String(decoding: try JSONEncoder().encode(detail), as: UTF8.self)
+        #expect(data.contains("The Waves"))
+    }
+}
+
 @Test @MainActor func embeddedApps() async throws {
     let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

@@ -20,12 +20,13 @@ import (
 
 // The designer edits data, never arbitrary configuration or filesystem paths.
 type change struct {
-	Kind    string `json:"kind"`
-	Entity  string `json:"entity"`
-	Field   string `json:"field"`
-	Label   string `json:"label"`
-	Type    string `json:"type"`
-	Options string `json:"options"`
+	Relation *relationChange `json:"relation,omitempty"`
+	Kind     string          `json:"kind"`
+	Entity   string          `json:"entity"`
+	Field    string          `json:"field"`
+	Label    string          `json:"label"`
+	Type     string          `json:"type"`
+	Options  string          `json:"options"`
 }
 type object = map[string]any
 type design struct{ schema, app object }
@@ -68,7 +69,13 @@ func (d design) apply(c change) error {
 	if e == nil {
 		return fmt.Errorf("unknown entity %q, add it first", c.Entity)
 	}
+	if c.Kind == "addRelation" {
+		return d.addRelation(c)
+	}
 	if c.Kind == "removeEntity" {
+		if d.linked(c.Entity) {
+			return errors.New("keep entities used by relationships")
+		}
 		if len(entities) == 1 {
 			return errors.New("keep at least one entity")
 		}
@@ -241,6 +248,7 @@ func designDocument(c documentCommand) (documentReply, error) {
 			}
 		}
 	}
+	d.describeRelations()
 	reply.Data, err = json.Marshal(d.schema["entities"])
 	return reply, err
 }

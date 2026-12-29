@@ -41,3 +41,4 @@ the request and the evidence for its current status.
 | 34 | Retry the wizard using focused context and worked examples. | Completed 54 trials. Stage voting scored 18/18, plain and adaptive each scored 15/18. See apple-designer-prompts.md. |
 | 35 | Improve prompts and wizard structure for relabeling and adding fields together. | Split decisions led the 72-trial comparison. Routing explicitly named targets scored 18/18 in an exploratory follow-up. See apple-designer-mixed.md. |
 | 36 | Make on-device design and manual editing one workflow. | Added Describe your app, entity targeting, live suggestions, review, undo and follow-ups to the Apple designer. |
+| 37 | Define relationships between entities. | Added optional single and multiple record pickers, reverse labels, a manual editor and reviewed Apple Intelligence proposals. |

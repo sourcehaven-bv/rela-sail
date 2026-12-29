@@ -203,7 +203,7 @@ struct DesignPanel: View {
                 .accessibilityHidden(true)
             Text(empty ? "Describe your app" : "Refine your app").font(.title2.bold())
             Text(empty ? "What would you like to keep track of?" :
-                    "Ask for fields, change a label or choose App structure to add an entity.")
+                    "Ask for fields, link two entities or change a label. Choose App structure to add an entity.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button {
                 if empty {

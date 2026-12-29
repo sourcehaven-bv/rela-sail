@@ -5,6 +5,7 @@ struct AppDesigner: View {
     let library: AppLibrary
     let original: LibraryApp?
     @Binding var busy: Bool
+    var cancel: () -> Void = {}
     let finish: (LibraryApp) -> Void
     @State private var name = ""
     @State private var plan = DesignPlan()
@@ -15,7 +16,76 @@ struct AppDesigner: View {
     @State private var ready = false
     @State private var confirming = false
 
+    @State private var symbol: String?
+    @State private var accent: AppAccent?
+    @State private var undo: [DesignPlan] = []
+    @State private var redo: [DesignPlan] = []
+    @State private var selected: String?
+
     var body: some View {
+        Group {
+            #if os(macOS)
+            DesignWorkspace(original: original, name: $name, symbol: $symbol, accent: $accent,
+                            selected: $selected, editing: $editing, request: $request, plan: plan,
+                            schema: schema, busy: busy, ready: ready, canUndo: !undo.isEmpty, canRedo: !redo.isEmpty,
+                            cancel: cancel, back: { travel(forward: false) }, forward: { travel(forward: true) },
+                            apply: { draft in run { try await update(draft) } },
+                            suggest: suggest, install: { run { try await install() } })
+            #else
+            mobile
+            #endif
+        }
+        .task {
+            guard !ready else { return }
+            symbol = original?.customSymbol
+            accent = original?.accent
+            name = library.uniqueName(original?.name ?? "My app")
+            plan.source = original?.file.path(percentEncoded: false)
+            do {
+                schema = try await plan.validate()
+                selected = schema.keys.sorted().first
+                ready = true
+            } catch { problem = error.localizedDescription }
+        }
+        .sheet(isPresented: .presenting($editing)) {
+            if let editing {
+                #if os(macOS)
+                let index = plan.draftFieldIndex(for: editing)
+                let info = schema[editing.entity]?.properties?[editing.field]
+                ChangeEditor(change: index.map { plan.changes[$0] } ?? editing,
+                             existing: info) { change in
+                    var next = plan
+                    next.apply(change, replacing: index)
+                    try await update(next)
+                    self.editing = nil
+                }
+                #else
+                ChangeEditor(change: editing) { change in
+                    var next = plan
+                    next.changes.append(change)
+                    try await update(next)
+                    self.editing = nil
+                }
+                #endif
+            }
+        }
+        .alert("Designer", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
+    }
+
+    private func suggest() {
+        #if canImport(FoundationModels)
+        if #available(macOS 26, iOS 26, *) {
+            run {
+                let next = try await plan.proposing(request, schema: schema, generate: DesignAssistant.generate)
+                try await update(next)
+                request = ""
+            }
+        }
+        #endif
+    }
+
+    #if !os(macOS)
+    private var mobile: some View {
         Form {
             Section {
                 TextField("App name", text: $name)
@@ -30,11 +100,7 @@ struct AppDesigner: View {
                     TextField("Describe what you want to build or change", text: $request, axis: .vertical)
                         .lineLimit(2...6)
                     Button("Suggest changes", systemImage: "sparkles") {
-                        run {
-                            let next = try await plan.proposing(request, schema: schema, generate: DesignAssistant.generate)
-                            try await update(next)
-                            request = ""
-                        }
+                        suggest()
                     }.disabled(request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } header: { Text("Apple Intelligence") }
             }
@@ -71,27 +137,10 @@ struct AppDesigner: View {
             }
         }
         .overlay { if busy { ProgressView().padding().background(.regularMaterial, in: .rect(cornerRadius: 16)) } }
-        .task {
-            name = library.uniqueName(original?.name ?? "My app")
-            plan.source = original?.file.path(percentEncoded: false)
-            do { schema = try await plan.validate(); ready = true }
-            catch { problem = error.localizedDescription }
-        }
-        .sheet(isPresented: .presenting($editing)) {
-            if let editing {
-                ChangeEditor(change: editing) { change in
-                    var next = plan
-                    next.changes.append(change)
-                    try await update(next)
-                    self.editing = nil
-                }
-            }
-        }
         .alert("Review changes", isPresented: $confirming) {
             Button("Install app") { run { try await install() } }
             Button("Cancel", role: .cancel) {}
         } message: { Text(plan.changes.map(\.summary).joined(separator: "\n")) }
-        .alert("Designer", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
     }
 
     private func fields(_ key: String, _ entity: DesignEntity) -> some View {
@@ -121,8 +170,32 @@ struct AppDesigner: View {
         }
     }
 
-    private func update(_ next: DesignPlan) async throws {
-        schema = try await next.validate()
+    #endif
+
+    private func travel(forward: Bool) {
+        guard let next = forward ? redo.last : undo.last else { return }
+        run {
+            let previous = plan
+            try await update(next, remember: false)
+            if forward { redo.removeLast(); undo.append(previous) }
+            else { undo.removeLast(); redo.append(previous) }
+        }
+    }
+
+    private func update(_ next: DesignPlan, remember: Bool = true) async throws {
+        let revised = try await next.validate()
+        #if os(macOS)
+        if remember {
+            undo.append(plan)
+            redo.removeAll()
+        }
+        if let added = next.changes.last(where: { $0.kind == "addEntity" && schema[$0.entity] == nil && revised[$0.entity] != nil }) {
+            selected = added.entity
+        } else if revised[selected ?? ""] == nil {
+            selected = revised.keys.sorted().first
+        }
+        #endif
+        schema = revised
         plan = next
     }
 
@@ -137,10 +210,11 @@ struct AppDesigner: View {
     private func install() async throws {
         let temp = URL.temporaryDirectory.appending(path: UUID().uuidString + ".rela")
         defer { try? FileManager.default.removeItem(at: temp) }
-        try await plan.validate(to: temp, name: name)
-        let copy = LibraryApp(name: library.uniqueName(name.trimmingCharacters(in: .whitespacesAndNewlines)),
+        let finalName = library.uniqueName(name.trimmingCharacters(in: .whitespacesAndNewlines))
+        try await plan.validate(to: temp, name: finalName)
+        let copy = LibraryApp(name: finalName,
                               icon: original?.icon ?? .document, source: .document,
-                              customSymbol: original?.customSymbol, accent: original?.accent)
+                              customSymbol: symbol, accent: accent)
         try await library.install(copy, from: temp)
         finish(copy)
     }
@@ -148,12 +222,124 @@ struct AppDesigner: View {
 
 private struct ChangeEditor: View {
     @State var change: SchemaChange
+    #if os(macOS)
+    let existing: DesignEntity.Field?
+    @FocusState private var focused: Bool
+    @State private var removing = false
+
+    private var heading: String {
+        switch change.kind {
+        case "removeEntity": "Remove entity?"
+        case "addEntity": "New entity"
+        default: existing == nil ? "New field" : "Edit field"
+        }
+    }
+
+    private var macEditor: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 14) {
+                Image(systemName: change.kind.hasSuffix("Entity") ? "square.stack.3d.up" : "slider.horizontal.3")
+                    .font(.title2).foregroundStyle(.tint).frame(width: 44, height: 44)
+                    .background(.tint.opacity(0.1), in: .rect(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(heading).font(.title.bold())
+                    Text(change.kind == "addEntity" ? "Includes a title, notes, a list and a form." : change.entity.capitalized)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if change.kind == "removeEntity" {
+                Text("Its lists and forms will be removed. Existing records may become inaccessible in the copy.")
+            } else {
+                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 16) {
+                    GridRow {
+                        Text("Label")
+                        TextField(change.kind == "addEntity" ? "e.g. Book" : "e.g. Due date", text: $change.label)
+                            .focused($focused)
+                    }
+                    GridRow {
+                        Text("Key")
+                        if existing != nil {
+                            Text(change.field).font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
+                        } else {
+                            TextField("Generated from label", text: generatedKey)
+                                .font(.system(.body, design: .monospaced)).autocorrectionDisabled()
+                        }
+                    }
+                    if change.kind == "addField" {
+                        GridRow {
+                            Text("Type")
+                            Picker("Type", selection: $change.type) {
+                                Text("Text").tag("string")
+                                Text("Whole number").tag("integer")
+                                Text("Date").tag("date")
+                                Text("Yes or no").tag("boolean")
+                                Text("Choice").tag("enum")
+                            }.labelsHidden()
+                        }
+                        if change.type == "enum" {
+                            GridRow {
+                                Text("Choices")
+                                TextField("unread, reading, read", text: $change.options, axis: .vertical)
+                                    .lineLimit(1...4).autocorrectionDisabled()
+                            }
+                            GridRow {
+                                Color.clear.frame(width: 1, height: 1)
+                                Text("Separate two or more lowercase keys with commas.")
+                                    .font(.callout).foregroundStyle(.secondary)
+                            }
+                        }
+                    } else if let existing {
+                        GridRow {
+                            Text("Type")
+                            Label(existing.style.name, systemImage: existing.style.symbol)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }.textFieldStyle(.roundedBorder).controlSize(.large)
+            }
+            if let error {
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            HStack {
+                if let existing, change.field != "title", existing.required != true {
+                    Button("Remove field…", role: .destructive) { removing = true }
+                        .confirmationDialog("Remove this field from the design?", isPresented: $removing) {
+                            Button("Remove field", role: .destructive) {
+                                var removal = change
+                                removal.kind = "removeField"
+                                submit(removal)
+                            }
+                        } message: { Text("Existing values may become inaccessible in the copy.") }
+                }
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                if change.kind == "removeEntity" {
+                    Button("Remove", role: .destructive) { submit(change) }
+                } else {
+                    Button(existing == nil ? "Add" : "Done") { submit(change) }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(change.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }.controlSize(.large)
+        }.padding(28).frame(width: 500)
+            .onAppear {
+                focused = true
+                if let existing { change.label = existing.label ?? change.field }
+            }
+    }
+    #endif
+
     let save: (SchemaChange) async throws -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
     @State private var busy = false
 
     var body: some View {
+        #if os(macOS)
+        macEditor.disabled(busy).interactiveDismissDisabled(busy)
+        #else
         NavigationStack {
             Form {
                 if change.kind == "removeEntity" {
@@ -199,8 +385,6 @@ private struct ChangeEditor: View {
         }
         .disabled(busy)
         .interactiveDismissDisabled(busy)
-        #if os(macOS)
-        .frame(minWidth: 420, minHeight: 360)
         #endif
     }
 
@@ -230,7 +414,7 @@ private struct ChangeEditor: View {
     private func submit(_ value: SchemaChange) {
         var draft = value
         if draft.kind == "addEntity" { draft.entity = generatedKey.wrappedValue }
-        if draft.kind == "addField" { draft.field = generatedKey.wrappedValue }
+        if draft.kind == "addField" && draft.field.isEmpty { draft.field = generatedKey.wrappedValue }
         busy = true
         Task {
             defer { busy = false }

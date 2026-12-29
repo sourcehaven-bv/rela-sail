@@ -6,6 +6,42 @@ import HalyardComponents
 import HalyardUI
 import Testing
 
+@Test @MainActor func designerExamples() async throws {
+    for example in DesignExample.allCases {
+        let plan = DesignPlan(changes: example.changes)
+        let schema = try await plan.validate()
+        let key = try #require(plan.changes.first?.entity)
+        let entity = try #require(schema[key])
+        #expect(entity.fieldKeys.first == "title")
+        #expect(entity.properties?["title"]?.required == true)
+        for step in plan.changes.dropFirst() {
+            let field = try #require(entity.properties?[step.field])
+            #expect(field.type == step.type)
+            if step.type == "enum" { #expect(field.values == step.options.components(separatedBy: ",")) }
+        }
+    }
+}
+
+@Test @MainActor func reviseDraftField() async throws {
+    var plan = DesignPlan(changes: DesignExample.library.changes)
+    let edit = SchemaChange(kind: "labelField", entity: "book", field: "pages", label: "Length")
+    plan.changes.append(edit)
+    let index = try #require(plan.draftFieldIndex(for: edit))
+    var change = plan.changes[index]
+    change.label = "Format"
+    change.type = "enum"
+    change.options = "print,audio"
+    plan.apply(change, replacing: index)
+    let revised = try await plan.validate()
+    #expect(revised["book"]?.properties?["pages"]?.label == "Format")
+    #expect(revised["book"]?.properties?["pages"]?.values == ["print", "audio"])
+    change.kind = "removeField"
+    plan.apply(change, replacing: index)
+    let removed = try await plan.validate()
+    #expect(removed["book"]?.properties?["pages"] == nil)
+    #expect(DesignPlan().draftFieldIndex(for: edit) == nil)
+}
+
 @Test @MainActor func embeddedApps() async throws {
     let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

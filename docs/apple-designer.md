@@ -2,6 +2,8 @@
 
 Choose **Add app → Design an app** for a blank app or **My apps → … → Edit structure** on a closed local document. Edit a field label by tapping the field. Each new entity receives a title, Markdown body, list, form and navigation entry. Review the changes, undo unwanted steps and install a copy. The original stays in the library.
 
+On Mac, choose Library, Trips or Garden for a starting point, or add your own first entity. Click the app icon to choose a symbol and accent. Select an entity in the sidebar and click a field to edit it. You can revise the type and choices of fields created in this draft. Use the toolbar to undo or redo schema changes, describe a change to Apple Intelligence, or hide the preview. Sample values stay in memory and never become records. Review the draft before closing the window, as closing discards it.
+
 This prototype targets single-space documents with lists and forms. It supports text, integer, boolean, date and choice fields. It does not convert existing field types or migrate stored values. Removing a field or entity can make data inaccessible in the copy. The designer protects required fields and the home entity. Rela checks view dependencies, so removing a date used by a calendar can fail. The editor does not yet update dependent views automatically.
 
 ## Evaluating Apple Intelligence

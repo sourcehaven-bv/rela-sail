@@ -27,6 +27,9 @@ struct DesignEntity: Decodable, Sendable {
     struct Field: Decodable, Sendable {
         let type: String?
         let label: String?
+        let required: Bool?
+        let values: [String]?
+        let labels: [String: String]?
     }
     let label: String?
     let properties: [String: Field]?
@@ -36,6 +39,23 @@ typealias DesignSchema = [String: DesignEntity]
 struct DesignPlan: Sendable {
     var source: String?
     var changes: [SchemaChange] = []
+
+    // Only fields created in this draft can change type without a data migration.
+    func draftFieldIndex(for edit: SchemaChange) -> Int? {
+        guard edit.kind == "labelField" else { return nil }
+        return changes.lastIndex { $0.kind == "addField" && $0.entity == edit.entity && $0.field == edit.field }
+    }
+
+    mutating func apply(_ change: SchemaChange, replacing index: Int?) {
+        guard let index else { changes.append(change); return }
+        let original = changes[index]
+        changes = changes.enumerated().compactMap { offset, step in
+            if offset == index { return change.kind == "removeField" ? nil : change }
+            if offset > index && step.kind == "labelField" &&
+                step.entity == original.entity && step.field == original.field { return nil }
+            return step
+        }
+    }
 
     @discardableResult
     func validate(to destination: URL? = nil, name: String? = nil) async throws -> DesignSchema {

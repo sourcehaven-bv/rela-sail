@@ -35,3 +35,4 @@ the request and the evidence for its current status.
 | 28 | Home shows Search while Home is selected. | Route Menu search to the Search tab. Verified returning to Recipes from Search on iPhone. |
 | 29 | Manually create and change local app schemas, including entity types and fields. | Added Design an app and Edit structure. Validated copies keep original records and expose added fields in new forms. |
 | 30 | Try Apple Intelligence for schema creation, updates and removals, with validation and retries. | Scripted correction works. On-device model reported modelNotReady for all three experiments. Rerun scripts/check-design-assistant to evaluate actual proposals. |
+| 31 | Give the macOS schema editor room and make it a complete app design experience. | Full-window workspace, entity navigation, field editing, interactive sample data and review. |

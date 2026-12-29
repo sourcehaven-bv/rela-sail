@@ -4,6 +4,7 @@ import HalyardSettings
 
 struct AppSetup: View {
     let library: AppLibrary
+    let design: (LibraryApp?) -> Void
     let finish: (LibraryApp) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var page: SetupPage
@@ -22,8 +23,9 @@ struct AppSetup: View {
     @State private var trusted = false
     @State private var clearToken = false
 
-    init(library: AppLibrary, initial: SetupPage, finish: @escaping (LibraryApp) -> Void) {
+    init(library: AppLibrary, initial: SetupPage, design: @escaping (LibraryApp?) -> Void, finish: @escaping (LibraryApp) -> Void) {
         self.library = library
+        self.design = design
         self.finish = finish
         _page = State(initialValue: initial)
     }
@@ -43,7 +45,13 @@ struct AppSetup: View {
                     ScrollView {
                         VStack(spacing: 12) {
                             ActionRow(title: "Create an app", detail: "Start with a template", symbol: "sparkles", color: .teal) { push(.templates) }
-                            ActionRow(title: "Design an app", detail: "Start from scratch", symbol: "square.and.pencil", color: .orange) { push(.design(nil)) }
+                            ActionRow(title: "Design an app", detail: "Start from scratch", symbol: "square.and.pencil", color: .orange) {
+                                #if os(macOS)
+                                design(nil)
+                                #else
+                                push(.design(nil))
+                                #endif
+                            }
                             ActionRow(title: "Install an app", detail: AppIcon.document.description, symbol: "folder.fill", color: .blue) { importing = true }
                             ActionRow(title: "Connect to a server", detail: AppIcon.remote.description, symbol: "network", color: .indigo) { push(.remote) }
                         }.padding(20)

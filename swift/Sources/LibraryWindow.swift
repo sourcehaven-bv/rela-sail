@@ -28,6 +28,19 @@ struct LibraryWindow: View {
     @State private var tabSwitcher = false
     @State private var selected: UUID?
     @State private var setup: SetupPage?
+    @State private var designing = false
+    @State private var designSource: LibraryApp?
+    @State private var validating = false
+
+    private func design(_ app: LibraryApp?) {
+        #if os(macOS)
+        setup = nil
+        designSource = app
+        designing = true
+        #else
+        setup = .design(app)
+        #endif
+    }
     @State private var importing = false
     @State private var problem: String?
     @State private var link: String?
@@ -57,6 +70,12 @@ struct LibraryWindow: View {
         Group {
             if let error = library.loadError {
                 ContentUnavailableView("Library unavailable", systemImage: "exclamationmark.triangle", description: Text(error))
+            } else if designing {
+                AppDesigner(library: library, original: designSource, busy: $validating,
+                            cancel: { designing = false }) { app in
+                    designing = false
+                    show(app)
+                }
             } else if let app = current {
                 VStack(spacing: 0) {
                     if !tabSwitcher {
@@ -75,7 +94,7 @@ struct LibraryWindow: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(item: $setup) { page in
-            AppSetup(library: library, initial: page) { app in
+            AppSetup(library: library, initial: page, design: design) { app in
                 setup = nil
                 if case .edit = page, current?.id != app.id { return }
                 show(app)
@@ -172,7 +191,7 @@ struct LibraryWindow: View {
     private var choices: some View {
         Group {
             ActionRow(title: "Create an app", detail: "Start with a template", symbol: "sparkles", color: .teal) { setup = .templates }
-            ActionRow(title: "Design an app", detail: "Start from scratch", symbol: "square.and.pencil", color: .orange) { setup = .design(nil) }
+            ActionRow(title: "Design an app", detail: "Start from scratch", symbol: "square.and.pencil", color: .orange) { design(nil) }
             ActionRow(title: "Install an app", detail: AppIcon.document.description, symbol: "folder.fill", color: .blue) { importing = true }
             ActionRow(title: "Connect to a server", detail: AppIcon.remote.description, symbol: "network", color: .indigo) { setup = .remote }
         }
@@ -228,7 +247,7 @@ struct LibraryWindow: View {
         }
         Button("App settings", systemImage: "gearshape") { setup = .edit(app) }
         if app.source == .document {
-            Button("Edit structure", systemImage: "square.and.pencil") { setup = .design(app) }
+            Button("Edit structure", systemImage: "square.and.pencil") { design(app) }
             Button("Duplicate", systemImage: "plus.square.on.square") { copyApp(app, duplicate: true) }
             Button("Export .rela", systemImage: "square.and.arrow.up") { copyApp(app, duplicate: false) }
         }

@@ -33,3 +33,5 @@ the request and the evidence for its current status.
 | 26 | Description should edit the entity body with full Buttermilk support. | The content body uses Buttermilk with a visible formatting toolbar. |
 | 27 | Calendar title overlaps period controls, cramped navigation and hidden last week. | Calendar has an inline title, shorter arrows, a controls popover and scrollable weeks. |
 | 28 | Home shows Search while Home is selected. | Route Menu search to the Search tab. Verified returning to Recipes from Search on iPhone. |
+| 29 | Manually create and change local app schemas, including entity types and fields. | Added Design an app and Edit structure. Validated copies keep original records and expose added fields in new forms. |
+| 30 | Try Apple Intelligence for schema creation, updates and removals, with validation and retries. | Scripted correction works. On-device model reported modelNotReady for all three experiments. Rerun scripts/check-design-assistant to evaluate actual proposals. |

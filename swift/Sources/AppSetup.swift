@@ -37,10 +37,13 @@ struct AppSetup: View {
         NavigationStack {
             Group {
                 switch page {
+                case .design(let original):
+                    AppDesigner(library: library, original: original, busy: $busy, finish: finish)
                 case .add:
                     ScrollView {
                         VStack(spacing: 12) {
                             ActionRow(title: "Create an app", detail: "Start with a template", symbol: "sparkles", color: .teal) { push(.templates) }
+                            ActionRow(title: "Design an app", detail: "Start from scratch", symbol: "square.and.pencil", color: .orange) { push(.design(nil)) }
                             ActionRow(title: "Install an app", detail: AppIcon.document.description, symbol: "folder.fill", color: .blue) { importing = true }
                             ActionRow(title: "Connect to a server", detail: AppIcon.remote.description, symbol: "network", color: .indigo) { push(.remote) }
                         }.padding(20)

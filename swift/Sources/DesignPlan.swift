@@ -1,0 +1,128 @@
+#if PERSONAL
+import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+struct SchemaChange: Codable, Equatable, Sendable {
+    var kind: String
+    var entity: String
+    var field = ""
+    var label = ""
+    var type = "string"
+    var options = ""
+
+    var summary: String {
+        switch kind {
+        case "addEntity": "Add \(label) (\(entity))"
+        case "removeEntity": "Remove \(entity) and its forms and lists"
+        case "removeField": "Remove \(entity).\(field)"
+        case "labelField": "Relabel \(entity).\(field) to \(label)"
+        default: "Add \(entity).\(field) as \(label) · \(type == "enum" ? options : type)"
+        }
+    }
+}
+
+struct DesignEntity: Decodable, Sendable {
+    struct Field: Decodable, Sendable {
+        let type: String?
+        let label: String?
+    }
+    let label: String?
+    let properties: [String: Field]?
+}
+typealias DesignSchema = [String: DesignEntity]
+
+struct DesignPlan: Sendable {
+    var source: String?
+    var changes: [SchemaChange] = []
+
+    @discardableResult
+    func validate(to destination: URL? = nil, name: String? = nil) async throws -> DesignSchema {
+        try await Task.detached {
+            let cmd = DocumentCommand(op: "design", path: source, destination: destination?.path(percentEncoded: false),
+                                      body: try JSONEncoder().encode(changes), appName: name)
+            return try JSONDecoder().decode(DesignSchema.self, from: cmd.run().data ?? Data())
+        }.value
+    }
+
+    // Only keys and types are needed. Never include records or document text.
+    @MainActor func proposing(_ request: String, schema: DesignSchema,
+                   generate: (String) async throws -> [SchemaChange]) async throws -> DesignPlan {
+        let shape = schema.keys.sorted().map { key in
+            let fields = schema[key]?.properties ?? [:]
+            return key + ": " + fields.keys.sorted().map { $0 + " " + (fields[$0]?.type ?? "") }.joined(separator: ", ")
+        }.joined(separator: "\n")
+        let prompt = "Existing schema (empty means new app)\n\(shape)\nRequest\n\(request)"
+        var correction = ""
+        for attempt in 1...3 {
+            try Task.checkCancellation()
+            let edits = try await generate(prompt + correction)
+            var draft = self
+            draft.changes += edits
+            do {
+                guard !edits.isEmpty else { throw WorkspaceError(message: "No changes proposed.") }
+                try await draft.validate()
+                return draft
+            } catch {
+                if attempt == 3 { throw error }
+                let previous = String(decoding: try JSONEncoder().encode(edits), as: UTF8.self)
+                correction = "\nRejected changes: \(previous)\n\(error.localizedDescription)\nReturn a corrected complete plan."
+            }
+        }
+        throw WorkspaceError(message: "Could not validate the proposed changes.")
+    }
+}
+
+#if canImport(FoundationModels)
+@available(macOS 26, iOS 26, *)
+@Generable
+private struct ProposedEdit {
+    @Guide(.anyOf(["addEntity", "addField", "labelField", "removeField", "removeEntity"]))
+    var kind: String
+    @Guide(description: "Singular entity key, lowercase snake_case")
+    var entity: String
+    @Guide(description: "Lowercase field key or empty for entity operations")
+    var field: String
+    @Guide(description: "Display label, singular for entities")
+    var label: String
+    @Guide(.anyOf(["string", "date", "integer", "boolean", "enum"]))
+    var type: String
+    @Guide(description: "Comma separated lowercase keys for enum choices, otherwise empty")
+    var options: String
+}
+
+@available(macOS 26, iOS 26, *)
+@Generable
+private struct Proposal {
+    @Guide(.count(1...16))
+    var edits: [ProposedEdit]
+}
+
+@available(macOS 26, iOS 26, *)
+enum DesignAssistant {
+    static func generate(_ prompt: String) async throws -> [SchemaChange] {
+        let model = SystemLanguageModel.default
+        guard model.isAvailable else {
+            let reason: String
+            switch model.availability {
+            case .unavailable(.modelNotReady): reason = "The on-device model isn’t ready yet. Try again later."
+            case .unavailable(.appleIntelligenceNotEnabled): reason = "Enable Apple Intelligence in Settings to use suggestions."
+            default: reason = "Apple Intelligence isn’t available on this device."
+            }
+            throw WorkspaceError(message: reason + " You can still edit manually.")
+        }
+        let session = LanguageModelSession(model: model, instructions: """
+        Plan only the requested changes to a rela app. Add each new entity before its fields.
+        Each entity automatically has a required title field and a Markdown body. Never add those.
+        Use an enum for a fixed choice with at least two unique options. Reuse existing keys exactly.
+        Only remove something when explicitly requested. Do not invent relationships or unrelated fields.
+        """)
+        let result = try await session.respond(to: prompt, generating: Proposal.self)
+        return result.content.edits.map {
+            SchemaChange(kind: $0.kind, entity: $0.entity, field: $0.field, label: $0.label, type: $0.type, options: $0.options)
+        }
+    }
+}
+#endif
+#endif

@@ -129,6 +129,30 @@ import Testing
             #expect(!record.fields.contains { $0.field == "_kind" })
         }
         try await DocumentCommand(op: "close", session: session).execute()
+        if key == "tasks" {
+            let copy = dir.appending(path: "Planned.rela")
+            var attempts = 0
+            let draft = DesignPlan(source: path)
+            let schema = try await draft.validate()
+            let revised = try await draft.proposing("Add effort", schema: schema) { prompt in
+                attempts += 1
+                if attempts == 1 { return [SchemaChange(kind: "removeField", entity: "task", field: "deadline")] }
+                #expect(prompt.contains("deadline") && prompt.contains("calendar"))
+                return [SchemaChange(kind: "addField", entity: "task", field: "effort", label: "Effort", type: "integer")]
+            }
+            #expect(attempts == 2)
+            let result = try await revised.validate(to: copy, name: "Planned")
+            #expect(result["task"]?.properties?["effort"]?.type == "integer")
+            #expect(result["task"]?.properties?["deadline"]?.type == "date")
+            try await DocumentCommand(op: "open", path: copy.path, session: session).execute()
+            let copiedList = try await client.page(try #require(shell.home))
+            #expect(copiedList.blocks.contains { $0.label == "First tasks" })
+            let copiedForm = try await client.page("/s/main/form/entry")
+            #expect(copiedForm.blocks.contains { Baseline.InputV1.decode($0.props)?.name == "p:effort" })
+            try await DocumentCommand(op: "close", session: session).execute()
+            let original = try await draft.validate()
+            #expect(original["task"]?.properties?["effort"] == nil)
+        }
         try await DocumentCommand(op: "open", path: path, session: session).execute()
         let reopened = try await client.page(try #require(shell.home))
         let persisted = try JSONEncoder().encode(reopened)

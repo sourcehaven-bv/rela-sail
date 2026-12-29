@@ -6,10 +6,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SetupPage: Identifiable {
-    case add, templates, create(AppIcon), install(URL), remote, edit(LibraryApp), hidden
+    case add, design(LibraryApp?), templates, create(AppIcon), install(URL), remote, edit(LibraryApp), hidden
     var id: String {
         switch self {
         case .add: "Add app"
+        case .design: "Design app"
         case .templates: "Choose a template"
         case .create: "New app"
         case .install: "Install app"
@@ -171,6 +172,7 @@ struct LibraryWindow: View {
     private var choices: some View {
         Group {
             ActionRow(title: "Create an app", detail: "Start with a template", symbol: "sparkles", color: .teal) { setup = .templates }
+            ActionRow(title: "Design an app", detail: "Start from scratch", symbol: "square.and.pencil", color: .orange) { setup = .design(nil) }
             ActionRow(title: "Install an app", detail: AppIcon.document.description, symbol: "folder.fill", color: .blue) { importing = true }
             ActionRow(title: "Connect to a server", detail: AppIcon.remote.description, symbol: "network", color: .indigo) { setup = .remote }
         }
@@ -226,6 +228,7 @@ struct LibraryWindow: View {
         }
         Button("App settings", systemImage: "gearshape") { setup = .edit(app) }
         if app.source == .document {
+            Button("Edit structure", systemImage: "square.and.pencil") { setup = .design(app) }
             Button("Duplicate", systemImage: "plus.square.on.square") { copyApp(app, duplicate: true) }
             Button("Export .rela", systemImage: "square.and.arrow.up") { copyApp(app, duplicate: false) }
         }

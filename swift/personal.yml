@@ -38,6 +38,7 @@ targets:
       - Sources/Personal.swift
       - Sources/NoteRecord.swift
       - Sources/DocumentTransport.swift
+      - Sources/DesignPlan.swift
       - Sources/AppLibrary.swift
       - Sources/AppAppearance.swift
       - Sources/ExampleProject.swift

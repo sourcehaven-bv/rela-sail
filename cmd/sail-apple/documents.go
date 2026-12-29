@@ -27,6 +27,7 @@ import (
 // Managed documents use a separate runtime from the synchronized notes store.
 // Handles are random per open window. No HTTP request can open a file.
 type documentCommand struct {
+	AppName     string
 	Destination string
 	Op          string
 	Path        string
@@ -200,6 +201,8 @@ func handleDocument(c documentCommand) (documentReply, error) {
 	documents.Lock()
 	defer documents.Unlock()
 	switch c.Op {
+	case "design":
+		return designDocument(c)
 	case "copy":
 		return empty, copyDocument(c.Path, c.Destination)
 	case "create":

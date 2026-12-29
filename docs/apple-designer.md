@@ -15,3 +15,5 @@ The harness first exercises a scripted correction without model inference. It th
 The initial Mac run passed the scripted repair in two attempts. Foundation Models reported `modelNotReady` throughout the three live cases. This run gives no estimate of model quality.
 
 On 29 December 2026 the Mac reported the on-device model available. In one live run, the library opened with the requested types and status choices but used `author_text` and `published_date` instead of `author` and `published`. Adding effort to Tasks still failed after the correction loop because the proposal tried to create the existing task entity. Removing genre and writer passed on the first attempt and the reopened document retained book. Only the removal case passed the exact checks. The scripted repair is a separate test.
+
+See the [controlled comparison of four generation approaches](apple-designer-benchmark.md) for the repeated on-device benchmark.

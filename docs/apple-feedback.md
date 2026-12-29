@@ -36,3 +36,4 @@ the request and the evidence for its current status.
 | 29 | Manually create and change local app schemas, including entity types and fields. | Added Design an app and Edit structure. Validated copies keep original records and expose added fields in new forms. |
 | 30 | Try Apple Intelligence for schema creation, updates and removals, with validation and retries. | Mac model available on retest. Library reopened with different field keys, adding effort failed validation, and requested removals passed. See apple-designer.md. |
 | 31 | Give the macOS schema editor room and make it a complete app design experience. | Full-window workspace, entity navigation, field editing, interactive sample data and review. |
+| 32 | Compare four AI schema workflows on predefined cases with retries. | Completed 48 live Mac trials. Structured batches led with 7/12 correct completions. See apple-designer-benchmark.md. |

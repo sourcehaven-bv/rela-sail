@@ -98,7 +98,7 @@ struct DesignPlan: Sendable {
 #if canImport(FoundationModels)
 @available(macOS 26, iOS 26, *)
 @Generable
-private struct ProposedEdit {
+struct ProposedEdit {
     @Guide(.anyOf(["addEntity", "addField", "labelField", "removeField", "removeEntity"]))
     var kind: String
     @Guide(description: "Singular entity key, lowercase snake_case")
@@ -122,6 +122,13 @@ private struct Proposal {
 
 @available(macOS 26, iOS 26, *)
 enum DesignAssistant {
+    static let instructions = """
+        Plan only the requested changes to a rela app. Add each new entity before its fields.
+        Each entity automatically has a required title field and a Markdown body. Never add those.
+        Use an enum for a fixed choice with at least two unique options. Reuse existing keys exactly.
+        Only remove something when explicitly requested. Do not invent relationships or unrelated fields.
+        """
+
     static func generate(_ prompt: String) async throws -> [SchemaChange] {
         let model = SystemLanguageModel.default
         guard model.isAvailable else {
@@ -133,16 +140,16 @@ enum DesignAssistant {
             }
             throw WorkspaceError(message: reason + " You can still edit manually.")
         }
-        let session = LanguageModelSession(model: model, instructions: """
-        Plan only the requested changes to a rela app. Add each new entity before its fields.
-        Each entity automatically has a required title field and a Markdown body. Never add those.
-        Use an enum for a fixed choice with at least two unique options. Reuse existing keys exactly.
-        Only remove something when explicitly requested. Do not invent relationships or unrelated fields.
-        """)
+        let session = LanguageModelSession(model: model, instructions: instructions)
         let result = try await session.respond(to: prompt, generating: Proposal.self)
-        return result.content.edits.map {
-            SchemaChange(kind: $0.kind, entity: $0.entity, field: $0.field, label: $0.label, type: $0.type, options: $0.options)
-        }
+        return result.content.edits.map(\.change)
+    }
+}
+
+@available(macOS 26, iOS 26, *)
+extension ProposedEdit {
+    var change: SchemaChange {
+        SchemaChange(kind: kind, entity: entity, field: field, label: label, type: type, options: options)
     }
 }
 #endif

@@ -16,7 +16,10 @@ fi
 tmp=$(mktemp -d .build/embedded.XXXXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/halyard"
-git -C "$source" archive "$rev" Package.swift swift | tar -xf - -C "$tmp/halyard"
+# bsdtar can stop at the end marker before git writes the final padding,
+# causing SIGPIPE under pipefail. Keep both exit statuses meaningful.
+git -C "$source" archive "$rev" Package.swift swift > "$tmp/halyard.tar"
+tar -xf "$tmp/halyard.tar" -C "$tmp/halyard"
 cp -R "$components/swift" "$tmp/components"
 rm -rf "$tmp/components/.swiftpm"
 python3 - "$tmp" "$rev" <<'PY'

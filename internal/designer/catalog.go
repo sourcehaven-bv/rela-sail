@@ -132,5 +132,12 @@ func (d design) features() []object {
 		v, _ := d.resolve(path)
 		out = append(out, object{"path": path, "title": f.title, "group": f.group, "fields": f.fields, "example": f.example, "shape": f.shape, "keys": sortedKeys(obj(v))})
 	}
+	templates := object{}
+	for _, entity := range d.options("entity") {
+		if designKey.MatchString(entity) {
+			templates[entity] = scriptStarter(entity)
+		}
+	}
+	out = append(out, object{"path": []string{"scripts", "forms"}, "title": "Lua form scripts", "group": "Automation", "shape": "map", "keys": sortedKeys(templates), "fields": "", "example": "", "templates": templates})
 	return out
 }

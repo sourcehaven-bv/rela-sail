@@ -315,7 +315,17 @@ func Build(c Request) (Result, error) {
 	}
 	for i, x := range changes {
 		if x.Kind == "configure" && x.Setting != nil && len(x.Setting.Path) > 0 && x.Setting.Path[0] == "scripts" {
-			err = writeScript(config, reply.scripts, x.Setting)
+			s := x.Setting
+			if s.Suggested {
+				if s.Operation != "add" || !designKey.MatchString(x.Entity) || obj(d.schema["entities"])[x.Entity] == nil || s.Value != scriptStarter(x.Entity) {
+					return reply, errors.New("only a built-in form for an existing entity can be suggested")
+				}
+				// Check the entire source, not a model-selected command or file path.
+				copy := *s
+				copy.Suggested = false
+				s = &copy
+			}
+			err = writeScript(config, reply.scripts, s)
 		} else {
 			err = d.apply(x)
 		}

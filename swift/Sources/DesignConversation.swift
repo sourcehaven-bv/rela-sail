@@ -182,7 +182,7 @@ struct DesignPanel: View {
                 HStack {
                     Button(chat.progress == nil ? "Revise" : "Stop") { chat.discard(); composing = true }
                     Spacer()
-                    Button("Add to draft", action: accept).buttonStyle(.borderedProminent)
+                    Button(chat.edits.contains { $0.setting?.path.first == "scripts" } ? "Add reviewed script" : "Add to draft", action: accept).buttonStyle(.borderedProminent)
                         .disabled(chat.progress != nil)
                 }.controlSize(.large).padding(16)
             } else {

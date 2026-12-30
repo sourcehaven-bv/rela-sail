@@ -73,7 +73,9 @@ func (d design) special(p object, c Change) error {
 		}
 		p["rows"] = object{"max": 50, "fields": fields}
 	default:
-		return fmt.Errorf("unsupported field type %q", c.Type)
+		if obj(d.schema["types"])[c.Type] == nil {
+			return fmt.Errorf("unsupported field type %q", c.Type)
+		}
 	}
 	return nil
 }

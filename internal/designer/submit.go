@@ -51,6 +51,20 @@ func (e *Editor) apply(s *h.Submit) (string, error) {
 	const home = "/design"
 	draft := e.current
 	draft.Changes = slices.Clone(draft.Changes)
+	if strings.HasPrefix(s.Path, "/design/config/") {
+		setting, to, err := draft.editSetting(s)
+		if err != nil {
+			return "", err
+		}
+		draft.Changes = append(draft.Changes, Change{Kind: "configure", Setting: setting})
+		return to, e.commit(draft)
+	}
+	if strings.HasPrefix(s.Path, "/design/view/") {
+		return e.addView(draft, s)
+	}
+	if strings.HasPrefix(s.Path, "/design/review/") {
+		return e.changeReview(draft, s)
+	}
 	switch s.Action {
 	case "undo", "redo":
 		src, dst := &e.undo, &e.redo
@@ -99,6 +113,7 @@ func (e *Editor) apply(s *h.Submit) (string, error) {
 	case "new":
 		body := get("body") == "true"
 		c.Kind = "addEntity"
+		c.Space = get("space")
 		c.Entity = key
 		c.Body = &body
 		to = "/design/entity/" + key

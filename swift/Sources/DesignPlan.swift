@@ -14,6 +14,17 @@ struct SchemaChange: Codable, Equatable, Sendable {
     var relation: Relation?
     var body: Bool?
     var rules: Rules?
+    var space: String?
+    var setting: Setting?
+
+    struct Setting: Codable, Equatable, Sendable {
+        var path: [String]
+        var operation: String
+        var value: String
+        var suggested: Bool?
+        var navigate: Bool?
+        var space: String?
+    }
 
     struct Rules: Codable, Equatable, Sendable {
         var required: Bool
@@ -40,11 +51,14 @@ struct SchemaChange: Codable, Equatable, Sendable {
     }
 
     var summary: String {
+        if let setting {
+            return setting.operation.capitalized + " " + setting.path.joined(separator: " › ")
+        }
         if let relation {
             return "Link \(entity) → \(relation.many ? "many" : "one") \(relation.target) · \(label) / \(relation.inverse)"
         }
         return switch kind {
-        case "body": "Change Markdown body on \(entity)"
+        case "body": "Markdown body on \(entity) · " + (body == true ? "On" : "Off")
         case "addEntity": "Add \(label) (\(entity))"
         case "removeEntity": "Remove \(entity) and its forms and lists"
         case "removeField": "Remove \(entity).\(field)"
@@ -154,9 +168,9 @@ struct ProposedEdit {
     var field: String
     @Guide(description: "Display label, singular for entities")
     var label: String
-    @Guide(.anyOf(["string", "date", "integer", "boolean", "enum", "image", "file", "decimal", "datetime", "url", "email", "tags", "textarea", "markdown", "rrule"]))
+    @Guide(.anyOf(["string", "date", "integer", "boolean", "enum", "image", "file", "decimal", "datetime", "url", "email", "tags", "textarea", "markdown", "rrule", "currency", "rows", "choices", "external_ref"]))
     var type: String
-    @Guide(description: "Comma separated lowercase keys for enum choices, otherwise empty")
+    @Guide(description: "For enum or choices use comma-separated keys. Currency takes a three-letter currency code. Rows take column:type pairs. External references take the system key.")
     var options: String
 }
 

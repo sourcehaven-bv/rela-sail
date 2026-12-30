@@ -9,6 +9,7 @@ struct DesignSession: Sendable {
 
     struct State: Decodable, Sendable {
         let changes: [SchemaChange]
+        let features: [DesignFeature]
         let schema: DesignSchema
         let name: String
     }

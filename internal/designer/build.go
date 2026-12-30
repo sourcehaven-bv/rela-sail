@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -26,11 +27,14 @@ type Request struct {
 }
 
 type Result struct {
-	Data []byte
+	Data      []byte
+	projected object
 	design
 }
 
 type Change struct {
+	Setting  *Setting        `json:"setting,omitempty"`
+	Space    string          `json:"space,omitempty"`
 	Rules    *Rules          `json:"rules,omitempty"`
 	Body     *bool           `json:"body,omitempty"`
 	Relation *RelationChange `json:"relation,omitempty"`
@@ -43,7 +47,7 @@ type Change struct {
 }
 
 type object = map[string]any
-type design struct{ schema, app object }
+type design struct{ schema, app, flows object }
 
 var designKey = regexp.MustCompile("^[a-z][a-z0-9_]{0,39}$")
 
@@ -54,15 +58,43 @@ func without(a any, key, value string) []any {
 }
 
 func (d design) apply(c Change) error {
+	if c.Kind == "configure" {
+		return d.configure(c.Setting)
+	}
 	if !designKey.MatchString(c.Entity) {
 		return errors.New("use a lowercase entity key, e.g. book")
 	}
 	entities, forms, lists := obj(d.schema["entities"]), obj(d.app["forms"]), obj(d.app["lists"])
 	spaces := seq(d.app["spaces"])
-	if entities == nil || forms == nil || lists == nil || len(spaces) != 1 || obj(spaces[0]) == nil {
-		return errors.New("designer needs one space, lists and forms")
+	if entities == nil {
+		return errors.New("missing entities")
 	}
-	space := obj(spaces[0])
+	space := d.app
+	if len(spaces) > 0 {
+		space = obj(spaces[0])
+		if c.Space != "" {
+			space = nil
+			for _, item := range spaces {
+				if obj(item)["id"] == c.Space {
+					space = obj(item)
+					break
+				}
+			}
+		}
+		if space == nil {
+			return errors.New("choose an existing space")
+		}
+	}
+	if c.Kind == "addEntity" {
+		if forms == nil {
+			forms = object{}
+			d.app["forms"] = forms
+		}
+		if lists == nil {
+			lists = object{}
+			d.app["lists"] = lists
+		}
+	}
 	e := obj(entities[c.Entity])
 	c.Label = strings.TrimSpace(c.Label)
 	if c.Kind == "body" {
@@ -92,7 +124,7 @@ func (d design) apply(c Change) error {
 		forms[c.Entity] = object{"title": "New " + c.Label, "entity_type": c.Entity, "body": c.Body == nil || *c.Body, "fields": []any{object{"property": "title"}}}
 		lists[c.Entity] = object{"title": c.Label + "s", "entity_type": c.Entity, "create_form": c.Entity, "columns": []any{object{"property": "title", "sortable": true}}}
 		space["navigation"] = append(seq(space["navigation"]), object{"label": c.Label + "s", "list": c.Entity})
-		if space["home"] == nil {
+		if len(spaces) > 0 && space["home"] == nil {
 			space["home"] = object{"list": c.Entity}
 		}
 		return nil
@@ -112,10 +144,16 @@ func (d design) apply(c Change) error {
 		}
 		for k, v := range lists {
 			if obj(v)["entity_type"] == c.Entity {
-				if obj(space["home"])["list"] == k {
-					return errors.New("keep the home entity")
+				for _, row := range append(slices.Clone(spaces), any(d.app)) {
+					space := obj(row)
+					if space == nil {
+						continue
+					}
+					if obj(space["home"])["list"] == k {
+						return errors.New("keep the home entity")
+					}
+					space["navigation"] = without(space["navigation"], "list", k)
 				}
-				space["navigation"] = without(space["navigation"], "list", k)
 				delete(lists, k)
 			}
 		}
@@ -238,8 +276,8 @@ func Build(c Request) (Result, error) {
 	if err = os.Mkdir(config, 0700); err != nil {
 		return reply, err
 	}
-	d := design{object{"version": "1.0", "entities": object{}}, object{"app": object{"name": "My app", "language": "en"}, "spaces": []any{object{"id": "main", "label": "Home"}}, "forms": object{}, "lists": object{}}}
-	files := map[string]object{"schema.yaml": d.schema, "app.yaml": d.app}
+	d := design{object{"version": "1.0", "entities": object{}}, object{"app": object{"name": "My app", "language": "en"}, "spaces": []any{object{"id": "main", "label": "Home"}}, "forms": object{}, "lists": object{}}, object{}}
+	files := map[string]object{"schema.yaml": d.schema, "app.yaml": d.app, "flows.yaml": d.flows}
 	if c.Path != "" {
 		if err = copyDocument(c.Path, path); err != nil {
 			return reply, err
@@ -249,6 +287,9 @@ func Build(c Request) (Result, error) {
 		}
 		for key, m := range files {
 			data, err := os.ReadFile(filepath.Join(config, key))
+			if key == "flows.yaml" && os.IsNotExist(err) {
+				continue
+			}
 			if err != nil {
 				return reply, err
 			}
@@ -272,11 +313,18 @@ func Build(c Request) (Result, error) {
 			return reply, fmt.Errorf("Change %d: %w", i+1, err)
 		}
 	}
-	if len(changes) > 0 {
+	changed := len(changes) > 0 || c.Path != "" && c.AppName != "" && obj(d.app["app"])["name"] != c.AppName
+	if changed {
 		if name := strings.TrimSpace(c.AppName); name != "" && obj(d.app["app"]) != nil {
 			obj(d.app["app"])["name"] = name
 		}
 		for key, m := range files {
+			if key == "flows.yaml" && len(m) == 0 {
+				if err := os.Remove(filepath.Join(config, key)); err != nil && !os.IsNotExist(err) {
+					return reply, err
+				}
+				continue
+			}
 			data, err := yaml.Marshal(m)
 			if err != nil {
 				return reply, err
@@ -314,13 +362,20 @@ func Build(c Request) (Result, error) {
 		}
 	}
 	reply.design = d
-	if len(changes) == 0 && c.Path != "" && c.Destination != "" {
+	if !changed && c.Path != "" && c.Destination != "" {
 		if err := copyDocument(path, c.Destination); err != nil {
 			return reply, err
 		}
 	}
-	d.describeRelations()
-	reply.Data, err = json.Marshal(d.schema["entities"])
+	projected := design{schema: object{"relations": d.schema["relations"]}}
+	entities := object{}
+	for k, v := range obj(d.schema["entities"]) {
+		entities[k] = maps.Clone(obj(v))
+	}
+	projected.schema["entities"] = entities
+	projected.describeRelations()
+	reply.projected = entities
+	reply.Data, err = json.Marshal(entities)
 	return reply, err
 }
 

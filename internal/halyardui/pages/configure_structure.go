@@ -228,3 +228,14 @@ func configureStructure(in Input, ref configChild, tree any, title string, loc u
 		return checkConfiguration(ctx, in, s, configChange{Version: version, Location: location, Edit: &edit}, []string{summary}, file, tree, loc)
 	}}
 }
+
+// ConfigFragment decodes the same bounded YAML subset used in the configuration editor.
+// A document draft uses ordinary maps, not the ordered wire representation.
+func ConfigFragment(raw string) (any, error) {
+	if _, ok := configValue(raw); !ok {
+		return nil, fmt.Errorf("enter one YAML value without duplicate keys, aliases or tags (64 KiB maximum)")
+	}
+	var v any
+	err := yaml.Unmarshal([]byte(raw), &v)
+	return v, err
+}

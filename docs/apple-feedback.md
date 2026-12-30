@@ -46,3 +46,7 @@ the request and the evidence for its current status.
 | 39 | Remove the validation badge and manual preview refresh. | The preview follows applied changes and shows errors when needed. |
 | 40 | Build the editor with Halyard and improve the component library where needed. | Shared Go pages handle schema editing. Added a reusable Swift PagePane and fixed hidden browser fields. Apple Intelligence runs in a Sail renderer. |
 | 41 | Verify the designer on web and TUI. | Created Book and Cover in Chrome, turned off the body in the terminal, then added Price and saved the shared draft in Chrome. |
+| 43 | Cover the Rela schema and Sail configuration in App Designer. | Added guided view creation, multi-space setup, reusable types and a shared configuration browser. See [the feature map](apple-designer.md). |
+| 44 | Give Apple Intelligence access to the editor’s wider vocabulary. | Added focused configuration targets, typed view proposals, body and field rules. Verified five live Tasks requests on Mac. |
+| 45 | Make change review structured and actionable. | Grouped changes, linked comparisons to editors and preview, and added validated discard. Exercised field links in Chrome and the terminal. |
+| 47 | Improve the existing Apple Intelligence wizard incrementally. | Isolate exclusions before resolving targets, recognize more field and relationship requests, and recover an omitted named field through the existing wizard. |

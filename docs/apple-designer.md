@@ -10,7 +10,29 @@ Choose an entity and add a field. Text, long text, Markdown, email, links, tags,
 
 Mark fields required, make supported scalar values unique, set whole-number bounds on numeric fields or specify decimal places. Rela checks the resulting configuration. Turn off the Markdown body to omit it from the form. Existing body text remains accessible. Undo and redo operate on the draft. Save a copy before closing to keep it.
 
-The designer targets single-space documents with lists and forms. It does not convert existing field types or migrate stored values. Removing a field or entity can make data inaccessible in the copy. The designer protects required fields and the home entity. Rela checks view dependencies, so removing a date used by a calendar can fail. The editor does not yet update dependent views automatically.
+## Configuration and views
+
+Choose an entity and **Add a view**. Pick a list, Kanban board, calendar, Gantt timeline or dashboard. A board needs a choice field. Calendars need a date. Timelines need dates and a hierarchy relationship. The dashboard shortcut starts with a count card for an existing list. For a multi-space document choose the destination space. Turn off **Show in navigation** to keep a view out of the menu.
+
+Use **Configuration** after creating the first entity. The following table maps the document features to editor sections.
+
+| Section | What you can change |
+|---|---|
+| Model | Entity identity and inheritance, aliases, fields, defaults, display, computed values, rollups, sequences, rows, custom types, transitions, validations, relationships, inverses, cardinality, ownership, faces, worlds, query scopes, copies, conversions, records, piles, comments, attachments and proposal lifetimes |
+| Views | Form layouts and conditional fields, lists and grouping, boards, calendars, Gantt, grids, Sankey diagrams, dashboards, queries, detail views, defaults, tabs and documents |
+| Navigation | Spaces, home destinations, menus, built-ins, buttons, panels, next actions, bands and placement |
+| Appearance | Language, time zone, palette, styles, channel presentation, account settings, pile behavior and relationship toggles |
+| Sail | Required version, per-type icons, tones, relationship labels, facts, screens, layout groups, tabs, agendas and menu entries |
+| Automation | Workflows, triggers, hooks, actions, commands, webhooks, transforms and checkers |
+| Publishing | Feeds, CalDAV and Git settings |
+
+Use **Edit settings** for common options. Open a nested setting to edit it individually or move an item in an ordered list. **Add custom value** and **Edit as YAML** handle options without dedicated controls, including structured values such as predicates or a complete layout. JSON values also work. **Advanced** exposes the document roots for schema, app, Sail and workflows. Sail settings live under `ui.sail` in the app configuration.
+
+The editor changes the copy’s configuration. It does not migrate stored records, provision external services, edit the contents of included files or manage server permissions. A locally valid declaration may need a server or external service to run. Use trusted configuration only. Check dependencies before removing a field, view or entity. An edit that leaves a broken reference can be rejected. For related changes within one section, edit that section together.
+
+## Review and revise
+
+Choose **Review changes**. Changes are grouped by entity and configuration section. Open an item to see how the original compares with the current draft. Follow **Edit field**, **Edit entity**, **Edit settings** or **Browse configuration** to revise it. **Discard this change** rebuilds the remaining proposal. If that would leave invalid dependencies, revise or discard those first. Undo also covers discards. **Save copy** installs the reviewed version.
 
 ## Web and terminal
 
@@ -35,13 +57,17 @@ Review changes before saving. Choose a new filename for the copy. The shared Sai
 
 Select the entity whose form should have the picker. Choose **Add relationship**, select a target, then turn on **Allow multiple records** if needed. For example, start on Book and choose Writer. Allow multiple writers for coauthors. Set the picker label to “Authors” and the reverse label to “Books”. The picker is optional. A writer can appear on any number of books. Save the copy, create a writer, then choose that writer on a book. Open the writer to see the book.
 
-The designer shows both ends of a link. Use a unique key for a second role between the same entities, such as editor. You can also link an entity to itself. Undo a new relationship before installing if you change your mind. Existing relationships are read-only and protect their endpoints from deletion.
+The designer shows both ends of a link. Use a unique key for a second role between the same entities, such as editor. You can also link an entity to itself. Undo a new relationship before installing if you change your mind. Open an existing relationship to edit its definition. A relationship protects its endpoints from deletion.
 
 With Apple Intelligence, ask for one relationship at a time, for example “Link each book to many writers” or “Each task belongs to one project”. Name both entity types. In an existing app, add any missing entities first. On a blank draft you can ask for two new entities and their relationship together. Sail uses explicit quantities where possible and asks the model about ambiguous direction and quantity. Check both in the proposal. Use the manual editor for self-links, additional roles and custom labels.
 
 ## Design with Apple Intelligence
 
 On a supported Mac or iPhone running version 26 or later with the on-device model available, choose **Apple Intelligence**. Try “Create a Book entity with author (text), published (date) and status (choice: unread, reading, read).” Give the app a name.
+
+In an existing app, pick a configuration section in **Target** or use **Suggest changes** from a configuration page. Ask for one focused setting at a time. Try “Create a calendar called Schedule for task using deadline”, “Make a Kanban board called Workflow for task grouped by status”, “Make task.deadline required” or “Turn off the Markdown body on task”. For a new field, name it explicitly and specify its type, for example “Add a required file field called receipt to task”.
+
+The assistant uses the current schema and configuration names. It can propose a setting, add a definition, append an item or remove a named item. Sail validates the draft before showing a proposal. Commands, credentials and executable settings require manual entry. A valid proposal can still misunderstand your request. Check names, relationship direction, options and navigation before accepting.
 
 Choose **Suggest** and inspect the proposed additions, label changes and removals. **Stop** cancels generation. **Revise** returns to the request without changing the draft. **Add to draft** accepts the proposal as one undoable step. Edit any field manually or request another change. Review the complete list before creating the app or installing a copy.
 

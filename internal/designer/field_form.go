@@ -14,7 +14,7 @@ import (
 type input = pages.EditorInput
 
 var kinds = []baseline.Choice{
-	{Value: "string", Label: "Text"}, {Value: "textarea", Label: "Long text"}, {Value: "markdown", Label: "Markdown"},
+	{Value: "string", Label: "Text"}, {Value: "textarea", Label: "Long text"}, {Value: "markdown", Label: "Formatted text"},
 	{Value: "email", Label: "Email"}, {Value: "url", Label: "Link"}, {Value: "tags", Label: "Tags"},
 	{Value: "integer", Label: "Whole number"}, {Value: "decimal", Label: "Decimal"}, {Value: "currency", Label: "Currency"},
 	{Value: "date", Label: "Date"}, {Value: "datetime", Label: "Date and time"}, {Value: "rrule", Label: "Recurrence"},
@@ -47,6 +47,22 @@ func kindLabel(f object) string {
 	return t
 }
 
+// Long and formatted text share the string storage type. Their form widget
+// distinguishes them when reopening an app or reviewing its fields.
+func (d design) fieldKind(entity, key string, f object) string {
+	if f["type"] == "string" && f["list"] != true {
+		if id, _ := d.form(entity); id != "" {
+			for _, field := range seq(obj(obj(d.app["forms"])[id])["fields"]) {
+				m := obj(field)
+				if m["property"] == key && (m["widget"] == "markdown" || m["widget"] == "textarea") {
+					return kindLabel(object{"type": m["widget"]})
+				}
+			}
+		}
+	}
+	return kindLabel(f)
+}
+
 func nameInput(example string) input {
 	return input{Name: "label", Label: "Label", Type: "text", Required: true, Placeholder: example}
 }
@@ -70,6 +86,21 @@ func (d Draft) index(k, field string) int {
 	}
 	return -1
 }
+
+// Keep descriptions consistent across the field editor and advanced settings.
+var fieldHelp = map[string]string{
+	"required": "People must fill this in before they can save a record.",
+	"unique":   "Prevent duplicates, like two products with the same barcode. Optional fields can stay blank.",
+	"min":      "The smallest number allowed. Use 0 to prevent negative values.",
+	"max":      "The largest number allowed. For a percentage, use 100.",
+	"scale":    "Limit the digits after the decimal point. Use 2 for amounts like 12.50.",
+	"list":     "Let people enter more than one value, such as several tags.",
+}
+
+const notesHelp = "Give each record a place for longer notes with headings, lists and links."
+
+// Rela accepts uniqueness on single string-valued properties only.
+var nonUniqueKinds = []string{"tags", "choices", "rows", "external_ref", "file", "image", "integer", "decimal", "currency", "boolean"}
 
 func (d Draft) field(p screen, k, key string, f object) {
 	labelField := nameInput("Due date")
@@ -109,20 +140,20 @@ func (d Draft) field(p screen, k, key string, f object) {
 			fields = append(fields, in)
 		}
 	} else {
-		fields[0].Help = key + " · " + kindLabel(f)
+		fields[0].Help = key + " · " + d.result.fieldKind(k, key, f)
 	}
 	if key != "title" && kind != "external_ref" && kind != "rows" || selectable {
-		fields = append(fields, input{Name: "required", Label: "Required", Type: "boolean", Value: f["required"] == true})
+		fields = append(fields, input{Name: "required", Label: "Required", Type: "boolean", Help: fieldHelp["required"], Value: f["required"] == true})
 	}
-	if selectable || f["list"] != true && kind != "rows" && kind != "file" && kind != "external_ref" {
-		fields = append(fields, input{Name: "unique", Label: "Unique values", Type: "boolean", Value: f["unique"] == true})
+	if selectable || f["list"] != true && !slices.Contains(nonUniqueKinds, kind) {
+		fields = append(fields, input{Name: "unique", Label: "Unique values", Type: "boolean", Help: fieldHelp["unique"], Value: f["unique"] == true})
 	}
 	if selectable || numeric(kind) {
 		for _, key := range []string{"min", "max", "scale"} {
 			if !selectable && kind == "integer" && key == "scale" {
 				continue
 			}
-			fields = append(fields, input{Name: key, Label: map[string]string{"min": "Minimum", "max": "Maximum", "scale": "Decimal places"}[key], Type: "number", Value: f[key]})
+			fields = append(fields, input{Name: key, Label: map[string]string{"min": "Minimum", "max": "Maximum", "scale": "Decimal places"}[key], Type: "number", Help: fieldHelp[key], Value: f[key]})
 		}
 	}
 	pages.EditorForm(p.Page, "Done", fields)
@@ -147,7 +178,7 @@ func (d Draft) field(p screen, k, key string, f object) {
 			visible(o.id, false, o.kinds...)
 		}
 		visible("required", true, "rows", "external_ref")
-		visible("unique", true, "tags", "choices", "rows", "external_ref", "file", "image")
+		visible("unique", true, nonUniqueKinds...)
 		for _, id := range []string{"min", "max"} {
 			visible(id, false, "integer", "decimal", "currency")
 		}
@@ -161,7 +192,7 @@ var optionFields = []struct {
 	kinds                    []string
 }{
 	{"choices", "Choices", "open, closed", "Separate two or more lowercase keys with commas.", []string{"enum", "choices"}},
-	{"currency", "Currency code", "EUR", "Three-letter currency code.", []string{"currency"}},
+	{"currency", "Currency code", "EUR", "Use a three-letter code, such as EUR for euros or USD for US dollars.", []string{"currency"}},
 	{"columns", "Columns", "item:string, quantity:integer", "Edit rows on the saved record. Up to 50 rows.", []string{"rows"}},
 	{"system", "External system", "crm", "Read-only identifier managed by the external system.", []string{"external_ref"}},
 }
@@ -175,9 +206,9 @@ func (c Change) summary() string {
 	switch c.Kind {
 	case "body":
 		if c.Body != nil && *c.Body {
-			return "Enable body on " + c.Entity
+			return "Show notes on " + c.Entity
 		}
-		return "Disable body on " + c.Entity
+		return "Hide notes on " + c.Entity
 	case "removeEntity":
 		return "Remove " + c.Entity
 	case "removeField":

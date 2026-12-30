@@ -269,10 +269,18 @@ func (d Draft) guided(p screen, path []string, node any, adding bool) {
 		}
 		m = nil
 	}
-	for _, token := range strings.Fields(fieldsFor(path, adding)) {
+	specs := fieldsFor(path, adding)
+	for _, token := range strings.Fields(specs) {
 		key, target := spec(token)
 		v, ok := m[key]
 		in := input{Name: key, Label: title(key), Type: "text", Value: v}
+		if specs == propertyFields {
+			in.Help = fieldHelp[key]
+		}
+		if key == "body" && path[0] == "app" && path[1] == "forms" {
+			in.Label = "Notes section"
+			in.Help = notesHelp
+		}
 		switch {
 		case strings.HasSuffix(token, "+"):
 			in.Type = "longtext"

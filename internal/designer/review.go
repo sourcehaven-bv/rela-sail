@@ -88,7 +88,7 @@ func (e *Editor) review(p screen) (*h.Page, error) {
 	} else if c.Kind == "body" {
 		_, before := e.original.form(c.Entity)
 		_, after := d.result.form(c.Entity)
-		p.row("Markdown body", enabled(before)+" → "+enabled(after), "")
+		p.row("Notes section", enabled(before)+" → "+enabled(after), "")
 	} else {
 		old, was := e.original.resolve(path)
 		current, is := d.result.resolve(path)

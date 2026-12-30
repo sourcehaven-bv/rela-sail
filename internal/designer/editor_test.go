@@ -77,3 +77,46 @@ func TestFieldRules(t *testing.T) {
 		t.Fatalf("updating rules got %v, %v", p, err)
 	}
 }
+
+func TestFieldGuidance(t *testing.T) {
+	e, send := studioFixture(t)
+	help := func(path string) map[string]string {
+		t.Helper()
+		page, err := e.Page(context.Background(), path, manifest.Caps{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := map[string]string{}
+		for _, b := range page.Blocks {
+			if name, ok := b.Props["name"].(string); ok {
+				result[name] = text(b.Props["help"])
+			}
+		}
+		return result
+	}
+	for _, path := range []string{"/design/field/task", route("form", "schema", "entities", "task", "properties", "status")} {
+		fields := help(path)
+		for _, key := range []string{"required", "unique", "min", "max", "scale"} {
+			if fields[key] == "" {
+				t.Errorf("%s missing help for %s", path, key)
+			}
+		}
+	}
+	if help("/design/new")["body"] == "" {
+		t.Fatal("missing notes guidance")
+	}
+	send("/design/field/task", "save", object{"label": "Score", "type": "integer", "unique": true})
+	send("/design/field/task", "save", object{"label": "Summary", "type": "markdown"})
+	send("/design/review", "install", nil)
+	reopened, err := New(Request{Path: e.source.Destination}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e = reopened
+	if _, shown := help("/design/field/task/score")["unique"]; shown {
+		t.Fatal("unsupported uniqueness option")
+	}
+	if got := e.current.result.fieldKind("task", "summary", obj(e.current.properties("task")["summary"])); got != "Formatted text" {
+		t.Fatal(got)
+	}
+}

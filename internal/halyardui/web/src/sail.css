@@ -136,3 +136,17 @@ hy-area .hy-table :is(td, th):first-child { padding-left: var(--hy-theme-space-2
 /* Until the component update reaches the pinned web release. */
 /* Layout rules must not restore controls hidden by form conditions. */
 .hy-input[hidden], [data-hy-id][hidden]:has(.hy-input) { display: none !important; }
+
+/* Keep the checkbox aligned with its label when the hint spans several lines. */
+.hy-input.hy-inline:not([hidden]):has(> .hy-help) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  row-gap: 0.125rem;
+}
+
+.hy-input.hy-inline > :is(.hy-help, .hy-error) {
+  grid-column: 2 / -1;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}

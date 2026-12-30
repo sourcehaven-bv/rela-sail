@@ -83,7 +83,7 @@ struct DesignTarget {
             }
             if text.range(of: #"(?i)\b(?:never|without|don['’]t|not|except)\b"#, options: .regularExpression) != nil,
                intent.removing || intent.words.contains("body") {
-                throw DesignQuestion(message: "Specify only the field or body you want to change.")
+                throw DesignQuestion(message: "Specify only the field or notes section you want to change.")
             }
             if bodyReference, text.range(of: #"(?i)^(?:enable|disable|hide|show) it\b"#, options: .regularExpression) != nil {
                 kept.append(text.replacingOccurrences(of: #"(?i)^(\w+) it\b"#, with: "$1 body", options: .regularExpression))
@@ -129,8 +129,8 @@ struct DesignTarget {
     }
 
     var bodyToggle: Bool? {
-        guard words.contains("body") else { return nil }
-        let body = #"(?:the\s+)?(?:markdown\s+)?body\b"#
+        guard words.contains("body") || words.isSuperset(of: ["notes", "section"]) else { return nil }
+        let body = #"(?:the\s+)?(?:(?:markdown\s+)?body|notes\s+section)\b"#
         func matches(_ pattern: String) -> Bool {
             request.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
         }
@@ -637,7 +637,10 @@ struct DesignGuide {
                 return try await tool(feature, request: request, draft: draft)
             }
         }
-        let request = try DesignTarget(request).editRequest(schema: draft.schema, scope: scope)
+        // A notes section is distinct from a user-defined field called Notes.
+        let normalized = DesignTarget(request).bodyToggle == nil ? request :
+            request.replacingOccurrences(of: #"(?i)\bnotes\s+section\b"#, with: "body", options: .regularExpression)
+        let request = try DesignTarget(normalized).editRequest(schema: draft.schema, scope: scope)
         let intent = DesignTarget(request)
         if scope == .automatic, let feature = draft.features.first(where: { feature in
             let word = ["kanbans":"kanban", "calendars":"calendar", "gantts":"gantt",
@@ -725,7 +728,7 @@ struct DesignGuide {
     private func fields(_ entity: String, context: String, draft: inout DesignDraft) async throws {
         if let on = DesignTarget(context).bodyToggle {
             try await draft.append(SchemaChange(kind: "body", entity: entity, body: on), request: context)
-            report("Updating the Markdown body…", draft)
+            report("Updating the notes section…", draft)
         }
         let prompts = FocusedPrompts(request: context)
         let target = DesignTarget(context)
@@ -855,6 +858,7 @@ struct DesignGuide {
 
     private func fieldType(_ prompt: String, detail: String, key: String) async throws -> String {
         let words = DesignTarget(detail).words
+        if detail.localizedCaseInsensitiveContains("formatted text") { return "markdown" }
         if detail.localizedCaseInsensitiveContains("date and time") { return "datetime" }
         if words.contains("checkbox") && key != "checkbox" { return "boolean" }
         if words.contains("picture") && key != "picture" { return "image" }

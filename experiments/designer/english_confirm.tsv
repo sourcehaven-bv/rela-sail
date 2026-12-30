@@ -1,0 +1,25 @@
+group	schema	request	target
+create		Create a depot with a text field called district.	entity|depot;field|depot|district|string
+create		Build a collection of stamps. Use stamp with a required image called front and a decimal field called value.	entity|stamp;field|stamp|front|image|required;field|stamp|value|decimal
+create		I need entities mailbox and letter. Let a mailbox link to many letters.	entity|mailbox;entity|letter;link|mailbox|letter|many
+create		Add a new entity called permit with an expiration date named expires.	entity|permit;field|permit|expires|date
+field	hall; concert	Give concert a date and time field called curtain.	field|concert|curtain|datetime
+field	bakery; cake	Can you add a required image named frosting on cake?	field|cake|frosting|image|required
+field	marker region:string; map	For marker I need latitude as a decimal.	field|marker|latitude|decimal
+field	tour; visitor_group size:integer	Add a file field called itinerary to tour.	field|tour|itinerary|file
+edit	pond depth:decimal; lake depth:decimal	Relabel depth on lake to Maximum depth.	label|lake|depth|Maximum depth
+edit	telescope year:integer; lens focal:decimal	Remove the field year from telescope.	remove|telescope|year
+edit	bakery; loaf	Enable the Markdown body on loaf.	body|loaf|on
+edit	dish cuisine:string	Turn off the body for dish.	body|dish|off
+link	trainset; wagon	Link trainset to many wagon records.	link|trainset|wagon|many
+link	breeder; puppy	Each puppy should be associated with one breeder.	link|puppy|breeder|one
+link	carrier; shipment	Allow a shipment to point to a single carrier.	link|shipment|carrier|one
+link	library; shelf	A library can have links to several shelves.	link|library|shelf|many
+guard	vehicle plate:string	Do not drop plate from vehicle.	noop
+guard	rower age:integer; crew	Keep rower.age just as it is.	noop
+guard	aircraft serial:string; engine serial:string	Keep serial on engine but delete serial from aircraft.	remove|aircraft|serial
+guard	tank; pump	Switch the body off on pump only. Leave tank alone.	body|pump|off
+mixed	clinic_unit; nurse	Create a ward with an integer called beds. Link it to many nurse records.	entity|ward;field|ward|beds|integer;link|ward|nurse|many
+mixed	avenue; house	On house add postcode as text and occupied as a checkbox.	field|house|postcode|string;field|house|occupied|boolean
+mixed	van; driver phone:string	Give driver a date called renewal. Display driver.phone as Mobile number.	field|driver|renewal|date;label|driver|phone|Mobile number
+mixed	planner; entry	Add a required URL named source to entry and enable the body for entry.	field|entry|source|url|required;body|entry|on

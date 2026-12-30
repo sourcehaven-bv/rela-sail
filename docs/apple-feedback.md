@@ -47,3 +47,4 @@ the request and the evidence for its current status.
 | 40 | Build the editor with Halyard and improve the component library where needed. | Shared Go pages handle schema editing. Added a reusable Swift PagePane and fixed hidden browser fields. Apple Intelligence runs in a Sail renderer. |
 | 41 | Verify the designer on web and TUI. | Created Book and Cover in Chrome, turned off the body in the terminal, then added Price and saved the shared draft in Chrome. |
 | 42 | Try fine-tuning a current small model and compare simpler output formats with JSON. | Tested Qwen3.5 at 0.8B and 2B with the same 32 cases, direct Apple generation and Sail’s guided assistant. See [training results](apple-designer-tuning.md). |
+| 46 | Test English-only tuning after the editor PR. | Compared two training sets, three checkpoints and agreement on 72 requests. See [English findings](apple-designer-english.md). |

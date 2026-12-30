@@ -1,0 +1,49 @@
+group	schema	request	target
+create		Make me a new entity called orchard.	entity|orchard
+create		Create a vineyard with a whole number field called acres.	entity|vineyard;field|vineyard|acres|integer
+create		I'd like to track parcels. Use parcel as the entity key and tracking as a required text field.	entity|parcel;field|parcel|tracking|string|required
+create		Build an app for recording a hike with distance (decimal) and summit (image).	entity|hike;field|hike|distance|decimal;field|hike|summit|image
+create		Set up an exhibition and a gallery. Every exhibition can point to just one gallery.	entity|exhibition;entity|gallery;link|exhibition|gallery|one
+create		Create a journal with a Markdown body enabled.	entity|journal;body|journal|on
+create		Make two entities, studio and instrument. A studio can have many instruments.	entity|studio;entity|instrument;link|studio|instrument|many
+create		Create a voyage with required date field sailing and a file named manifest.	entity|voyage;field|voyage|sailing|date|required;field|voyage|manifest|file
+field	garden; seed	Add a text field called variety to seed.	field|seed|variety|string
+field	choir; singer	Each singer needs an email address under the key inbox.	field|singer|inbox|email
+field	rental; tenant	Give rental a required file upload named lease.	field|rental|lease|file|required
+field	museum; artwork	Add a picture called scan on artwork.	field|artwork|scan|image
+field	workshop; tutor	For workshop, add starts as a date and time.	field|workshop|starts|datetime
+field	boat; marina	Let me mark a boat as insured with a checkbox.	field|boat|insured|boolean
+field	athlete; race	Put a required decimal field called duration on race.	field|race|duration|decimal|required
+field	podcast; episode	On episode add transcript as Markdown.	field|episode|transcript|markdown
+edit	plant soil:string; bed soil:string	Change the label of plant.soil to Growing medium.	label|plant|soil|Growing medium
+edit	fund amount:decimal; grant amount:decimal	Display grant.amount as 'Award value'.	label|grant|amount|Award value
+edit	clinic fax:string; patient fax:string	Remove fax from clinic only.	remove|clinic|fax
+edit	station zone:string platform:integer	Retire the zone field on station. Keep platform.	remove|station|zone
+edit	route; stop	Please turn off the Markdown body for stop.	body|stop|off
+edit	poem; poet	Enable body on poem.	body|poem|on
+edit	cabin beds:integer; resort	On cabin, show beds as Sleeping places.	label|cabin|beds|Sleeping places
+edit	guest nickname:string phone:string; host nickname:string	Drop guest.nickname without touching host.	remove|guest|nickname
+link	wallet; card	A wallet can reference multiple cards.	link|wallet|card|many
+link	batch; factory	Link batch to one factory.	link|batch|factory|one
+link	basin; river	From river allow a single link to basin.	link|river|basin|one
+link	slide; deck	Each deck should link to several slides.	link|deck|slide|many
+link	newspaper; article	An article belongs to exactly one newspaper.	link|article|newspaper|one
+link	castle; tower	Allow many tower records per castle, with the link on castle.	link|castle|tower|many
+link	crop; farm	Give crop a relation to farm. Limit it to one farm per crop.	link|crop|farm|one
+link	lab; sample	Link lab to many sample records.	link|lab|sample|many
+guard	tenant phone:string	Don't remove tenant.phone.	noop
+guard	train speed:decimal; bus speed:decimal	Keep speed on both train and bus.	noop
+guard	visitor pass:string	If visitor already has pass, skip adding it.	noop
+guard	planet mass:decimal	Leave the planet schema untouched.	noop
+guard	trail grade:string; hill	Do not delete grade from trail. Add a URL named map on trail.	field|trail|map|url
+guard	gym lockers:integer; coach lockers:integer	Remove lockers from coach, never from gym.	remove|coach|lockers
+guard	lease rent:decimal; flat	Keep rent. Only add a date field called renewal to lease.	field|lease|renewal|date
+guard	survey; poll	Don't disable body on poll. Disable it on survey.	body|survey|off
+mixed	lodge; guide	Add a new excursion with a date called outing. Each excursion links to one guide.	entity|excursion;field|excursion|outing|date;link|excursion|guide|one
+mixed	school; pupil	On pupil add interests (tags) and a required integer called year.	field|pupil|interests|tags;field|pupil|year|integer|required
+mixed	festival fee:decimal; stage	Relabel festival.fee to Entry price and give festival a URL called tickets.	label|festival|fee|Entry price;field|festival|tickets|url
+mixed	train; bus	Add an integer called seats to bus and a boolean called express to train.	field|bus|seats|integer;field|train|express|boolean
+mixed	novel draft:file; chapter	Remove draft from novel and enable the Markdown body for chapter.	remove|novel|draft;body|chapter|on
+mixed	cafe; drink	For drink add an image named menu_photo. Switch the body off on drink.	field|drink|menu_photo|image;body|drink|off
+mixed	park; ranger	Add patrol with required datetime field begins, then link patrol to multiple ranger records.	entity|patrol;field|patrol|begins|datetime|required;link|patrol|ranger|many
+mixed	hive location:string; apiary location:string	Show hive.location as Hive site and apiary.location as Main address.	label|hive|location|Hive site;label|apiary|location|Main address

@@ -68,13 +68,18 @@ struct AppSetup: View {
         #if os(macOS)
         switch page {
         case .add:
-            choiceSheet("Add App") {
+            setupSheet("Add App") {
                 MacAppChoices(templates: { push(.templates) }, design: { design(nil) },
                               install: { importing = true }, connect: { push(.remote) })
             }
         case .templates:
-            choiceSheet("Choose a Template", detail: "You can change the name, icon and fields later.") {
+            setupSheet("Choose a Template", detail: "You can change the name, icon and fields later.") {
                 MacTemplateChoices { push(.create($0)) }
+            }
+        case .create:
+            setupSheet("New App", creating: true) {
+                MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent)
+                creationOptions
             }
         default:
             setupNavigation.frame(minWidth: 480, idealWidth: 520, minHeight: 540)
@@ -92,16 +97,28 @@ struct AppSetup: View {
     }
 
     #if os(macOS)
-    private func choiceSheet(_ title: String, detail: String? = nil, @ViewBuilder choices: () -> some View) -> some View {
+    private func setupSheet(_ title: String, detail: String? = nil, creating: Bool = false,
+                            @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 if let detail { Text(detail).foregroundStyle(.secondary) }
             }
-            choices()
+            content().disabled(busy)
             HStack {
+                if creating {
+                    Label(cloud ? "iCloud" : "On this Mac", systemImage: cloud ? "icloud" : "internaldrive")
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
+                if busy { DelayedProgress { ProgressView().controlSize(.small) } }
                 cancelButton.keyboardShortcut(.cancelAction)
+                if creating {
+                    Button(cloud ? "Open iCloud Notes" : "Create App", action: save)
+                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(busy || !canSave)
+                }
             }
         }
         .padding(24)
@@ -179,6 +196,38 @@ struct AppSetup: View {
         return remote ? !address.isEmpty : !clean.isEmpty
     }
 
+    @ViewBuilder private var creationOptions: some View {
+        if case .create(.tasks) = page {
+            setupOption("Include an example project", isOn: $example,
+                        detail: "Explore three linked tasks on the board, calendar and timeline.")
+        }
+        #if SAIL_CLOUD
+        if case .create(.notes) = page, !library.hasPersonal {
+            setupOption("Use iCloud Notes", isOn: $cloud,
+                        detail: "Open your private Sail notes across devices. One shared notes app is available per iCloud account.")
+        }
+        #endif
+    }
+
+    @ViewBuilder private func setupOption(_ title: String, isOn: Binding<Bool>, detail: String) -> some View {
+        #if os(macOS)
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .toggleStyle(.switch)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
+        .padding(16).libraryPanel()
+        #else
+        Toggle(title, isOn: isOn)
+        Text(detail).font(.footnote).foregroundStyle(.secondary)
+        #endif
+    }
+
     private var form: some View {
         Form {
             Section("Appearance") {
@@ -225,18 +274,7 @@ struct AppSetup: View {
                 }
             } else {
                 Section {
-                    if case .create(.tasks) = page {
-                        Toggle("Include example project", isOn: $example)
-                        Text("Explore three linked tasks on the board, calendar and timeline.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    #if SAIL_CLOUD
-                    if case .create(.notes) = page, !library.hasPersonal {
-                        Toggle("Use iCloud Notes", isOn: $cloud)
-                        Text("Open your private Sail notes across devices. One shared notes app is available per iCloud account.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    #endif
+                    creationOptions
                     if !cloud { Label("Stored on this device", systemImage: "internaldrive") }
                 } header: {
                     Text("Storage")

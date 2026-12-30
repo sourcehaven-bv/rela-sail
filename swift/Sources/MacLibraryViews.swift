@@ -16,6 +16,54 @@ extension View {
     }
 }
 
+struct MacAppIdentity: View {
+    @Binding var name: String
+    let icon: AppIcon
+    @Binding var symbol: String?
+    @Binding var accent: AppAccent?
+    @State private var choosingAppearance = false
+    @FocusState private var nameFocused: Bool
+
+    private var color: AppAccent { accent ?? icon.defaultAccent }
+
+    var body: some View {
+        HStack(spacing: 16) {
+            AppTile(symbol: symbol ?? icon.symbol, tint: color.color, side: 58)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("App name").font(.headline)
+                TextField("App name", text: $name)
+                    .labelsHidden().textFieldStyle(.roundedBorder).controlSize(.large)
+                    .focused($nameFocused)
+            }
+        }
+        .onAppear { nameFocused = true }
+        Button { choosingAppearance = true } label: {
+            HStack {
+                Text("Icon and color")
+                Spacer()
+                Circle().fill(color.color).frame(width: 10, height: 10)
+                Text(color.rawValue.capitalized).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").foregroundStyle(.tertiary).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 13)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .libraryPanel()
+        .popover(isPresented: $choosingAppearance) {
+            VStack(spacing: 0) {
+                AppearancePicker(icon: icon, symbol: $symbol, accent: $accent)
+                HStack {
+                    Spacer()
+                    Button("Done") { choosingAppearance = false }.keyboardShortcut(.defaultAction)
+                }
+                .padding([.horizontal, .bottom])
+            }
+            .frame(width: 440, height: 510)
+        }
+    }
+}
+
 struct MacAppChoices: View {
     let templates: () -> Void
     let design: () -> Void

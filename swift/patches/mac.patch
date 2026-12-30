@@ -1,0 +1,340 @@
+--- a/components/Sources/HalyardComponents/Blocks.swift
++++ b/components/Sources/HalyardComponents/Blocks.swift
+@@ -189,12 +189,24 @@
+ /// A record on an item page: tone, key, label, text and every field, with
+ /// inline edits.
+ struct RecordDetail: View {
++    @Environment(\.recordKeysVisible) private var showKeys
+     let item: BlockItem<Components.RecordV1>
+     let decor: RecordDecor
+
+     var body: some View {
+         let p = item.props
++        #if os(macOS)
++        let kind = showKeys ? nil : p.fields.first { $0.field == "_kind" && item.fieldActions($0.field).isEmpty }
++        let fields = p.fields.filter { $0 != kind }
++        #else
++        let fields = p.fields
++        #endif
+         VStack(alignment: .leading, spacing: 8) {
++            #if os(macOS)
++            if let kind {
++                Text(verbatim: kind.value).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
++            }
++            #endif
+             HStack(alignment: .firstTextBaseline, spacing: 8) {
+                 if decor.tone != "neutral" { ToneDot(tone: decor.tone) }
+                 Thumb(path: decor.thumb)
+@@ -202,10 +214,10 @@
+                 NameText(item.name).font(item.block.id == "entity" ? .title2.bold() : .headline).fixedSize(horizontal: false, vertical: true)
+             }
+             if !p.text.isEmpty { Text(verbatim: p.text).foregroundStyle(.secondary) }
+-            if !p.fields.isEmpty {
+-                let symbols = labelSymbols(decor.looks, p.fields)
++            if !fields.isEmpty {
++                let symbols = labelSymbols(decor.looks, fields)
+                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
+-                    ForEach(Array(p.fields.enumerated()), id: \.offset) { _, f in
++                    ForEach(Array(fields.enumerated()), id: \.offset) { _, f in
+                         GridRow {
+                             FieldLabel(text: f.label, symbol: symbols[f.field]).foregroundStyle(.secondary)
+                             EditableField(item: item, field: f, look: fieldLook(looks: decor.looks, links: p.fieldLinks, tags: p.fieldTags, field: f.field))
+--- a/components/Sources/HalyardComponents/Board.swift
++++ b/components/Sources/HalyardComponents/Board.swift
+@@ -145,8 +145,17 @@
+                     }
+                     if let f = quickAdd { QuickAdd(item: item, form: f) }
+                 }
++                #if os(macOS)
++                .padding(10)
++                .containerRelativeFrame(.horizontal) { w, _ in
++                    let count = CGFloat(max(1, item.root.children.filter { $0.markup?.kind == groupType }.count))
++                    return max(194, min(360, (w - 32 - (count - 1) * 16) / count))
++                }
++                .background(.quaternary.opacity(0.45), in: .rect(cornerRadius: 14))
++                #else
+                 .frame(width: 300)
+                 .containerRelativeFrame(.horizontal) { w, _ in min(300, w * 0.86) }
++                #endif
+             }
+         }
+         .background(targeted ? Color.accentColor.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 8))
+--- a/components/Sources/HalyardComponents/Calendar.swift
++++ b/components/Sources/HalyardComponents/Calendar.swift
+@@ -267,7 +267,12 @@
+         .modifier(DraggableIf(on: item.dragAction(event.id) != nil, id: event.id.string))
+     }
+
+-    private var color: Color { barColor(tone: event.decor.tone, color: event.decor.color, palette) }
++    private var color: Color {
++        #if os(macOS)
++        if event.decor.tone == "neutral", event.decor.color == nil { return .accentColor }
++        #endif
++        return barColor(tone: event.decor.tone, color: event.decor.color, palette)
++    }
+ }
+
+ struct DraggableIf: ViewModifier {
+--- a/components/Sources/HalyardComponents/MarkdownEditor.swift
++++ b/components/Sources/HalyardComponents/MarkdownEditor.swift
+@@ -383,7 +383,11 @@
+             _ = view.core.run(command)
+         } label: {
+             Label(title, systemImage: symbol).labelStyle(.iconOnly)
++                #if os(macOS)
++                .frame(width: 28, height: 26).contentShape(Rectangle())
++                #else
+                 .frame(width: 44, height: 44).contentShape(Rectangle())
++                #endif
+         }
+         .buttonStyle(.borderless)
+         .help(title)
+@@ -403,7 +407,11 @@
+             } else {
+                 if !c.readonly { formatting }
+                 MarkdownTextEditor(model: model, c: c)
++                    #if os(macOS)
++                    .frame(minHeight: 200, maxHeight: 420)
++                    #else
+                     .frame(minHeight: 120, maxHeight: 320)
++                    #endif
+                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
+                 if let q = model.query, let s = c.suggest {
+                     SuggestionList(model: model)
+--- a/components/Sources/HalyardComponents/Register.swift
++++ b/components/Sources/HalyardComponents/Register.swift
+@@ -34,14 +34,52 @@
+         lens(Components.TableV1.self) { item in
+             checked(item, "halyard-components.table@1", keep: listKeep(item)) { item in
+                 ListToolbarFrame(item: item, sortFields: tableSortFields(item)) { item in
++                    #if os(macOS)
++                    Tabbed(item: item) { table in
++                        let groups = tableGroups(table.root)
++                        let rows = groups.flatMap(\.rows)
++                        let search = table.page.path.split(separator: "?").first?.hasSuffix("/search") == true
++                        let clean = table.problems.isEmpty && table.warnings.isEmpty
++                        if clean, search, rows.count == 1, let row = rows.first, row.block.type == Baseline.EntryV1.typeName,
++                           ["hint", "empty"].contains(row.id.string), table.blockActions(row.id).isEmpty {
++                            ContentUnavailableView(table.page.title, systemImage: "magnifyingglass",
++                                description: Text(verbatim: row.block.name ?? ""))
++                                .frame(maxWidth: .infinity, maxHeight: .infinity)
++                        } else if clean, rows.isEmpty, groups.allSatisfy({ $0.markup == nil }), !table.props.footer.isEmpty {
++                            ContentUnavailableView {
++                                Label(table.page.title, systemImage: "tray")
++                            } description: {
++                                MarkdownView(withoutComments(table.props.footer))
++                            }
++                            .frame(maxWidth: .infinity, maxHeight: .infinity)
++                        } else {
++                            ViewText(footer: table.props.footer) { TableLens(item: table) }
++                        }
++                    }
++                    #else
+                     ViewText(footer: item.props.footer) { Tabbed(item: item) { TableLens(item: $0) } }
++                    #endif
+                 }
+             }
+         }
+         lens(Components.TimelineV1.self, claims: { claimedActions("halyard-components.timeline@1", $0) }) { item in
+             checked(item, "halyard-components.timeline@1", keep: listKeep(item, period: true)) { item in
+                 ListToolbarFrame(item: item, period: true) { item in
++                    #if os(macOS)
++                    let rows = timelineRows(item.root)
++                    if rows.count == 1, let block = rows.first?.block, block.id == "empty",
++                       block.type == Baseline.EntryV1.typeName, item.blockActions(block.id).isEmpty,
++                       item.problems.isEmpty, item.warnings.isEmpty,
++                       let entry = Baseline.EntryV1.decode(block.props) {
++                        ContentUnavailableView(block.name ?? item.page.title, systemImage: "chart.bar.xaxis",
++                            description: Text(verbatim: entry.text))
++                            .frame(maxWidth: .infinity, maxHeight: .infinity)
++                    } else {
++                        ViewText(footer: item.props.footer) { Tabbed(item: item) { TimelineLens(item: $0) } }
++                    }
++                    #else
+                     ViewText(footer: item.props.footer) { Tabbed(item: item) { TimelineLens(item: $0) } }
++                    #endif
+                 }
+             }
+         }
+--- a/components/Sources/HalyardComponents/Table.swift
++++ b/components/Sources/HalyardComponents/Table.swift
+@@ -107,6 +107,8 @@
+                 }
+             }
+         }
++        .tableStyle(.inset(alternatesRowBackgrounds: false))
++        .environment(\.defaultMinListRowHeight, 34)
+         .contextMenu(forSelectionType: ID.self) { ids in
+             if ids.count == 1, let id = ids.first {
+                 ActionItems(actions: item.blockActions(id)) { item.perform($0, subject: id) }
+--- a/halyard/swift/Sources/HalyardUI/HalyardApp.swift
++++ b/halyard/swift/Sources/HalyardUI/HalyardApp.swift
+@@ -94,6 +94,8 @@
+     private let settings: (() -> Void)?
+     private let start: String?
+     private let visiblePrefetch: Bool
++    @Environment(\.colorScheme) private var windowScheme
++    @Environment(\.libraryTab) private var library
+     @State private var navigator = Navigator()
+     @State private var shell: Shell?
+     /// The client's own texts; they apply when the shell loads (spec 10).
+@@ -214,6 +216,8 @@
+         NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
+             sidebar(host)
+                 #if os(macOS)
++                .foregroundStyle(windowScheme == .dark ? Color.white.opacity(0.9) : Color.black.opacity(0.86))
++                .background(Color(nsColor: .windowBackgroundColor))
+                 .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
+                 #endif
+                 .toolbar {
+@@ -404,6 +408,9 @@
+     {
+         let withMenu = menu && host.navigator.menu != nil
+         VStack(spacing: 0) {
++            #if os(macOS)
++            if menu, let library { library.menu }
++            #endif
+             // The menu page draws its decorations with the app's name (spec 20.4).
+             if withMenu { MenuPane(host: host).environment(\.halyardMenuHead, shell?.title ?? "") }
+             ForEach(Array(list.enumerated()), id: \.element.id) { i, r in
+--- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
++++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
+@@ -209,7 +209,14 @@
+             field()
+         }
+         #else
+-        field()
++        if !labelHidden && context.taskSave == nil {
++            VStack(alignment: .leading, spacing: 5) {
++                label.font(.subheadline.weight(.medium)).accessibilityHidden(true)
++                field()
++            }
++        } else {
++            field()
++        }
+         #endif
+     }
+
+@@ -220,7 +227,11 @@
+     private func builtIn(_ form: ID?, autosave: Bool) -> some View {
+         let label = Text(verbatim: name + ((context.taskSave == nil && (input.required || presentation == .required)) ? " *" : ""))
+         // The placeholder is example text inside the empty field; never a value (spec 6.5).
++        #if os(macOS)
++        let prompt = Text(verbatim: input.props.placeholder.isEmpty && context.taskSave == nil ? name : input.props.placeholder)
++        #else
+         let prompt = Text(verbatim: input.props.placeholder.isEmpty ? name : input.props.placeholder)
++        #endif
+         switch input.type == "relation" && relationPath(input.props.source, query: "") == nil ? "text" : input.type {
+         case "longtext" where input.props.format == "markdown":
+             VStack(alignment: .leading) {
+@@ -294,6 +305,9 @@
+             VStack(alignment: .leading) {
+                 if !labelHidden { label }
+                 TextField(text: text, prompt: prompt, axis: .vertical) { label }
++                    #if os(macOS)
++                    .labelsHidden()
++                    #endif
+                     .lineLimit(3...10)
+                     .frame(minHeight: 72, alignment: .topLeading)
+                     .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+--- a/halyard/swift/Sources/HalyardUI/PageContext.swift
++++ b/halyard/swift/Sources/HalyardUI/PageContext.swift
+@@ -115,12 +115,8 @@
+     var addAnother = false
+
+     var taskSave: Action? {
+-        #if os(iOS)
+         guard hooks.cancelTask != nil else { return nil }
+         return markupActions("form:save").first { $0.id == "save" && $0.isFormAction && $0.weight == "main" }
+-        #else
+-        return nil
+-        #endif
+     }
+
+     var taskSubmit: Action? {
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -115,6 +115,7 @@
+         #endif
+         .toolbar {
+             if context.region == nil { PageToolbar(held: held) }
++            #if os(iOS)
+             if let cancel = context.hooks.cancelTask {
+                 ToolbarItem(placement: .cancellationAction) {
+                     if context.taskSave != nil {
+@@ -137,7 +138,45 @@
+                     }
+                 }
+             }
+-        }
++            #endif
++        }
++        #if os(macOS)
++        .safeAreaInset(edge: .bottom, spacing: 0) {
++            if let cancel = context.hooks.cancelTask {
++                VStack(spacing: 0) {
++                    Divider()
++                    HStack(spacing: 10) {
++                        if context.taskSave != nil,
++                           let again = context.markupActions("form:save").first(where: { $0.id == "save_another" && $0.isFormAction }) {
++                            Button(again.label) { context.perform(again) }
++                                .disabled(held || !context.canSubmitTask)
++                        }
++                        Spacer(minLength: 12)
++                        Button(context.taskSave == nil ? s(.close) : s(.cancel)) {
++                            if context.taskSave == nil || (context.typed.isEmpty && context.uploading.isEmpty) {
++                                cancel()
++                            } else {
++                                discardTask = true
++                            }
++                        }
++                        .keyboardShortcut(.cancelAction)
++                        .confirmationDialog(s(.discardChanges), isPresented: $discardTask, titleVisibility: .visible) {
++                            Button(s(.discard), role: .destructive) { cancel() }
++                            Button(s(.keepEditing), role: .cancel) {}
++                        }
++                        if let save = context.taskSave {
++                            Button(save.label) { context.perform(save) }
++                                .keyboardShortcut(.defaultAction)
++                                .disabled(held || !context.canSubmitTask)
++                        }
++                    }
++                    .controlSize(.large)
++                    .padding(.horizontal, 20).padding(.vertical, 14)
++                }
++                .background(.bar)
++            }
++        }
++        #endif
+         .interactiveDismissDisabled(context.taskSave != nil && (!context.typed.isEmpty || !context.uploading.isEmpty))
+         .task(id: TaskKey(epoch: epoch, active: active)) {
+             guard active, watches else { return }
+@@ -497,7 +536,15 @@
+         if context.selecting {
+             List(selection: Binding(get: { context.selection }, set: { context.setSelection($0) }), content: content)
+         } else {
++            #if os(macOS)
++            if context.taskSave != nil {
++                Form(content: content).formStyle(.grouped)
++            } else {
++                List(content: content)
++            }
++            #else
+             List(content: content)
++            #endif
+         }
+     }
+ }
+@@ -686,10 +733,12 @@
+         // An autosave action has no button (spec 6.5.4); markupActions leaves it out.
+         let offered = context.markupActions(markup).filter(\.isFormAction)
+         let toolbar = markup == "form:save" && context.taskSave != nil
++        #if os(iOS)
+         if toolbar, offered.contains(where: { $0.id == "save_another" }) {
+             @Bindable var context = context
+             Toggle(context.strings.lang == "nl" ? "Nog een toevoegen" : "Add another after saving", isOn: $context.addAnother)
+         }
++        #endif
+         let actions = offered.filter { !toolbar || ($0.id != "save" && $0.id != "save_another") }
+         if !actions.isEmpty {
+             HStack {

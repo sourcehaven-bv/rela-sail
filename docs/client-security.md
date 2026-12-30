@@ -93,7 +93,7 @@ entitlements do not grant organizational approval for production use.
 ## Dependencies and distribution
 
 The library build also trusts `swift/embedded-packages.sh` and
-`swift/patches/library.patch`. They rewrite temporary copies of the pinned
+the patches in `swift/patches/`. They rewrite temporary copies of the pinned
 packages to install the local transport and change SwiftUI rendering and
 actions. A malicious adapter could intercept data or misrepresent an
 action. Review the generated differences and test local and remote routing

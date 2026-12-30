@@ -27,8 +27,6 @@ struct PersonalView: View {
                         } else {
                             Button("Open workspace") { Task { await workspace.open() } }
                         }
-                    } else if visible.isEmpty {
-                        ContentUnavailableView(query.isEmpty ? "No notes" : "No results", systemImage: "note.text")
                     }
                     ForEach(visible) { note in
                         Button { draft = note } label: {
@@ -47,9 +45,21 @@ struct PersonalView: View {
                         }.buttonStyle(.plain)
                     }
                 } header: {
+                    #if os(iOS)
                     Text(archived ? "Archived" : "Notes")
+                    #endif
                 } footer: {
                     if let issue = workspace.issue { Text(issue).foregroundStyle(.orange).textSelection(.enabled) }
+                }
+            }
+            .overlay {
+                if workspace.ready && visible.isEmpty && workspace.issue == nil {
+                    if query.isEmpty {
+                        ContentUnavailableView(archived ? "No archived notes" : "No notes", systemImage: "note.text",
+                            description: Text(archived ? "Notes you archive appear here." : "Create a note to get started."))
+                    } else {
+                        ContentUnavailableView.search(text: query)
+                    }
                 }
             }
             .searchable(text: $query, prompt: "Search notes")

@@ -8,6 +8,7 @@ import SwiftUI
 struct AppDesigner: View {
     let library: AppLibrary
     let original: LibraryApp?
+    @Environment(\.colorScheme) private var windowScheme
     @Binding var busy: Bool
     var cancel: () -> Void = {}
     let finish: (LibraryApp) -> Void
@@ -31,12 +32,15 @@ struct AppDesigner: View {
             if ready {
                 #if os(macOS)
                 NavigationSplitView {
-                    pane("/design").disabled(chat.pending).navigationSplitViewColumnWidth(min: 200, ideal: 246, max: 320)
+                    pane("/design")
+                        .disabled(chat.pending)
+                        .foregroundStyle(windowScheme == .dark ? Color.white.opacity(0.9) : Color.black.opacity(0.86))
+                        .background(Color(nsColor: .windowBackgroundColor))
+                        .navigationSplitViewColumnWidth(min: 200, ideal: 260, max: 340)
                 } detail: {
                     HStack(spacing: 0) {
                         if path == "/design" {
-                            ContentUnavailableView("Design your app", systemImage: "square.stack.3d.up",
-                                description: Text("Choose an entity, add a new one or describe your app with Apple Intelligence."))
+                            overview
                         } else {
                             VStack(alignment: .leading, spacing: 0) {
                                 if !trail.isEmpty && !isAssistant(path) {
@@ -117,19 +121,109 @@ struct AppDesigner: View {
         .alert("Designer", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
     }
 
+    #if os(macOS)
+    private func navigationIcon(_ route: String, label: String = "") -> String {
+        if route.hasPrefix("/design/config/studio/") {
+            switch label {
+            case "Lua scripts": return "chevron.left.forwardslash.chevron.right"
+            case "Automations": return "bolt"
+            default: return "rectangle.3.group"
+            }
+        }
+        return switch route {
+        case "/design/new": "plus.circle"
+        case "/design/assistant": "sparkles"
+        case "/design/examples": "square.grid.2x2"
+        case "/design/view": "rectangle.split.3x1"
+        case "/design/settings": "gearshape"
+        case "/design/appearance": "paintpalette"
+        case "/design/config": "slider.horizontal.3"
+        case "/design/review": "checklist"
+        default:
+            if route.hasPrefix("/design/entity/") { "square.stack" }
+            else { "square.grid.2x2" }
+        }
+    }
+
+    private var overview: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                AppTile(symbol: symbol ?? original?.icon.symbol ?? "square.stack.3d.up.fill",
+                        tint: accent?.color ?? .accentColor, side: 56)
+                Text(name).font(.largeTitle.bold())
+                Text(draft.schema.isEmpty ? "Start with a kind of record, like a book or a trip. Add fields for the details you want to keep." :
+                        "Choose a record type in the sidebar to change its fields and connections. Your original app stays intact.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14)
+                shortcut("/design/new", "Add entity", "Define a new kind of record", .blue)
+                if draft.schema.isEmpty {
+                    shortcut("/design/examples", "Start with an example", "Explore Library, Trips or Garden", .orange)
+                } else {
+                    shortcut("/design/view", "Add a view", "Show your records in a list, board, calendar or timeline", .orange)
+                }
+                shortcut("/design/assistant", "Apple Intelligence", "Describe the changes you want to make", .purple)
+            }
+            .frame(maxWidth: 480, alignment: .leading)
+            .padding(40).frame(maxWidth: .infinity)
+        }
+        .navigationTitle("App designer")
+    }
+
+    private func shortcut(_ route: String, _ title: String, _ detail: String, _ color: Color) -> some View {
+        ActionRow(title: title, detail: detail, symbol: navigationIcon(route), color: color) { navigate(route) }
+            .disabled(chat.pending)
+    }
+    #endif
+
+    private func showsPaneTitle(_ route: String) -> Bool {
+        #if os(macOS)
+        route == "/design"
+        #else
+        !route.hasPrefix("/design/preview/")
+        #endif
+    }
+
     private func pane(_ route: String) -> some View {
         let current = session
-        return PagePane(path: route, revision: revision, renderers: renderers(route), showsTitle: !route.hasPrefix("/design/preview/"),
+        return PagePane(path: route, revision: revision, renderers: renderers(route), showsTitle: showsPaneTitle(route),
                         load: { try await current.page($0) },
                         submit: { try await current.submit($0) },
                         navigate: { to, _ in navigate(to) })
             .id(route + String(revision))
+            #if os(macOS)
+            .environment(\.defaultMinListRowHeight, 36)
+            .textFieldStyle(.roundedBorder)
+            #endif
     }
 
     // Only the private designer provider can request these local renderers.
     private func renderers(_ route: String) -> Renderers {
         var r = Renderers.components()
         switch route {
+        #if os(macOS)
+        case "/design":
+            r.block(Baseline.EntryV1.self, ownControls: true) { item in
+                if let action = item.actions.first, let to = action.to {
+                    Button { item.perform(action) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: self.navigationIcon(to, label: action.label))
+                                .foregroundStyle(.tint).frame(width: 19)
+                            Text(verbatim: action.label).lineLimit(2)
+                            Spacer(minLength: 0)
+                            if to.hasPrefix("/design/entity/") {
+                                Text(verbatim: item.props.text).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.horizontal, 8).padding(.vertical, 7)
+                        .background(self.path == to ? Color.accentColor.opacity(0.14) : .clear, in: .rect(cornerRadius: 7))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(item.props.text)
+                } else {
+                    Text(verbatim: item.name ?? "")
+                }
+            }
+        #endif
         case _ where isAssistant(route):
             r.block(Baseline.EntryV1.self, ownControls: true) { _ in
                 DesignPanel(chat: chat, draft: draft, selected: selected) {

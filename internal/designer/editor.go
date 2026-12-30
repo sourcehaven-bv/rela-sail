@@ -133,7 +133,11 @@ func (p screen) group(first int, label string) {
 }
 
 func (p screen) action(id, label, confirm string) {
-	p.Actions = append(p.Actions, h.Action{ID: id, Label: label, Confirm: confirm, Kind: h.KindSubmit, Scope: h.Scope{Level: h.LevelPage}})
+	a := h.Action{ID: id, Label: label, Confirm: confirm, Kind: h.KindSubmit, Scope: h.Scope{Level: h.LevelPage}}
+	if id == "install" {
+		a.Weight = "main"
+	}
+	p.Actions = append(p.Actions, a)
 }
 
 func text(v any) string {

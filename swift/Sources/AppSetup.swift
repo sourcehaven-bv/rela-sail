@@ -197,6 +197,7 @@ struct AppSetup: View {
                     Text("Storage")
                 }
             }
+            #if os(iOS)
             Section {
                 Button { save() } label: {
                     HStack {
@@ -206,7 +207,15 @@ struct AppSetup: View {
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(!canSave)
             }
+            #endif
         }.formStyle(.grouped).disabled(busy)
+        #if os(macOS)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(buttonTitle, action: save).disabled(busy || !canSave)
+            }
+        }
+        #endif
     }
 
     private var buttonTitle: String {

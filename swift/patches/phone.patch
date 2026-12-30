@@ -1,0 +1,419 @@
+--- a/halyard/swift/Sources/HalyardUI/PhoneTabs.swift
++++ b/halyard/swift/Sources/HalyardUI/PhoneTabs.swift
+@@ -133,5 +133,11 @@
+ }
+
++public struct LibraryTabsVisible: PreferenceKey {
++    public static let defaultValue = false
++    public static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
++}
++
+ extension EnvironmentValues {
++    @Entry public var libraryTab: (name: String, symbol: String, menu: AnyView)? = nil
+     /// True on the menu page a phone's Menu tab shows: it leaves out the
+     /// switcher, which the title menu holds, and folds headed sections.
+@@ -375,4 +381,5 @@
+ @available(iOS 18, *)
+ struct PhoneShell: View {
++    @Environment(\.libraryTab) private var library
+     @Environment(\.halyardStrings) private var s
+     /// The Home tab's host, with the window's own navigator.
+@@ -396,5 +403,5 @@
+                         actions: tabs.actions, act: act))
+             } label: {
+-                Label(s(.home), systemImage: "house")
++                Label(library?.name ?? s(.home), systemImage: library?.symbol ?? "house")
+             }
+             ForEach(tabs.main) { t in
+@@ -422,4 +429,5 @@
+             Button(s(.keepEditing), role: .cancel) { switching = nil }
+         }
++        .preference(key: LibraryTabsVisible.self, value: hasMenu && library != nil)
+         .id(stacks.generation)
+         .onChange(of: liveKeys) { _, now in
+@@ -456,8 +464,15 @@
+             hooks: home.with(nav).prefetching(ScreenHooks(navigate: { n, _ in
+                 // Choosing an entry in the Menu tab pushes it in that tab (spec 10.6).
+-                if let to = n.to, !to.isEmpty { nav.open(to, intent: n.intent) }
++                if let to = n.to, !to.isEmpty {
++                    if hasSearch, to == shell?.search.map({ base($0) }) {
++                        select(PhoneStacks.search)
++                    } else {
++                        nav.open(to, intent: n.intent)
++                    }
++                }
+             }, reset: { nav.open($0) })), onGone: { _ in })
+             .id(path)
+             .modifier(PhoneRootChrome())
++            .safeAreaInset(edge: .top, spacing: 0) { library?.menu }
+             .environment(\.halyardPhoneRoot, root)
+             // The menu marks the entry whose page shows above it.
+@@ -478,4 +493,11 @@
+     /// Selects a tab. Choosing the selected tab again goes back to its root.
+     private func select(_ id: String) {
++        // A replace or reset can leave another destination at the bottom.
++        // Preserve the list's own filters, drills and unsaved-edit guard.
++        let nav = home.navigator
++        if id == PhoneStacks.home, nav.restoreTabHome() {
++            stacks.selected = id
++            return
++        }
+         guard id == stacks.selected else {
+             stacks.selected = id
+--- a/halyard/swift/Sources/HalyardUI/HalyardApp.swift
++++ b/halyard/swift/Sources/HalyardUI/HalyardApp.swift
+@@ -331,4 +331,8 @@
+         #if os(iOS)
+         if UIDevice.current.userInterfaceIdiom == .phone {
++            if let search = shell?.search, e.path == base(search), searchPath(shell, query: "x") != nil {
++                stacks.selected = PhoneStacks.search
++                return
++            }
+             if phoneTabs.main.contains(where: { $0.path == e.path }) {
+                 let key = PhoneStacks.mainKey(e.path)
+--- a/components/Sources/HalyardComponents/Table.swift
++++ b/components/Sources/HalyardComponents/Table.swift
+@@ -245,5 +245,5 @@
+                 }
+             }
+-            let cells = columns.compactMap { c in row.cell(c.field).map { (c, $0) } }
++            let cells = columns.compactMap { c in row.cell(c.field).map { (c, $0) } }.filter { !$0.1.value.isEmpty }
+             if !cells.isEmpty {
+                 ScrollView(.horizontal, showsIndicators: false) {
+--- a/components/Sources/HalyardComponents/Toolbar.swift
++++ b/components/Sources/HalyardComponents/Toolbar.swift
+@@ -305,5 +305,9 @@
+             .toolbar {
+                 if !inline {
++                    #if os(iOS)
++                    ToolbarItemGroup(placement: UIDevice.current.userInterfaceIdiom == .phone ? .secondaryAction : .automatic) { menus }
++                    #else
+                     ToolbarItemGroup(placement: .automatic) { menus }
++                    #endif
+                     if let p = toolbar.period {
+                         #if os(iOS)
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -6,4 +6,5 @@
+ public struct PageView: View {
+     @Environment(\.halyardStrings) private var s
++    @State private var discardTask = false
+     @State private var context: PageContext
+     private let epoch: Int
+@@ -110,5 +111,33 @@
+         // in a region (spec 20.4).
+         .modifier(decoratedTitle(session.page))
+-        .toolbar { if context.region == nil { PageToolbar(held: held) } }
++        #if os(iOS)
++        .navigationBarTitleDisplayMode(.inline)
++        #endif
++        .toolbar {
++            if context.region == nil { PageToolbar(held: held) }
++            if let cancel = context.hooks.cancelTask {
++                ToolbarItem(placement: .cancellationAction) {
++                    if context.taskSave != nil {
++                        Button {
++                            if context.typed.isEmpty && context.uploading.isEmpty { cancel() } else { discardTask = true }
++                        } label: { Label(s(.cancel), systemImage: "xmark").labelStyle(.iconOnly) }
++                        .confirmationDialog(s(.discardChanges), isPresented: $discardTask, titleVisibility: .visible) {
++                            Button(s(.discard), role: .destructive) { cancel() }
++                            Button(s(.keepEditing), role: .cancel) {}
++                        }
++                    } else { Button(s(.close), action: cancel) }
++                }
++                if let action = context.taskSubmit {
++                    ToolbarItem(placement: .confirmationAction) {
++                        Button { context.perform(action) } label: {
++                            Label(action.label, systemImage: "checkmark").labelStyle(.iconOnly)
++                        }
++                        .buttonStyle(.borderedProminent)
++                        .disabled(held || !context.canSubmitTask)
++                    }
++                }
++            }
++        }
++        .interactiveDismissDisabled(context.taskSave != nil && (!context.typed.isEmpty || !context.uploading.isEmpty))
+         .task(id: TaskKey(epoch: epoch, active: active)) {
+             guard active, watches else { return }
+@@ -282,6 +311,19 @@
+     var held = false
+
++    private var phone: Bool {
++        #if os(iOS)
++        UIDevice.current.userInterfaceIdiom == .phone
++        #else
++        false
++        #endif
++    }
++
+     var body: some ToolbarContent {
+         ToolbarItemGroup(placement: .primaryAction) { items.disabled(held) }
++        if phone, !context.selecting, !context.bulkActions.isEmpty {
++            ToolbarItem(placement: .secondaryAction) {
++                Button(s(.select)) { context.selecting = true }.disabled(held)
++            }
++        }
+     }
+
+@@ -299,9 +341,13 @@
+                     }
+                 } else if let a = g.actions.first {
+-                    Button { context.perform(a) } label: { Text(verbatim: a.label) }
+-                        .keyboardShortcut(shortcut(a))
+-                }
+-            }
+-            if !context.bulkActions.isEmpty {
++                    Button { context.perform(a) } label: {
++                        if phone, a.id.string == "new" {
++                            Label(a.label, systemImage: "plus").labelStyle(.iconOnly)
++                        } else { Text(verbatim: a.label) }
++                    }
++                    .keyboardShortcut(shortcut(a))
++                }
++            }
++            if !context.bulkActions.isEmpty, !phone || context.selecting {
+                 Button(context.selecting ? s(.done) : s(.select)) {
+                     context.selecting.toggle()
+@@ -639,5 +685,11 @@
+     var body: some View {
+         // An autosave action has no button (spec 6.5.4); markupActions leaves it out.
+-        let actions = context.markupActions(markup).filter(\.isFormAction)
++        let offered = context.markupActions(markup).filter(\.isFormAction)
++        let toolbar = markup == "form:save" && context.taskSave != nil
++        if toolbar, offered.contains(where: { $0.id == "save_another" }) {
++            @Bindable var context = context
++            Toggle(context.strings.lang == "nl" ? "Nog een toevoegen" : "Add another after saving", isOn: $context.addAnother)
++        }
++        let actions = offered.filter { !toolbar || ($0.id != "save" && $0.id != "save_another") }
+         if !actions.isEmpty {
+             HStack {
+--- a/halyard/swift/Sources/HalyardUI/Navigator.swift
++++ b/halyard/swift/Sources/HalyardUI/Navigator.swift
+@@ -183,4 +183,12 @@
+     }
+
++    /// Recover from a replaced tab root while preserving filters and drills.
++    @discardableResult
++    public func restoreTabHome() -> Bool {
++        guard !rooted, let first = stack.first, base(first.path) != base(home) else { return false }
++        reset(home)
++        return true
++    }
++
+     /// The path of the top screen without its query, for marking sidebar entries.
+     public var currentPath: String { stack.last.map { base($0.path) } ?? "" }
+@@ -1017,4 +1025,5 @@
+             prefetcher: host.prefetcher, early: host.early?.entry(nav, index: index, path: path), held: held,
+             hooks: host.prefetching(ScreenHooks(
++            cancelTask: index > 0 && nav.onView[safe: index]?.intent == "task" ? { nav.truncate(to: index) } : nil,
+             stack: { Array(nav.stack.prefix(index + 1)) },
+             navigate: { n, gone in nav.apply(n, from: index, path: path, gone: gone) },
+@@ -1038,11 +1047,4 @@
+         .modifier(MoveDestination(source: nav.moves[index], namespace: host.moves))
+         .onChange(of: nav.leaving == index, initial: true) { _, now in if now { dismiss() } }
+-        .toolbar {
+-            if index > 0, nav.onView[safe: index]?.intent == "task" {
+-                ToolbarItem(placement: .cancellationAction) {
+-                    Button(s(.close)) { nav.truncate(to: index) }
+-                }
+-            }
+-        }
+     }
+ }
+--- a/components/Sources/HalyardComponents/Register.swift
++++ b/components/Sources/HalyardComponents/Register.swift
+@@ -55,5 +55,5 @@
+         lens(Components.NavV1.self, head: menuHead) { item in checked(item, "halyard-components.nav@1", lead: false) { item in Tabbed(item: item) { MenuLens(item: $0) } } }
+         lens(Components.CalendarV1.self, claims: { claimedActions("halyard-components.calendar@1", $0) }) { item in
+-            checked(item, "halyard-components.calendar@1") { item in
++            checked(item, "halyard-components.calendar@1", keep: Set(item.pageFormList().filter(isPeriodForm).map(\.id))) { item in
+                 ViewText(footer: item.props.footer) { Tabbed(item: item) { CalendarLens(item: $0) } }
+             }
+--- a/components/Sources/HalyardComponents/Calendar.swift
++++ b/components/Sources/HalyardComponents/Calendar.swift
+@@ -72,4 +72,6 @@
+ /// with a drag action move to another day by dragging.
+ struct CalendarLens: View {
++    @State private var options = false
++    @Environment(\.halyardStrings) private var strings
+     let item: LensItem<Components.CalendarV1>
+     @Environment(\.timeZone) private var timeZone
+@@ -83,8 +85,32 @@
+             header(anchor, cal)
+             switch item.props.view {
+-            case .month: MonthGrid(item: item, days: days, anchor: anchor, events: events, cal: cal)
++            case .month:
++                GeometryReader { area in
++                    ScrollView {
++                        MonthGrid(item: item, days: days, anchor: anchor, events: events, cal: cal)
++                            .frame(minHeight: area.size.height)
++                    }
++                }
+             case .week, .day: DayColumns(item: item, days: days, events: events, cal: cal)
+             }
+         }
++        #if os(iOS)
++        .navigationBarTitleDisplayMode(.inline)
++        #endif
++        .toolbar {
++            if !item.pageForms().isEmpty {
++                ToolbarItem(placement: .primaryAction) {
++                    Button { options.toggle() } label: {
++                        Label(strings(.filter), systemImage: "slider.horizontal.3")
++                    }
++                    .popover(isPresented: $options) {
++                        ScrollView { PageForms(item: item, forms: item.pageForms()).padding() }
++                            .frame(minWidth: 300, minHeight: 300)
++                            .presentationDetents([.medium, .large])
++                    }
++                }
++            }
++        }
++        .onChange(of: item.page.path) { options = false }
+         .safeAreaInset(edge: .top) { Notices(problems: item.problems, warnings: item.warnings) }
+     }
+@@ -93,13 +119,23 @@
+         // The same links the lens claims, so the toolbar does not draw them too.
+         let nav = calendarSteps(item.pageActions, item.page)
+-        return HStack {
+-            Text(anchor, format: inZone(item.props.view == .month ? .dateTime.month(.wide).year() : .dateTime.day().month(.wide).year(), cal))
+-                .font(.title3.weight(.semibold))
+-            Spacer()
++        let title = Text(anchor, format: inZone(item.props.view == .month ? .dateTime.month(.wide).year() : .dateTime.day().month(.wide).year(), cal))
++            .font(.title3.weight(.semibold))
++        let controls = HStack(spacing: 4) {
+             ForEach(nav) { a in
+-                Button { item.perform(a) } label: { Text(verbatim: a.label) }
+-            }
+-        }
+-        .buttonStyle(.bordered)
++                Button { item.perform(a) } label: {
++                    Group {
++                        if a.id.string == "prev" || a.id.string == "next" {
++                            Label(a.label, systemImage: a.id.string == "next" ? "chevron.right" : "chevron.left")
++                                .labelStyle(.iconOnly)
++                        } else { Text(verbatim: a.label) }
++                    }.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
++                }
++            }
++        }
++        return ViewThatFits(in: .horizontal) {
++            HStack { title.fixedSize(); Spacer(); controls.fixedSize() }
++            VStack { title; controls }
++        }
++        .buttonStyle(.borderless)
+         .padding(.horizontal)
+         .padding(.vertical, 8)
+--- a/halyard/swift/Sources/HalyardUI/PageContext.swift
++++ b/halyard/swift/Sources/HalyardUI/PageContext.swift
+@@ -58,4 +58,5 @@
+ /// What a page needs from the screen that shows it.
+ struct ScreenHooks {
++    var cancelTask: (() -> Void)? = nil
+     /// The stack to send with a submit, oldest first; nil for a region page (spec 10.2.5).
+     var stack: () -> [Screen]? = { nil }
+@@ -112,4 +113,25 @@
+     let client: (any SessionClient)?
+     let hooks: ScreenHooks
++    var addAnother = false
++
++    var taskSave: Action? {
++        #if os(iOS)
++        guard hooks.cancelTask != nil else { return nil }
++        return markupActions("form:save").first { $0.id == "save" && $0.isFormAction && $0.weight == "main" }
++        #else
++        return nil
++        #endif
++    }
++
++    var taskSubmit: Action? {
++        guard let save = taskSave else { return nil }
++        if addAnother, let again = markupActions("form:save").first(where: { $0.id == "save_another" }) { return again }
++        return save
++    }
++
++    var canSubmitTask: Bool {
++        guard let r = offering, delivering == 0, session.pending.isEmpty else { return false }
++        return formValues("form:save", r, report: false) != nil
++    }
+     /// The id of the region the page is in, or nil on a screen. A region page
+     /// sends no stack, and the Navigator applies its navigation by region rules.
+@@ -557,4 +579,8 @@
+     /// its only action, as Enter in a one-line input does (spec 6.5).
+     func submitMain(_ form: ID) {
++        if form == "form:save", let action = taskSubmit {
++            if canSubmitTask { perform(action) }
++            return
++        }
+         if let a = offering?.enterAction(form) { perform(a) }
+     }
+@@ -598,8 +624,8 @@
+     }
+
+-    private func formValues(_ form: ID, _ r: Resolver) -> [String: JSONValue]? {
++    private func formValues(_ form: ID, _ r: Resolver, report: Bool = true) -> [String: JSONValue]? {
+         guard let inputs = r.form(form) else { return nil }
+         if inputs.contains(where: { uploading.contains($0.id) }) {
+-            error = strings(.waitForUpload)
++            if report { error = strings(.waitForUpload) }
+             return nil
+         }
+@@ -610,5 +636,5 @@
+             let v = input.value(typed[input.id])
+             if (input.required || states[input.name] == .required) && (queryValues(input.type, v) ?? []).isEmpty {
+-                error = strings(.fillRequired)
++                if report { error = strings(.fillRequired) }
+                 return nil
+             }
+--- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
++++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
+@@ -219,5 +219,5 @@
+     @ViewBuilder
+     private func builtIn(_ form: ID?, autosave: Bool) -> some View {
+-        let label = Text(verbatim: name + ((input.required || presentation == .required) ? " *" : ""))
++        let label = Text(verbatim: name + ((context.taskSave == nil && (input.required || presentation == .required)) ? " *" : ""))
+         // The placeholder is example text inside the empty field; never a value (spec 6.5).
+         let prompt = Text(verbatim: input.props.placeholder.isEmpty ? name : input.props.placeholder)
+--- a/components/Sources/HalyardComponents/MarkdownEditor.swift
++++ b/components/Sources/HalyardComponents/MarkdownEditor.swift
+@@ -360,4 +360,34 @@
+     @State private var model = MarkdownEditorModel()
+
++    private var formatting: some View {
++        let nl = strings.lang == "nl"
++        let marks = model.draft.converter.schema.marks
++        return ScrollView(.horizontal, showsIndicators: false) {
++            HStack(spacing: 0) {
++                tool(nl ? "Kop" : "Heading", "textformat.size", MarkdownCommands.toggleHeading(2))
++                if let strong = marks["strong"] { tool(nl ? "Vet" : "Bold", "bold", Commands.toggleMark(strong)) }
++                if let em = marks["em"] { tool(nl ? "Cursief" : "Italic", "italic", Commands.toggleMark(em)) }
++                tool(nl ? "Lijst" : "Bullets", "list.bullet", MarkdownCommands.toggleBulletList)
++                tool(nl ? "Nummering" : "Numbering", "list.number", MarkdownCommands.toggleOrderedList)
++                tool(nl ? "Taken" : "Checklist", "checklist", MarkdownCommands.toggleTaskList)
++                tool(nl ? "Citaat" : "Quote", "text.quote", MarkdownCommands.toggleBlockquote)
++                tool("Code", "chevron.left.forwardslash.chevron.right", MarkdownCommands.toggleCodeBlock)
++            }
++        }
++    }
++
++    private func tool(_ title: String, _ symbol: String, _ command: @escaping ButtermilkCore.Command) -> some View {
++        Button {
++            guard let view = model.view else { return }
++            view.focusEditor()
++            _ = view.core.run(command)
++        } label: {
++            Label(title, systemImage: symbol).labelStyle(.iconOnly)
++                .frame(width: 44, height: 44).contentShape(Rectangle())
++        }
++        .buttonStyle(.borderless)
++        .help(title)
++    }
++
+     var body: some View {
+         VStack(alignment: .leading) {
+@@ -372,4 +402,5 @@
+                 MarkdownView(c.value.wrappedValue)
+             } else {
++                if !c.readonly { formatting }
+                 MarkdownTextEditor(model: model, c: c)
+                     .frame(minHeight: 120, maxHeight: 320)

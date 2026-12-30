@@ -24,6 +24,7 @@ struct LibraryWindow: View {
     let library: AppLibrary
     @Environment(\.openWindow) private var openWindow
     @Environment(\.supportsMultipleWindows) private var multipleWindows
+    @State private var tabSwitcher = false
     @State private var selected: UUID?
     @State private var setup: SetupPage?
     @State private var importing = false
@@ -57,9 +58,13 @@ struct LibraryWindow: View {
                 ContentUnavailableView("Library unavailable", systemImage: "exclamationmark.triangle", description: Text(error))
             } else if let app = current {
                 VStack(spacing: 0) {
-                    switcher(app)
-                    Divider()
+                    if !tabSwitcher {
+                        switcher(app)
+                        Divider()
+                    }
                     content(app).id(session).tint(app.tint)
+                        .environment(\.libraryTab, (app.name, app.symbol, AnyView(switcher(app))))
+                        .onPreferenceChange(LibraryTabsVisible.self) { tabSwitcher = $0 }
                 }
             } else if library.apps.isEmpty {
                 welcome

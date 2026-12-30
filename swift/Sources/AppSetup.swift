@@ -3,6 +3,80 @@ import HalyardUI
 import SwiftUI
 import HalyardSettings
 
+#if os(macOS)
+struct MacAppChoices: View {
+    let templates: () -> Void
+    let design: () -> Void
+    let install: () -> Void
+    let connect: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            choiceGroup("Create on this Mac") {
+                AppChoice("Choose a template", "Try Tasks, Notes or another ready-made app.",
+                          symbol: "square.grid.2x2", action: templates)
+                Divider().padding(.leading, 60)
+                AppChoice("Start from scratch", "Choose what to track and which fields to include.",
+                          symbol: "square.and.pencil", action: design)
+            }
+            choiceGroup("Use an existing app") {
+                AppChoice("Install from a file…", "Copy a .rela file into your library.",
+                          symbol: "doc.badge.plus", action: install)
+                Divider().padding(.leading, 60)
+                AppChoice("Connect to a server…", "Use an online app with a server address.",
+                          symbol: "network", action: connect)
+            }
+        }
+    }
+
+    private func choiceGroup(_ title: String, @ViewBuilder rows: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline).padding(.leading, 4).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0, content: rows)
+                .background(.background, in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.06)).allowsHitTesting(false))
+        }
+    }
+}
+
+private struct AppChoice: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    let action: () -> Void
+    @State private var hovered = false
+
+    init(_ title: String, _ detail: String, symbol: String, action: @escaping () -> Void) {
+        self.title = title
+        self.detail = detail
+        self.symbol = symbol
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.system(size: 20)).frame(width: 30)
+                    .foregroundStyle(Color.accentColor).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.headline)
+                    Text(detail).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.bold())
+                    .foregroundStyle(.tertiary).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 13)
+            .contentShape(Rectangle())
+            .background(Color.accentColor.opacity(hovered ? 0.08 : 0), in: .rect(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+    }
+}
+#endif
+
 struct AppSetup: View {
     let library: AppLibrary
     let design: (LibraryApp?) -> Void
@@ -37,26 +111,77 @@ struct AppSetup: View {
     }
 
     var body: some View {
+        setupContent
+        .onChange(of: page.id, initial: true) { _, _ in
+            example = false
+            customSymbol = nil
+            accent = nil
+            trusted = false
+            cloud = false
+            token = ""
+            address = ""
+            switch page {
+            case .create(let template): icon = template; name = library.uniqueName(template.rawValue.capitalized)
+            case .install(let url): icon = .document; name = library.uniqueName(url.deletingPathExtension().lastPathComponent)
+            case .remote: icon = .remote; name = ""
+            case .edit(let app):
+                customSymbol = app.customSymbol
+                accent = app.accent
+                icon = app.icon; name = app.name; address = app.endpoint?.absoluteString ?? ""
+            default: break
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.relaDocument]) { result in
+            do { push(.install(try result.get())) } catch { problem = error.localizedDescription }
+        }
+        .alert("Sail", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
+        .interactiveDismissDisabled(busy)
+    }
+
+    @ViewBuilder private var setupContent: some View {
+        #if os(macOS)
+        if case .add = page {
+            VStack(alignment: .leading, spacing: 20) {
+                Text("Add App").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                MacAppChoices(templates: { push(.templates) }, design: { design(nil) },
+                              install: { importing = true }, connect: { push(.remote) })
+                HStack {
+                    Spacer()
+                    Button("Cancel", role: .cancel) { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                }
+            }
+            .padding(24)
+            .frame(width: 520)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(Color.primary.opacity(0.04).background(.background))
+        } else {
+            setupNavigation.frame(minWidth: 480, idealWidth: 520, minHeight: 540)
+        }
+        #else
+        setupNavigation
+        #endif
+    }
+
+    private var setupNavigation: some View {
         NavigationStack {
             Group {
                 switch page {
                 case .design(let original):
                     AppDesigner(library: library, original: original, busy: $busy, finish: finish)
+                #if !os(macOS)
                 case .add:
                     ScrollView {
                         VStack(spacing: 12) {
                             ActionRow(title: "Create an app", detail: "Start with a template", symbol: "sparkles", color: .teal) { push(.templates) }
                             ActionRow(title: "Design an app", detail: "Start from scratch", symbol: "square.and.pencil", color: .orange) {
-                                #if os(macOS)
-                                design(nil)
-                                #else
                                 push(.design(nil))
-                                #endif
                             }
                             ActionRow(title: "Install an app", detail: AppIcon.document.description, symbol: "folder.fill", color: .blue) { importing = true }
                             ActionRow(title: "Connect to a server", detail: AppIcon.remote.description, symbol: "network", color: .indigo) { push(.remote) }
                         }.padding(20)
                     }
+                #endif
                 case .templates:
                     ScrollView {
                         VStack(spacing: 12) {
@@ -92,33 +217,6 @@ struct AppSetup: View {
                 }
             }
         }
-        .onChange(of: page.id, initial: true) { _, _ in
-            example = false
-            customSymbol = nil
-            accent = nil
-            trusted = false
-            cloud = false
-            token = ""
-            address = ""
-            switch page {
-            case .create(let template): icon = template; name = library.uniqueName(template.rawValue.capitalized)
-            case .install(let url): icon = .document; name = library.uniqueName(url.deletingPathExtension().lastPathComponent)
-            case .remote: icon = .remote; name = ""
-            case .edit(let app):
-                customSymbol = app.customSymbol
-                accent = app.accent
-                icon = app.icon; name = app.name; address = app.endpoint?.absoluteString ?? ""
-            default: break
-            }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.relaDocument]) { result in
-            do { push(.install(try result.get())) } catch { problem = error.localizedDescription }
-        }
-        .alert("Sail", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
-        .interactiveDismissDisabled(busy)
-        #if os(macOS)
-        .frame(minWidth: 480, idealWidth: 520, minHeight: 540)
-        #endif
     }
 
     private var editing: LibraryApp? {

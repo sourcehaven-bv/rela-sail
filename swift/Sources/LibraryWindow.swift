@@ -259,22 +259,8 @@ struct LibraryWindow: View {
                     Text("Create an app on this Mac or use one you already have.")
                         .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.top, 6)
 
-                    VStack(alignment: .leading, spacing: 22) {
-                        welcomeGroup("Create on this Mac") {
-                            WelcomeChoice("Choose a template", "Try Tasks, Notes or another ready-made app.",
-                                          symbol: "square.grid.2x2") { setup = .templates }
-                            Divider().padding(.leading, 60)
-                            WelcomeChoice("Start from scratch", "Choose what to track and which fields to include.",
-                                          symbol: "square.and.pencil") { design(nil) }
-                        }
-                        welcomeGroup("Use an existing app") {
-                            WelcomeChoice("Install from a file…", "Copy a .rela file into your library.",
-                                          symbol: "doc.badge.plus") { importing = true }
-                            Divider().padding(.leading, 60)
-                            WelcomeChoice("Connect to a server…", "Use an online app with a server address.",
-                                          symbol: "network") { setup = .remote }
-                        }
-                    }
+                    MacAppChoices(templates: { setup = .templates }, design: { design(nil) },
+                                  install: { importing = true }, connect: { setup = .remote })
                     .padding(.top, 30)
                     if !library.hidden.isEmpty {
                         Button("Hidden apps") { setup = .hidden }.padding(.top)
@@ -288,14 +274,6 @@ struct LibraryWindow: View {
         .background(Color.primary.opacity(0.04).background(.background))
     }
 
-    private func welcomeGroup(_ title: String, @ViewBuilder rows: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline).padding(.leading, 4).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0, content: rows)
-                .background(.background, in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.06)).allowsHitTesting(false))
-        }
-    }
     #else
     private var welcome: some View {
         ScrollView {
@@ -570,42 +548,6 @@ private struct MacAppTile<Source: View, Actions: View>: View {
     }
 }
 
-private struct WelcomeChoice: View {
-    let title: String
-    let detail: String
-    let symbol: String
-    let action: () -> Void
-    @State private var hovered = false
-
-    init(_ title: String, _ detail: String, symbol: String, action: @escaping () -> Void) {
-        self.title = title
-        self.detail = detail
-        self.symbol = symbol
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: symbol).font(.system(size: 20)).frame(width: 30)
-                    .foregroundStyle(Color.accentColor).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.headline)
-                    Text(detail).foregroundStyle(.secondary)
-                }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption.bold())
-                    .foregroundStyle(.tertiary).accessibilityHidden(true)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 13)
-            .contentShape(Rectangle())
-            .background(Color.accentColor.opacity(hovered ? 0.08 : 0), in: .rect(cornerRadius: 10))
-        }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-    }
-}
 #endif
 
 struct ActionRow: View {

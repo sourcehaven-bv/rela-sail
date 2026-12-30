@@ -16,6 +16,52 @@ extension View {
     }
 }
 
+struct MacHiddenApps: View {
+    let library: AppLibrary
+
+    var body: some View {
+        let apps = library.hidden
+        Group {
+            if apps.isEmpty {
+                Label("No hidden apps", systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+            } else if apps.count <= 5 {
+                rows(apps)
+            } else {
+                ScrollView { rows(apps) }
+                    .frame(height: 324)
+            }
+        }
+        .libraryPanel()
+    }
+
+    private func rows(_ apps: [LibraryApp]) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(apps) { app in
+                if app.id != apps.first?.id { Divider().padding(.leading, 68) }
+                HStack(spacing: 12) {
+                    app.tile(40)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(app.name).font(.headline).help(app.name)
+                        app.sourceLabel.labelStyle(.titleOnly).foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Button("Restore") {
+                        var restored = app
+                        restored.hidden = false
+                        library.store(restored)
+                    }
+                    .fixedSize()
+                    .accessibilityLabel("Restore \(app.name)")
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+            }
+        }
+    }
+}
+
 struct MacAppIdentity: View {
     @Binding var name: String
     let icon: AppIcon

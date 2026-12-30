@@ -104,7 +104,11 @@ struct AppSetup: View {
                     Text("Use the storage menu in Notes to manage sync.").foregroundStyle(.secondary)
                 }
             }
-        case .design, .hidden:
+        case .hidden:
+            setupSheet("Hidden Apps", detail: library.hidden.isEmpty ? nil : "Restore an app to show it in My Apps again.") {
+                MacHiddenApps(library: library)
+            }
+        case .design:
             setupNavigation.frame(minWidth: 480, idealWidth: 520, minHeight: 540)
         }
         #else
@@ -191,7 +195,11 @@ struct AppSetup: View {
                 }
                 Spacer()
                 if busy { DelayedProgress { ProgressView().controlSize(.small) } }
-                cancelButton.keyboardShortcut(.cancelAction)
+                if case .hidden = page {
+                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                } else {
+                    cancelButton.keyboardShortcut(.cancelAction)
+                }
                 if let saveTitle {
                     Button(saveTitle, action: save)
                         .keyboardShortcut(.defaultAction)
@@ -234,7 +242,6 @@ struct AppSetup: View {
                             }
                         }.padding(20)
                     }
-                #endif
                 case .hidden:
                     List(library.hidden) { app in
                         HStack {
@@ -249,10 +256,9 @@ struct AppSetup: View {
                             }
                         }
                     }
-                #if os(macOS)
-                default: EmptyView()
-                #else
                 default: form
+                #else
+                default: EmptyView()
                 #endif
                 }
             }

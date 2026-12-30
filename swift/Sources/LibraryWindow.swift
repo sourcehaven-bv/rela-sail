@@ -21,6 +21,20 @@ enum SetupPage: Identifiable {
     }
 }
 
+extension LibraryApp {
+    @MainActor @ViewBuilder var sourceLabel: some View {
+        switch source {
+        case .remote: Label(endpoint?.host ?? "Remote", systemImage: "network")
+        case .personal where PersonalWorkspace.shared.connected: Label("iCloud", systemImage: "icloud")
+        #if os(macOS)
+        default: Text("On this Mac")
+        #else
+        default: Label("On device", systemImage: "internaldrive")
+        #endif
+        }
+    }
+}
+
 struct LibraryWindow: View {
     let library: AppLibrary
     @Environment(\.openWindow) private var openWindow
@@ -318,7 +332,7 @@ struct LibraryWindow: View {
                     ForEach(library.apps) { app in
                         #if os(macOS)
                         MacAppTile(app: app, open: { show(app) }) {
-                            sourceLabel(app)
+                            app.sourceLabel
                         } actions: {
                             actions(app)
                         }
@@ -327,7 +341,7 @@ struct LibraryWindow: View {
                             VStack(alignment: .leading, spacing: 9) {
                                 app.tile(46).padding(.bottom, 9)
                                 Text(app.name).font(.headline).lineLimit(2, reservesSpace: true)
-                                sourceLabel(app).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                app.sourceLabel.font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(16).panel()
@@ -373,18 +387,6 @@ struct LibraryWindow: View {
         #else
         .adaptive(minimum: 150, maximum: 260)
         #endif
-    }
-
-    @ViewBuilder private func sourceLabel(_ app: LibraryApp) -> some View {
-        switch app.source {
-        case .remote: Label(app.endpoint?.host ?? "Remote", systemImage: "network")
-        case .personal where PersonalWorkspace.shared.connected: Label("iCloud", systemImage: "icloud")
-        #if os(macOS)
-        default: Text("On this Mac")
-        #else
-        default: Label("On device", systemImage: "internaldrive")
-        #endif
-        }
     }
 
     @ViewBuilder private func actions(_ app: LibraryApp) -> some View {

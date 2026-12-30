@@ -115,3 +115,16 @@ func (u *UI) Root() http.Handler { return u.root }
 
 // EditorBundle returns nil: the Halyard UI has no <rela-editor> bundle.
 func (u *UI) EditorBundle() (js, css []byte) { return nil, nil }
+
+// DesignerHandler mounts a single local draft without the project's API.
+// Existing projects must only use the in-process transport.
+func DesignerHandler(p server.Provider) (http.Handler, error) {
+	binding, err := server.Handler(p, serverOptions(&server.Hub{}, heartbeat, slog.Default(), nil))
+	if err != nil {
+		return nil, err
+	}
+	mux := http.NewServeMux()
+	mux.Handle(Prefix+"/", http.StripPrefix(Prefix, binding))
+	mux.Handle("/", webRoot(distFS(), nil))
+	return mux, nil
+}

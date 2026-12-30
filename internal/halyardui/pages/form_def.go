@@ -149,3 +149,22 @@ func generatedForm(l Lang, schema *v1.Schema, typ string, edit bool) formDef {
 	d.steps = []formStep{st}
 	return d
 }
+
+// With no configured form, keep the generated Markdown editor. When every
+// form explicitly opts out, avoid adding it back in the generated editor.
+func bodyEnabled(cfg *v1.Config, typ string) bool {
+	if cfg == nil {
+		return true
+	}
+	found := false
+	for _, f := range cfg.Forms {
+		if f.EntityType != typ {
+			continue
+		}
+		found = true
+		if f.Body == nil || *f.Body {
+			return true
+		}
+	}
+	return !found
+}

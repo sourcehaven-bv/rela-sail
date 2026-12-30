@@ -49,6 +49,9 @@ jobs:
       - name: Release binary builds
         run: CGO_ENABLED=0 go build -tags postgres -trimpath -o /tmp/rela-sail ./cmd/rela-sail
 
+      - name: Test local app designer
+        run: go test -tags sqlite ./internal/designer ./cmd/sail-design ./cmd/rela-sail-tui
+
       - name: Build terminal client
         run: CGO_ENABLED=0 go build -tags sqlite -trimpath -o /tmp/rela-sail-tui ./cmd/rela-sail-tui
 

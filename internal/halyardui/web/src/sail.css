@@ -132,3 +132,7 @@ hy-area .hy-table :is(td, th):first-child { padding-left: var(--hy-theme-space-2
     &.hy-tone--danger .hy-fields { color: var(--hy-theme-color-danger); }
   }
 }
+
+/* Until the component update reaches the pinned web release. */
+/* Layout rules must not restore controls hidden by form conditions. */
+.hy-input[hidden], [data-hy-id][hidden]:has(.hy-input) { display: none !important; }

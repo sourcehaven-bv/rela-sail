@@ -513,3 +513,13 @@ func targetPath(t Target) string {
 	}
 	return p
 }
+
+// EditorInput and EditorForm share Sail's baseline form encoding with the
+// local document designer. They do not grant any access to a project.
+type EditorInput = formInput
+
+func EditorForm(p *halyard.Page, label string, fields []EditorInput) {
+	const id = "form:edit"
+	p.Blocks, p.Markup = formBlocks(id, p.Title, nil, nil, fields)
+	p.Actions = append(p.Actions, halyard.Action{ID: "save", Label: label, Weight: "main", Kind: halyard.KindSubmit, Form: id, Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: id}}})
+}

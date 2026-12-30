@@ -347,10 +347,10 @@ github.com/sourcehaven-bv/halyard-components/go v0.0.0-20261230122203-ee50bd096c
 github.com/sourcehaven-bv/halyard-components/go v0.0.0-20261230122203-ee50bd096c0d/go.mod h1:3W7rS9dLfoH1PBezap5cpcV3y/iaimlfWyF7frmSAJI=
 github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20261230122203-ee50bd096c0d h1:kqmlj1x7QpSle1g8iTtVxrazcxlXsiDX4TRT8/W1jaI=
 github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20261230122203-ee50bd096c0d/go.mod h1:L57oFnxrgIELVGvXH7bhwRtWAvmVqR38lpQQnmcerYU=
-github.com/sourcehaven-bv/halyard/go v0.0.0-20261230134329-6996d6fdd22f h1:qIZdxtN6R3ZXlzbpMiKCQfOQ9PmVztDHHAJ60NfN4E4=
-github.com/sourcehaven-bv/halyard/go v0.0.0-20261230134329-6996d6fdd22f/go.mod h1:6zfnAg/+YdBnjCtZ9IKhZlbSE/vN8JkTaoGkucp35RY=
-github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20261230134329-6996d6fdd22f h1:EajxNbM7EJBpve9sbslGQjCV90qm55YmEloc+f0UHMk=
-github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20261230134329-6996d6fdd22f/go.mod h1:FW6kjDbRnlKDnkDe1t8U7pHlfI0bvrZnb74OQ7XFwMg=
+github.com/sourcehaven-bv/halyard/go v0.0.0-20261230135049-be528a9d8c15 h1:quiS2h4IhsP1/wl9lxR2mtbKGCOt82FqywnJh3ZJL5I=
+github.com/sourcehaven-bv/halyard/go v0.0.0-20261230135049-be528a9d8c15/go.mod h1:6zfnAg/+YdBnjCtZ9IKhZlbSE/vN8JkTaoGkucp35RY=
+github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20261230135049-be528a9d8c15 h1:xb4UU/klp2CXiiROJUe2wHlWhXheQRqiEKViKsGLFSw=
+github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20261230135049-be528a9d8c15/go.mod h1:FW6kjDbRnlKDnkDe1t8U7pHlfI0bvrZnb74OQ7XFwMg=
 github.com/srwiley/oksvg v0.1.0 h1:WYY1gktZNJXeu6i/yNN+IcnGiizc6Q2ifnucz/mm38E=
 github.com/srwiley/oksvg v0.1.0/go.mod h1:/IDkhd6oVxHu5mGDgEZ4saN5eGQzFLH8gM5fUh8Q4uk=
 github.com/srwiley/rasterx v0.0.0-20261128041338-3ef3aeed05cd h1:qtTnFHvzN4Jrsd80VskcgMhelsMHSUO6xTV+6FYl5AM=

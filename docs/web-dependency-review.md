@@ -140,10 +140,10 @@ Swift (177 at both).
 
 The web client now uses the Sourcehaven repositories. The previous and
 new Git repositories have separate histories, so review the pinned trees
-across the transfer. The Go and Swift package paths remain unchanged.
+across the transfer. Go now imports the Sourcehaven modules. The Swift library builds backport the command API while they still depend on HalyardSettings.
 
 - [Previous Halyard](https://github.com/vloothuis-lieuwes/halyard/tree/8a6a198181a975c4f9ff9832cb7f0d4e23e406bb)
-  and [Sourcehaven Halyard](https://github.com/sourcehaven-bv/halyard/tree/651dc23eebbee21c93952e9694a62733495ec4e6).
+  and [Sourcehaven Halyard](https://github.com/sourcehaven-bv/halyard/tree/be528a9d8c1574d3437f25a15611956585e2e055).
 - [Previous Components](https://github.com/vloothuis-lieuwes/halyard-components/tree/d915689c1a4cfd08f74024cdfd5c624182283752)
   and [Sourcehaven Components](https://github.com/sourcehaven-bv/halyard-components/tree/8cb21e88694a436c9e96f060f13a0bb1a9c1600f).
   The pin includes [the attachment and board renderer changes](https://github.com/sourcehaven-bv/halyard-components/pull/30).

@@ -219,6 +219,30 @@ func TestSidePage(t *testing.T) {
 	if out.Outcome != halyard.Stored || api.writes[0].path != "/api/v1/_action/sync" {
 		t.Errorf("run = %+v %+v", out, api.writes)
 	}
+	alias := act(p, "command:run:action:sync")
+	if alias == nil || alias.Scope.Level != "page" || alias.CommandHint() == nil || alias.CommandHint().ID != "act:sync" {
+		t.Fatalf("missing command alias: %+v", alias)
+	}
+	out = submitOn(t, b, halyard.Submit{Action: alias.ID})
+	if out.Outcome != halyard.Stored || len(api.writes) != 2 || api.writes[1].path != "/api/v1/_action/sync" {
+		t.Fatalf("command dispatch: %+v %+v", out, api.writes)
+	}
+}
+
+func TestCommandSpaceAndScope(t *testing.T) {
+	p := &halyard.Page{Actions: []halyard.Action{
+		{ID: "delete", Kind: "submit", Confirm: "Really?", Scope: halyard.Scope{Level: "block"}},
+		{ID: "custom", Kind: "submit", Label: "Delete", Scope: halyard.Scope{Level: "page"}},
+	}}
+	SetSide(p, Target{Space: "ops"})
+	if p.CommandPath != "/s/ops/_side" || p.Actions[0].CommandHint().Role != "delete" || p.Actions[0].Confirm != "Really?" || p.Actions[0].Scope.Level != "block" || p.Actions[1].CommandHint() != nil {
+		t.Fatalf("wrong scope or role: %+v", p)
+	}
+	p.CommandPath = "/special"
+	SetSide(p, Target{Space: "dev"})
+	if p.CommandPath != "/special" {
+		t.Fatal("overrode an explicit command resource")
+	}
 }
 
 func listCfg() *v1.Config {

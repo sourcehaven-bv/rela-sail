@@ -10,6 +10,7 @@ struct AppDesigner: View {
     let original: LibraryApp?
     @Environment(\.colorScheme) private var windowScheme
     @Binding var busy: Bool
+    var initialRoute = "/design"
     var cancel: () -> Void = {}
     let finish: (LibraryApp) -> Void
     @State private var session = DesignSession(capabilities: Renderers.components().caps.joined(separator: ","))
@@ -105,6 +106,7 @@ struct AppDesigner: View {
                     temporaryDirectory: URL.temporaryDirectory.path(percentEncoded: false)).execute()
                 try await refresh()
                 ready = true
+                if initialRoute != "/design" { navigate(initialRoute) }
             } catch { openingError = error.localizedDescription }
         }
         .onDisappear {

@@ -861,6 +861,7 @@ func (lb *listBuild) actions(cols []listColumn, manual bool) {
 		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new", Label: orStr(lb.in.Sail.List(l.id).AddLabel, T(lb.in, "New")), Weight: "main", Key: "n",
 			Scope: halyard.Scope{Level: halyard.LevelPage},
 			To:    inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)), Intent: "task"})
+		describeCreate(&p.Actions[len(p.Actions)-1], lb.in, l.cfg.CreateForm, "")
 	}
 	for _, a := range l.cfg.ToolbarActions {
 		p.Actions = append(p.Actions, halyard.Action{ID: "tool:" + a, Label: actionLabel(lb.in.Config, a),

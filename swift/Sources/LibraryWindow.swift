@@ -32,11 +32,23 @@ struct LibraryWindow: View {
     @State private var designSource: LibraryApp?
     @State private var validating = false
 
-    private func design(_ app: LibraryApp?) {
+    @State private var documentSession: String?
+    @State private var designRoute = "/design"
+
+    private func design(_ app: LibraryApp?, route: String = "/design") {
         #if os(macOS)
         setup = nil
-        designSource = app
-        designing = true
+        guard !copying else { return }
+        copying = true
+        Task {
+            defer { copying = false }
+            do {
+                if let app { try await closeCurrentDocument(app) }
+                designRoute = route
+                designSource = app
+                designing = true
+            } catch { problem = error.localizedDescription }
+        }
         #else
         setup = .design(app)
         #endif
@@ -66,12 +78,44 @@ struct LibraryWindow: View {
         session = UUID()
     }
 
+    #if os(macOS)
+    private var commands: [HostCommand] {
+        guard !designing, setup == nil, !importing, !exporting, !copying, hiding == nil,
+              problem == nil, link == nil, library.loadError == nil else { return [] }
+        var result = [
+            HostCommand("design", "New App…") { design(nil) },
+            HostCommand("templates", "New from Template…") { setup = .templates },
+            HostCommand("install", "Install App…") { importing = true },
+            HostCommand("connect", "Connect to Server…") { setup = .remote }
+        ]
+        guard let app = current else { return result }
+        result += [
+            HostCommand("library", "My Apps") { show(nil) },
+            HostCommand("settings", "App Settings…") { setup = .edit(app) }
+        ]
+        if multipleWindows {
+            result.append(HostCommand("window", "Open in New Window") { openWindow(value: app.id) })
+        }
+        if app.source == .document {
+            result += [
+                HostCommand("structure", "Edit App Structure…") { design(app) },
+                HostCommand("view", "Add View…") { design(app, route: "/design/view") },
+                HostCommand("configuration", "Configure App…") { design(app, route: "/design/config") },
+                HostCommand("assistant", "Edit with Apple Intelligence…") { design(app, route: "/design/assistant") },
+                HostCommand("duplicate", "Duplicate App") { copyApp(app, duplicate: true) },
+                HostCommand("export", "Export App…") { copyApp(app, duplicate: false) }
+            ]
+        }
+        return result
+    }
+    #endif
+
     var body: some View {
         Group {
             if let error = library.loadError {
                 ContentUnavailableView("Library unavailable", systemImage: "exclamationmark.triangle", description: Text(error))
             } else if designing {
-                AppDesigner(library: library, original: designSource, busy: $validating,
+                AppDesigner(library: library, original: designSource, busy: $validating, initialRoute: designRoute,
                             cancel: { designing = false }) { app in
                     designing = false
                     show(app)
@@ -98,8 +142,15 @@ struct LibraryWindow: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if os(macOS)
+        .disabled(copying)
+        .environment(\.nativeCommandMenus, true)
+        .environment(\.hostCommands, commands)
+        .focusedSceneValue(\.libraryCommands, LibraryCommandContext(
+            actions: commands, requiresPage: current?.source == .document || current?.source == .remote))
+        #endif
         .sheet(item: $setup) { page in
-            AppSetup(library: library, initial: page, design: design) { app in
+            AppSetup(library: library, initial: page, design: { design($0) }) { app in
                 setup = nil
                 if case .edit = page, current?.id != app.id { return }
                 show(app)
@@ -142,7 +193,7 @@ struct LibraryWindow: View {
                 #if os(macOS)
                 .toolbar { ToolbarItem(placement: .navigation) { switcher(app).fixedSize() } }
                 #endif
-        case .document: DocumentHost(app: app)
+        case .document: DocumentHost(app: app, activeSession: $documentSession)
         case .remote:
             if let server = app.endpoint {
                 HalyardApp(server: server, renderers: .components(), token: tokenProvider(app.keychain, server: server),
@@ -288,12 +339,23 @@ struct LibraryWindow: View {
         Button("Hide app", systemImage: "eye.slash") { hiding = app }
     }
 
+    // A standalone SQLite copy requires a completed close. Only release
+    // this scene's handle. Rela still guards against another active reader.
+    private func closeCurrentDocument(_ app: LibraryApp) async throws {
+        guard app.id == current?.id, let id = documentSession else { return }
+        try await DocumentCommand(op: "close", session: id).execute()
+        if documentSession == id { documentSession = nil }
+    }
+
     private func copyApp(_ app: LibraryApp, duplicate: Bool) {
         guard !copying else { return }
         copying = true
         Task {
             defer { copying = false }
             do {
+                let reopen = current?.id == app.id && documentSession != nil
+                defer { if reopen { session = UUID() } }
+                try await closeCurrentDocument(app)
                 if duplicate {
                     let copy = LibraryApp(name: library.uniqueName(app.name), icon: app.icon, source: .document,
                                           customSymbol: app.customSymbol, accent: app.accent)
@@ -332,6 +394,7 @@ private struct RelaFile: FileDocument {
 private struct DocumentHost: View {
     @Environment(\.libraryTab) private var library
     let app: LibraryApp
+    @Binding var activeSession: String?
     @State private var base: URL?
     @State private var problem: String?
     @State private var retry = UUID()
@@ -360,7 +423,11 @@ private struct DocumentHost: View {
                 defer { Task.detached { _ = try? DocumentCommand(op: "close", session: id).run() } }
                 try Task.checkCancellation()
                 base = URL(string: "https://\(id).sail.invalid/api/halyard")
-                defer { base = nil }
+                activeSession = id
+                defer {
+                    if activeSession == id { activeSession = nil }
+                    base = nil
+                }
                 // Keep this window’s handle alive until SwiftUI cancels its task.
                 for await _ in AsyncStream<Void>(bufferingPolicy: .bufferingNewest(1), { _ in }) {}
             } catch is CancellationError {} catch { problem = error.localizedDescription }

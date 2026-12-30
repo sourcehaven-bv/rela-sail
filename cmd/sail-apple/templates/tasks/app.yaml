@@ -6,6 +6,7 @@ spaces:
     label: Tasks
     builtins:
       analysis: {hidden: true}
+    create: [task, project]
     home: {list: tasks}
     navigation:
       - {label: Tasks, list: tasks}

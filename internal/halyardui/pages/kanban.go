@@ -857,6 +857,7 @@ func (kb *boardBuild) actions(p *halyard.Page, truncated bool) {
 		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new", Label: orStr(kb.in.Sail.Board(b.id).AddLabel, T(kb.in, "New")), Weight: "main", Key: "n",
 			Scope: halyard.Scope{Level: halyard.LevelPage},
 			To:    inSpace(t.Space, EntryPath("form", b.board.CreateForm)), Intent: "task"})
+		describeCreate(&p.Actions[len(p.Actions)-1], kb.in, b.board.CreateForm, "")
 	}
 	p.Actions = append(p.Actions, queryFormAction("filter", T(kb.in, "Filter"), self(kb.formBase()), kb.queryForm()))
 	if per := atoiOr(t.Query.Get("cards"), boardPerGroup); truncated && per < boardMaxPerGroup {

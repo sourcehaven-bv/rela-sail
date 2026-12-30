@@ -58,6 +58,18 @@ PY
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/library.patch
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/phone.patch
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/mac.patch
+# Bring in just the command API while the embedded renderer still uses
+# the HalyardSettings-era package. Keep the server-only project unchanged.
+commandRev=be528a9d8c1574d3437f25a15611956585e2e055
+commandSource=.build/command-source
+git init -q "$commandSource"
+if ! git -C "$commandSource" cat-file -e "$commandRev^{commit}" 2>/dev/null; then
+    git -C "$commandSource" fetch --quiet --depth=1 https://github.com/sourcehaven-bv/halyard.git "$commandRev"
+fi
+for file in Halyard/Commands HalyardUI/ApplicationCommands; do
+    git -C "$commandSource" show "$commandRev:swift/Sources/$file.swift" > "$tmp/halyard/swift/Sources/$file.swift"
+done
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/commands.patch
 for package in halyard components; do
     rm -rf "$dest/$package"
     mv "$tmp/$package" "$dest/"

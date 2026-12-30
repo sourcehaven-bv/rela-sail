@@ -114,6 +114,7 @@ func buildForm(ctx context.Context, in Input) (Built, error) {
 			return Built{}, server.ErrNotFound
 		}
 		d = generatedForm(in.Lang, schema, in.Args["type"], addr != "")
+		d.body = bodyEnabled(in.Config, d.typ)
 	}
 	return buildFormDef(ctx, in, schema, d, addr, nil)
 }
@@ -403,7 +404,7 @@ func (fc *formCtx) stepInputs(st formStep) {
 		k := kindOf(fc.schema, prop, f.widget)
 		if k == kindFile {
 			fc.inputs = append(fc.inputs, formInput{Name: inFile + f.property,
-				Label: cmp.Or(f.label, propLabel(prop, f.property)), Type: "file", Span: f.span, Help: f.help})
+				Label: cmp.Or(f.label, propLabel(prop, f.property)), Type: "file", Required: prop.Required && cur == nil, Span: f.span, Help: f.help})
 			fc.files[f.property] = true
 			continue
 		}
@@ -1012,19 +1013,21 @@ func (fc *formCtx) saveCreate(
 		dryBody := body
 		dryBody.Relations = nil
 		if err := fc.in.API.Do(ctx, http.MethodPost, path+"?dry_run=true", dryBody, &dry); err == nil && len(dry.Warnings) > 0 {
-			return fc.warn(ctx, s.Subject, values, dry.Warnings), nil
+			if warnings := w.createWarnings(dry.Warnings); len(warnings) > 0 {
+				return fc.warn(ctx, s.Subject, values, warnings), nil
+			}
 		}
 	}
 	var out v1.Entity
 	if err := fc.in.API.Do(ctx, http.MethodPost, path, body, &out); err != nil {
 		return formWriteFailure(langOf(ctx), s.Subject, w, err)
 	}
-	o := fc.attach(ctx, s, out.ID, w)
-	if o == nil {
-		o = Stored(s.Subject, out.Warnings)
-		for i := range o.Warnings {
-			o.Warnings[i].Path = ""
-		}
+	o := Stored(s.Subject, w.createWarnings(out.Warnings))
+	for i := range o.Warnings {
+		o.Warnings[i].Path = ""
+	}
+	if upload := fc.attach(ctx, s, out.ID, w); upload != nil {
+		o.Warnings = append(o.Warnings, upload.Warnings...)
 	}
 	fc.created(o, &out)
 	return o, nil
@@ -1168,4 +1171,39 @@ func formPath(t Target) string {
 		return "/"
 	}
 	return b.String()
+}
+
+// PreviewForm builds a sample with the same field, widget and body mapping
+// as the installed app. There is no host, record data or save action.
+func PreviewForm(p *halyard.Page, cfg *v1.Config, schema *v1.Schema, id string) (*halyard.Page, error) {
+	d, ok := configForm(cfg, id)
+	if !ok {
+		return nil, server.ErrNotFound
+	}
+	fc := formCtx{in: Input{Config: cfg}, schema: schema, d: d, def: schema.Entities[d.typ],
+		props: map[string]fieldRef{}, rels: map[string]formRelation{}, files: map[string]bool{}, fixed: map[string]any{}}
+	fc.buildInputs()
+	for i := range fc.inputs {
+		in := &fc.inputs[i]
+		in.Suggest = nil
+		if in.Type == "relation" || in.Type == "file" {
+			in.Placeholder = map[string]string{"relation": "Choose a record", "file": "Choose a file"}[in.Type]
+			in.Type = "text"
+			in.Source = ""
+			in.Readonly = true
+			in.Required = false
+		}
+	}
+	p.Title = d.title
+	p.Blocks, p.Markup = formBlocks("preview", p.Title, nil, nil, fc.inputs)
+	return p, nil
+}
+
+// rela attaches files after create. A staged upload resolves only the missing
+// property warning for that file. attach reports any actual upload failure.
+func (w formWrite) createWarnings(warnings []v1.Warning) []v1.Warning {
+	return slices.DeleteFunc(slices.Clone(warnings), func(v v1.Warning) bool {
+		name, ok := strings.CutPrefix(v.Path, "/properties/")
+		return ok && v.Code == "required_property_unset" && w.files[name] != ""
+	})
 }

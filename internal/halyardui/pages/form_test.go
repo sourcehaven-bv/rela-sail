@@ -583,3 +583,16 @@ func TestEditRelationSnapshot(t *testing.T) {
 		t.Fatalf("explicit removal = %+v, %+v", out, c)
 	}
 }
+
+func TestStagedFileWarnings(t *testing.T) {
+	w := formWrite{files: map[string]string{"cover": "staged"}}
+	warnings := []v1.Warning{
+		{Code: "required_property_unset", Path: "/properties/cover"},
+		{Code: "invalid_value", Path: "/properties/cover"},
+		{Code: "required_property_unset", Path: "/properties/title"},
+	}
+	got := w.createWarnings(warnings)
+	if len(got) != 2 || got[0].Code != "invalid_value" || got[1].Path != "/properties/title" {
+		t.Fatalf("unexpected warnings %v", got)
+	}
+}

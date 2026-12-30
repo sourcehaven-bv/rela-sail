@@ -33,3 +33,16 @@ the request and the evidence for its current status.
 | 26 | Description should edit the entity body with full Buttermilk support. | The content body uses Buttermilk with a visible formatting toolbar. |
 | 27 | Calendar title overlaps period controls, cramped navigation and hidden last week. | Calendar has an inline title, shorter arrows, a controls popover and scrollable weeks. |
 | 28 | Home shows Search while Home is selected. | Route Menu search to the Search tab. Verified returning to Recipes from Search on iPhone. |
+| 29 | Manually create and change local app schemas, including entity types and fields. | Added Design an app and Edit structure. Validated copies keep original records and expose added fields in new forms. |
+| 30 | Try Apple Intelligence for schema creation, updates and removals, with validation and retries. | Mac model available on retest. Library reopened with different field keys, adding effort failed validation, and requested removals passed. See apple-designer.md. |
+| 31 | Give the macOS schema editor room and make it a complete app design experience. | Full-window workspace, entity navigation, field editing, interactive sample data and review. |
+| 32 | Compare four AI schema workflows on predefined cases with retries. | Completed 48 live Mac trials. Structured batches led with 7/12 correct completions. See apple-designer-benchmark.md. |
+| 33 | Test duplicate handling, quorum voting and wizard-style schema generation. | Ran 108 trials and replayed 171 proposals. Structured batches with duplicate handling led at 15/18. See apple-designer-wizard.md. |
+| 34 | Retry the wizard using focused context and worked examples. | Completed 54 trials. Stage voting scored 18/18, plain and adaptive each scored 15/18. See apple-designer-prompts.md. |
+| 35 | Improve prompts and wizard structure for relabeling and adding fields together. | Split decisions led the 72-trial comparison. Routing explicitly named targets scored 18/18 in an exploratory follow-up. See apple-designer-mixed.md. |
+| 36 | Make on-device design and manual editing one workflow. | Added Describe your app, entity targeting, live suggestions, review, undo and follow-ups to the Apple designer. |
+| 37 | Define relationships between entities. | Added optional single and multiple record pickers, reverse labels, a manual editor and reviewed Apple Intelligence proposals. |
+| 38 | Add missing field types, a body switch, required fields and simple validation. | Added 19 field options including images, body visibility, required and unique switches, bounds and decimal places. |
+| 39 | Remove the validation badge and manual preview refresh. | The preview follows applied changes and shows errors when needed. |
+| 40 | Build the editor with Halyard and improve the component library where needed. | Shared Go pages handle schema editing. Added a reusable Swift PagePane and fixed hidden browser fields. Apple Intelligence runs in a Sail renderer. |
+| 41 | Verify the designer on web and TUI. | Created Book and Cover in Chrome, turned off the body in the terminal, then added Price and saved the shared draft in Chrome. |

@@ -12,6 +12,9 @@ struct DocumentCommand: Encodable, Sendable {
     var route: String?
     var headers: [String: String]?
     var body: Data?
+    var appName: String?
+    var temporaryDirectory: String?
+    var capabilities: String?
 
     struct Reply: Decodable, Sendable {
         var error: String?

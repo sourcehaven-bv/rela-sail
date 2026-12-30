@@ -488,6 +488,8 @@ import Testing
     #expect(local.file != copy.file)
     #expect(FileManager.default.contentsEqual(atPath: local.file.path, andPath: copy.file.path))
     #expect(library.uniqueName("Tasks") == "Tasks 2")
+    #expect(library.uniqueName("Tasks", excluding: local.id) == "Tasks")
+    #expect(library.uniqueName("tasks", excluding: copy.id) == "tasks 2")
     library.remember(local.id)
     func reload() -> AppLibrary { AppLibrary(defaults: defaults, legacyServer: nil, personalExists: false) }
     #expect(reload().last == local.id)

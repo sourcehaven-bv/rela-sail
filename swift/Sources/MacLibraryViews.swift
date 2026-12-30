@@ -22,6 +22,7 @@ struct MacAppIdentity: View {
     @Binding var symbol: String?
     @Binding var accent: AppAccent?
     var suggestedName: String? = nil
+    var focusName = true
     @State private var choosingAppearance = false
     @FocusState private var nameFocused: Bool
 
@@ -37,7 +38,7 @@ struct MacAppIdentity: View {
                     .focused($nameFocused)
             }
         }
-        .onAppear { nameFocused = suggestedName == nil }
+        .onAppear { nameFocused = focusName }
         Button { choosingAppearance = true } label: {
             HStack {
                 Text("Icon and color")

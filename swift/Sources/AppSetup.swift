@@ -43,6 +43,7 @@ struct AppSetup: View {
             customSymbol = nil
             accent = nil
             trusted = false
+            clearToken = false
             cloud = false
             token = ""
             address = ""
@@ -91,9 +92,19 @@ struct AppSetup: View {
                        saveTitle: "Connect") {
                 serverDetails
                 MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent,
-                               suggestedName: suggestedServerName)
+                               suggestedName: suggestedServerName, focusName: false)
             }
-        default:
+        case .edit(let app):
+            setupSheet("App Settings", saveTitle: "Save") {
+                MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent,
+                               suggestedName: remote ? suggestedServerName : nil, focusName: true)
+                if remote {
+                    serverDetails
+                } else if app.source == .personal {
+                    Text("Use the storage menu in Notes to manage sync.").foregroundStyle(.secondary)
+                }
+            }
+        case .design, .hidden:
             setupNavigation.frame(minWidth: 480, idealWidth: 520, minHeight: 540)
         }
         #else
@@ -113,26 +124,34 @@ struct AppSetup: View {
 
     private var suggestedServerName: String {
         guard let host = (try? LibraryApp.server(address))?.host else { return "Use the server name" }
-        return library.uniqueName(host)
+        return library.uniqueName(host, excluding: editing?.id)
     }
 
     private var serverDetails: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Server address").font(.headline)
-                addressField.focused($addressFocused).accessibilityLabel("Server address")
+                if editing != nil {
+                    Text(address).textSelection(.enabled).lineLimit(2).truncationMode(.middle).help(address)
+                } else {
+                    addressField.focused($addressFocused).accessibilityLabel("Server address")
+                }
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("Access token (optional)").font(.headline)
-                SecureField("Enter a token if your server requires one", text: $token)
+                SecureField(editing == nil ? "Enter a token if your server requires one" : "Leave blank to keep the current token", text: $token)
                     .accessibilityLabel("Access token (optional)")
+                    .disabled(clearToken)
                 Label("Saved in Keychain on this Mac.", systemImage: "key")
                     .font(.callout).foregroundStyle(.secondary)
+                if editing != nil {
+                    Toggle("Remove saved token", isOn: $clearToken).toggleStyle(.checkbox).controlSize(.regular)
+                }
             }
         }
         .textFieldStyle(.roundedBorder).controlSize(.large)
         .padding(16).libraryPanel()
-        .onAppear { addressFocused = true }
+        .onAppear { addressFocused = editing == nil }
     }
 
     private func installDetails(_ file: URL) -> some View {
@@ -166,7 +185,8 @@ struct AppSetup: View {
             content().disabled(busy)
             HStack {
                 if saveTitle != nil && !remote {
-                    Label(cloud ? "iCloud" : "On this Mac", systemImage: cloud ? "icloud" : "internaldrive")
+                    let inCloud = cloud || (editing?.source == .personal && PersonalWorkspace.shared.connected)
+                    Label(inCloud ? "iCloud" : "On this Mac", systemImage: inCloud ? "icloud" : "internaldrive")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -229,7 +249,11 @@ struct AppSetup: View {
                             }
                         }
                     }
+                #if os(macOS)
+                default: EmptyView()
+                #else
                 default: form
+                #endif
                 }
             }
             .navigationTitle(page.id)
@@ -297,6 +321,7 @@ struct AppSetup: View {
         #endif
     }
 
+    #if os(iOS)
     private var form: some View {
         Form {
             Section("Appearance") {
@@ -343,7 +368,6 @@ struct AppSetup: View {
                     Text("Storage")
                 }
             }
-            #if os(iOS)
             Section {
                 Button { save() } label: {
                     HStack {
@@ -353,15 +377,7 @@ struct AppSetup: View {
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(!canSave)
             }
-            #endif
         }.formStyle(.grouped).disabled(busy)
-        #if os(macOS)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(buttonTitle, action: save).disabled(busy || !canSave)
-            }
-        }
-        #endif
     }
 
     private var buttonTitle: String {
@@ -372,6 +388,8 @@ struct AppSetup: View {
         default: cloud ? "Open iCloud Notes" : "Create app"
         }
     }
+
+    #endif
 
     private func save() {
         guard canSave, !busy else { return }
@@ -387,7 +405,7 @@ struct AppSetup: View {
                 if remote {
                     let url = try LibraryApp.server(address)
                     app.endpoint = url
-                    if clean.isEmpty { app.name = library.uniqueName(url.host ?? "Remote") }
+                    if clean.isEmpty { app.name = library.uniqueName(url.host ?? "Remote", excluding: editing?.id) }
                 }
                 guard !library.entries.contains(where: { $0.id != app.id && $0.name.localizedCaseInsensitiveCompare(app.name) == .orderedSame }) else {
                     throw WorkspaceError(message: "An app already uses that name. Choose another name.")

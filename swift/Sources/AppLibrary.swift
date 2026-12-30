@@ -122,10 +122,10 @@ final class AppLibrary {
         persist()
     }
 
-    func uniqueName(_ base: String) -> String {
+    func uniqueName(_ base: String, excluding id: UUID? = nil) -> String {
         var name = base
         var n = 2
-        while entries.contains(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) {
+        while entries.contains(where: { $0.id != id && $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) {
             name = "\(base) \(n)"
             n += 1
         }

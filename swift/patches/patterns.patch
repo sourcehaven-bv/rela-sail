@@ -346,3 +346,33 @@
              VStack(alignment: .leading, spacing: 6) {
                  label.font(.body.weight(.medium)).accessibilityHidden(true)
                  field().labelsHidden().textFieldStyle(.roundedBorder)
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -417,12 +417,27 @@
+                         Text(verbatim: menu)
+                     }
+                 } else if let a = g.actions.first {
++                    #if os(macOS)
++                    if let hint = a.commandHint(), hint.role == "create", a.weight == "main" {
++                        let title = hint.label ?? ""
++                        Button { context.perform(a) } label: {
++                            Label(title.isEmpty ? a.label : title, systemImage: "plus")
++                        }
++                        .labelStyle(.titleAndIcon)
++                        .buttonStyle(.borderedProminent)
++                        .keyboardShortcut(shortcut(a))
++                    } else {
++                        Button { context.perform(a) } label: { Text(verbatim: a.label) }
++                            .keyboardShortcut(shortcut(a))
++                    }
++                    #else
+                     Button { context.perform(a) } label: {
+                         if phone, a.id.string == "new" {
+                             Label(a.label, systemImage: "plus").labelStyle(.iconOnly)
+                         } else { Text(verbatim: a.label) }
+                     }
+                     .keyboardShortcut(shortcut(a))
++                    #endif
+                 }
+             }
+             if !context.bulkActions.isEmpty, !phone || context.selecting {

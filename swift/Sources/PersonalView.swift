@@ -84,7 +84,12 @@ struct PersonalView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button("New note", systemImage: "square.and.pencil") {
                         draft = PersonalNote()
-                    }.disabled(!workspace.ready).keyboardShortcut("n")
+                    }
+                    #if os(macOS)
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.borderedProminent)
+                    #endif
+                    .disabled(!workspace.ready).keyboardShortcut("n")
                 }
             }
             .sheet(item: $draft) { note in NoteEditor(note: note) }

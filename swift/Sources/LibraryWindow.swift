@@ -328,14 +328,23 @@ struct LibraryWindow: View {
     private var grid: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                #if !os(macOS)
                 HStack {
                     Text("My apps").font(.largeTitle.bold())
                     Spacer()
                     Button("Add app", systemImage: "plus") { setup = .add }
                         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 14)], spacing: 14) {
+                #endif
+                LazyVGrid(columns: [GridItem(tileSize, spacing: 14)], spacing: 14) {
                     ForEach(library.apps) { app in
+                        #if os(macOS)
+                        MacAppTile(app: app, open: { show(app) }) {
+                            sourceLabel(app)
+                        } actions: {
+                            actions(app)
+                        }
+                        #else
                         Button { show(app) } label: {
                             VStack(alignment: .leading, spacing: 9) {
                                 app.tile(46).padding(.bottom, 9)
@@ -352,29 +361,51 @@ struct LibraryWindow: View {
                                 Image(systemName: "ellipsis").frame(width: 44, height: 44)
                             }
                             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                            #if os(macOS)
-                            .padding(12)
-                            #endif
                             .accessibilityLabel("Manage " + app.name).tint(.secondary)
                         }
+                        #endif
                     }
                 }
                 if !library.hidden.isEmpty { Button("Hidden apps") { setup = .hidden } }
             }
             #if os(macOS)
-            .frame(maxWidth: 920).padding(40)
+            .frame(maxWidth: 1040).padding(28)
             #else
             .frame(maxWidth: 1024).padding(20)
             #endif
             .frame(maxWidth: .infinity)
         }
+        #if os(macOS)
+        .background(Color.primary.opacity(0.04).background(.background))
+        .navigationTitle("My Apps")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Add App", systemImage: "plus") { setup = .add }
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.accentColor)
+            }
+        }
+        #endif
+    }
+
+    private var tileSize: GridItem.Size {
+        #if os(macOS)
+        .adaptive(minimum: 244)
+        #else
+        .adaptive(minimum: 150, maximum: 260)
+        #endif
     }
 
     @ViewBuilder private func sourceLabel(_ app: LibraryApp) -> some View {
         switch app.source {
         case .remote: Label(app.endpoint?.host ?? "Remote", systemImage: "network")
         case .personal where PersonalWorkspace.shared.connected: Label("iCloud", systemImage: "icloud")
+        #if os(macOS)
+        default: Text("On this Mac")
+        #else
         default: Label("On device", systemImage: "internaldrive")
+        #endif
         }
     }
 
@@ -496,6 +527,49 @@ extension View {
 }
 
 #if os(macOS)
+private struct MacAppTile<Source: View, Actions: View>: View {
+    let app: LibraryApp
+    let open: () -> Void
+    @ViewBuilder let source: () -> Source
+    @ViewBuilder let actions: () -> Actions
+    @State private var hovered = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: open) {
+                HStack(spacing: 12) {
+                    app.tile(44)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(app.name).font(.headline).lineLimit(2)
+                        source().font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 4)
+                }
+                .padding(.leading, 16).padding(.vertical, 16)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(app.name)
+            Menu { actions() } label: {
+                Label("Manage " + app.name, systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly).font(.title3)
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .padding(.trailing, 14)
+            .help("Manage " + app.name)
+        }
+        .background(.background, in: .rect(cornerRadius: 14))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(hovered ? Color.accentColor.opacity(0.5) : Color.primary.opacity(0.06))
+                .allowsHitTesting(false)
+        }
+        .onHover { hovered = $0 }
+        .contextMenu { actions() }
+    }
+}
+
 private struct WelcomeChoice: View {
     let title: String
     let detail: String

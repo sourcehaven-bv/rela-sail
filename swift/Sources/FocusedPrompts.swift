@@ -82,7 +82,8 @@ struct FocusedPrompts {
         if let match = context.range(of: pattern, options: [.regularExpression, .caseInsensitive]) {
             return String(context[match])
         }
-        let fragments = context.replacingOccurrences(of: " and ", with: "\n")
+        let fragments = context.replacingOccurrences(of: "date and time", with: "datetime", options: .caseInsensitive)
+            .replacingOccurrences(of: " and ", with: "\n")
             .replacingOccurrences(of: ". ", with: "\n").split(separator: "\n").map(String.init)
         return fragments.first { mentions(key, in: $0) } ?? context
     }

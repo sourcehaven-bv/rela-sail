@@ -57,11 +57,88 @@ struct DesignTarget {
         guard key.range(of: "^[a-z][a-z0-9_]{0,39}$", options: .regularExpression) != nil else { return false }
         let name = key.replacingOccurrences(of: "_", with: " ")
         guard mentions(key) || mentions(name) else { return false }
-        if ["date", "text", "string", "boolean", "integer", "choice", "enum", "field", "file", "image", "decimal", "markdown", "datetime", "required", "unique", "optional"].contains(key) {
+        if ["date", "text", "string", "boolean", "integer", "choice", "enum", "field", "file", "image", "decimal", "markdown", "datetime", "required", "unique", "optional", "url", "email", "picture", "checkbox", "time"].contains(key) {
             let explicit = #"(?i)\b(?:called|named|field)\s+"# + key + #"\b|\b"# + key + #"\s*\("#
             return request.range(of: explicit, options: .regularExpression) != nil
         }
         return true
+    }
+
+    // Keep exclusions out of both owner resolution and the model's field prompts.
+    // If a negative instruction can't be separated, ask instead of guessing.
+    func editRequest(schema: DesignSchema = [:], scope: DesignScope = .automatic) throws -> String {
+        let separator = #"(?i)(?:[.;]\s+|\s+(?=without (?:touching|changing|modifying)\b)|,\s*(?=(?:never|not|except|leave|keep)\b)|\s+but\s+|\s+and\s+(?=(?:never|do not|don['’]t|leave|keep)\b))"#
+        let parts = request.replacingOccurrences(of: separator, with: "\n", options: .regularExpression)
+            .components(separatedBy: "\n")
+        var kept: [String] = []
+        var exclusions: [DesignTarget] = []
+        var bodyReference = false
+        for part in parts {
+            let text = part.trimmingCharacters(in: .whitespacesAndNewlines)
+            let intent = DesignTarget(text)
+            if text.range(of: #"(?i)^(?:please\s+)?(?:do not|don['’]t|never|not|except|keep|leave|without (?:touching|changing|modifying))\b"#, options: .regularExpression) != nil {
+                exclusions.append(intent)
+                bodyReference = intent.words.contains("body")
+                continue
+            }
+            if text.range(of: #"(?i)\b(?:never|without|don['’]t|not|except)\b"#, options: .regularExpression) != nil,
+               intent.removing || intent.words.contains("body") {
+                throw DesignQuestion(message: "Specify only the field or body you want to change.")
+            }
+            if bodyReference, text.range(of: #"(?i)^(?:enable|disable|hide|show) it\b"#, options: .regularExpression) != nil {
+                kept.append(text.replacingOccurrences(of: #"(?i)^(\w+) it\b"#, with: "$1 body", options: .regularExpression))
+            } else if !text.isEmpty { kept.append(text) }
+            bodyReference = false
+        }
+        guard !exclusions.isEmpty else { return request }
+        guard !kept.isEmpty else { throw DesignQuestion(message: "No changes requested.") }
+        let positive = DesignTarget(kept.joined(separator: ". "))
+        if positive.removing || positive.bodyToggle == false {
+            // A selected entity or a single-entity fallback must not undo an exclusion.
+            let owners = positive.resolve(schema, scope: scope, selected: nil) ?? Array(schema.keys)
+            for key in owners where exclusions.contains(where: {
+                $0.mentions(key, label: schema[key]?.label, plural: schema[key]?.plural)
+            }) {
+                throw DesignQuestion(message: "Specify one change at a time for " + key + ".")
+            }
+        }
+        return positive.request
+    }
+
+    var fieldAddition: String? {
+        let start = request.range(of: #"(?i)\b(?:add|include|introduce|create|give|needs?|put|let me mark)\b"#, options: .regularExpression)
+        guard let start else { return nil }
+        return String(request[start.lowerBound...])
+    }
+
+    var namedField: String? {
+        // "date and time" names a single type, not two fields.
+        let text = request.replacingOccurrences(of: "date and time", with: "datetime", options: .caseInsensitive)
+        guard !text.lowercased().contains(" and "), !text.contains(","), !text.contains(". "), !text.contains(";") else { return nil }
+        return capture(#"\b(?:called|named|under the key)\s+["‘“']?([a-z][a-z0-9_]*)(?=["’”'.,!?]|\s+(?:to|for|on|in|with)\b|$)"#)?.lowercased()
+    }
+
+    // Recover an omitted field only for a single, explicitly named property.
+    var creationField: String? {
+        guard let range = request.range(of: #"\bwith\s+"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        let clause = DesignTarget(String(request[range.upperBound...]))
+        guard let key = clause.namedField, key != "title", key != "body",
+              !clause.words.isDisjoint(with: ["field", "text", "string", "date", "datetime", "integer", "number",
+                                             "decimal", "file", "image", "boolean", "email", "url", "tags", "markdown"]) else { return nil }
+        return "Add " + clause.request
+    }
+
+    var bodyToggle: Bool? {
+        guard words.contains("body") else { return nil }
+        let body = #"(?:the\s+)?(?:markdown\s+)?body\b"#
+        func matches(_ pattern: String) -> Bool {
+            request.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+        if matches(#"\b(?:disable|hide|remove|turn off|switch off)\s+"# + body)
+            || matches(#"\bbody\s+off\b"#) { return false }
+        if matches(#"\b(?:enable|show|turn on|switch on)\s+"# + body)
+            || matches(#"\b(?:switch|turn)\s+"# + body + #"\s+on\b|\bbody\s+on[.!?]?$"#) { return true }
+        return nil
     }
 
     var removing: Bool { !words.isDisjoint(with: ["remove", "delete", "drop"]) }
@@ -72,7 +149,7 @@ struct DesignTarget {
         let text = request.lowercased()
         return !words.isDisjoint(with: ["relationship", "relationships", "relation", "relations", "linked", "connect"])
             || (!words.isDisjoint(with: ["link", "links"]) && !words.contains("field"))
-            || ["belongs to", "belong to", "has many", "one-to-many", "many-to-many"].contains { text.contains($0) }
+            || ["belongs to", "belong to", "has many", "one-to-many", "many-to-many", "associated with", "point to", "points to", "can reference"].contains { text.contains($0) }
     }
 
     // Explicit quantities override guesses from the model, including reversed endpoints.
@@ -82,11 +159,11 @@ struct DesignTarget {
             let names = [target, schema[target]?.label, schema[target]?.plural].compactMap { $0 }
             for name in names {
                 let suffix = NSRegularExpression.escapedPattern(for: name) + #"\b"#
-                for quantity in ["one", "a", "an", "many", "multiple"] {
-                    if request.range(of: #"\bto\s+"# + quantity + #"\s+"# + suffix,
+                for quantity in ["one", "a", "an", "a single", "exactly one", "many", "multiple", "several"] {
+                    if request.range(of: #"\b(?:to|associated with|reference)\s+"# + quantity + #"\s+"# + suffix,
                                      options: [.regularExpression, .caseInsensitive]) != nil {
                         return .link(from: keys[0] == target ? keys[1] : keys[0], to: target,
-                                     many: quantity == "many" || quantity == "multiple", schema: schema)
+                                     many: ["many", "multiple", "several"].contains(quantity), schema: schema)
                     }
                 }
             }
@@ -405,10 +482,11 @@ struct DesignGuide {
 
     func suggest(_ request: String, draft: DesignDraft, scope: DesignScope, selected: String?) async throws -> DesignDraft {
         try DesignAssistant.checkAvailability()
-        let intent = DesignTarget(request)
         if case .configuration(let path) = scope {
             return try await configure(path, request: request, draft: draft)
         }
+        let request = try DesignTarget(request).editRequest(schema: draft.schema, scope: scope)
+        let intent = DesignTarget(request)
         if scope == .automatic, let feature = draft.features.first(where: { feature in
             let word = ["kanbans":"kanban", "calendars":"calendar", "gantts":"gantt",
                         "dashboards":"dashboard", "sankeys":"sankey", "grids":"grid"][feature.path.last ?? ""]
@@ -425,7 +503,13 @@ struct DesignGuide {
             return try await link(intent, draft: candidate, scope: scope)
         }
         guard let owners = intent.resolve(draft.schema, scope: scope, selected: selected) else {
-            return try await draft.batch(request, generate: DesignAssistant.generate, report: report)
+            var candidate = try await draft.batch(request, generate: DesignAssistant.generate, report: report)
+            let changes = candidate.plan.changes.dropFirst(draft.plan.changes.count)
+            if changes.count == 1, let created = changes.first, created.kind == "addEntity",
+               let addition = intent.creationField {
+                try await fields(created.entity, context: addition, draft: &candidate)
+            }
+            return candidate
         }
         guard !owners.isEmpty else {
             report("Finding the record type…", draft)
@@ -487,9 +571,7 @@ struct DesignGuide {
     }
 
     private func fields(_ entity: String, context: String, draft: inout DesignDraft) async throws {
-        let bodyWords = DesignTarget(context).words
-        if bodyWords.contains("body") && !bodyWords.isDisjoint(with: ["disable", "enable", "hide", "show", "off", "on", "remove"]) {
-            let on = bodyWords.isDisjoint(with: ["disable", "hide", "off", "remove"])
+        if let on = DesignTarget(context).bodyToggle {
             try await draft.append(SchemaChange(kind: "body", entity: entity, body: on), request: context)
             report("Updating the Markdown body…", draft)
         }
@@ -545,20 +627,17 @@ struct DesignGuide {
         }
 
         let sentences = context.replacingOccurrences(of: ". ", with: "\n").components(separatedBy: "\n")
-        let requests = sentences.compactMap { sentence -> String? in
-            guard let start = sentence.range(of: #"(?i)\b(add|include|introduce|create)\b"#, options: .regularExpression)
-            else { return nil }
-            return String(sentence[start.lowerBound...])
-        }
+        let requests = sentences.compactMap { DesignTarget($0).fieldAddition }
         guard !requests.isEmpty else { return }
         report("Finding new fields for \(entity)…", draft)
         let addition = requests.joined(separator: ". ")
         let names: [String]
-        if let key = DesignTarget(addition).capture(#"\bfield (?:called|named) ([a-z][a-z0-9_]*)\b"#),
-           !addition.lowercased().contains(" and "), !addition.contains(",") {
+        if let key = DesignTarget(addition).namedField {
             names = [key.lowercased()]
         } else {
             names = try await ask("""
+            Copy the field identifier from the request. Do not copy the record name or a type as another field.
+            "Mark a room as booked with a checkbox" -> {"keys":["booked"]}
             Extract only new fields being added to \(entity). A display name for an existing key is not a new field.
             "Relabel car.paint to Color. Add seats (integer)." -> {"keys":["seats"]}
             "Show car.make as Brand" -> {"keys":[]}
@@ -624,6 +703,9 @@ struct DesignGuide {
 
     private func fieldType(_ prompt: String, detail: String, key: String) async throws -> String {
         let words = DesignTarget(detail).words
+        if detail.localizedCaseInsensitiveContains("date and time") { return "datetime" }
+        if words.contains("checkbox") && key != "checkbox" { return "boolean" }
+        if words.contains("picture") && key != "picture" { return "image" }
         if words.contains("currency") { return "currency" }
         if words.contains("rows") { return "rows" }
         if words.contains("external_ref") || words.isSuperset(of: ["external", "reference"]) { return "external_ref" }

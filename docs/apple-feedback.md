@@ -49,3 +49,4 @@ the request and the evidence for its current status.
 | 43 | Cover the Rela schema and Sail configuration in App Designer. | Added guided view creation, multi-space setup, reusable types and a shared configuration browser. See [the feature map](apple-designer.md). |
 | 44 | Give Apple Intelligence access to the editor’s wider vocabulary. | Added focused configuration targets, typed view proposals, body and field rules. Verified five live Tasks requests on Mac. |
 | 45 | Make change review structured and actionable. | Grouped changes, linked comparisons to editors and preview, and added validated discard. Exercised field links in Chrome and the terminal. |
+| 47 | Improve the existing Apple Intelligence wizard incrementally. | Isolate exclusions before resolving targets, recognize more field and relationship requests, and recover an omitted named field through the existing wizard. |

@@ -46,6 +46,14 @@ import Testing
     func owners(_ request: String, _ scope: DesignScope = .automatic) -> [String]? {
         DesignTarget(request).resolve(schema, scope: scope, selected: "book")
     }
+    let protected = DesignTarget("Remove date from book, never from writer.")
+    #expect(throws: DesignQuestion.self) { try protected.editRequest(schema: schema, scope: .entity("writer")) }
+    let link = DesignTarget("A book can reference multiple Authors.")
+    #expect(link.requestsLink)
+    let edit = link.explicitLink(keys: ["book", "writer"], schema: schema)
+    #expect(edit?.entity == "book")
+    #expect(edit?.relation?.target == "writer")
+    #expect(edit?.relation?.many == true)
     #expect(owners("Add date to Authors") == ["writer"])
     #expect(owners("Update writer and Book") == ["book", "writer"])
     #expect(owners("Add score to it") == ["book"])
@@ -61,6 +69,35 @@ import Testing
     #expect(DesignTarget(excerpt).namesField("born"))
     #expect(DesignTarget("Add a field called date").namesField("date"))
     #expect(prompts.detail("size", in: "Add size (choice: small, large) and color (text)") == "size (choice: small, large)")
+}
+
+@Test func assistantSeparatesProtectedTargets() throws {
+    let a = try DesignTarget("Remove lockers from coach, never from gym.").editRequest()
+    #expect(a == "Remove lockers from coach")
+    let b = try DesignTarget("Keep serial on engine but delete serial from aircraft.").editRequest()
+    #expect(b == "delete serial from aircraft.")
+    let c = try DesignTarget("Don’t disable body on poll. Disable it on survey.").editRequest()
+    #expect(c == "Disable body on survey.")
+    #expect(DesignTarget(c).bodyToggle == false)
+    #expect(DesignTarget("The body on survey").bodyToggle == nil)
+    #expect(DesignTarget("Turn on the body for survey").bodyToggle == true)
+    #expect(throws: DesignQuestion.self) { try DesignTarget("Do not remove guest.phone").editRequest() }
+    #expect(throws: DesignQuestion.self) { try DesignTarget("On guest do not remove phone").editRequest() }
+    #expect(try DesignTarget("Drop guest.nickname without touching host.").editRequest() == "Drop guest.nickname")
+}
+
+@Test func assistantRecognizesFieldRequests() {
+    #expect(DesignTarget("Give event a mandatory picture named poster.").namedField == "poster")
+    #expect(DesignTarget("Add a date called due and a file called proof.").namedField == nil)
+    #expect(DesignTarget("Add a date named due. Add an image named cover.").namedField == nil)
+    #expect(DesignTarget("Each editor needs an email address under the key contact.").namedField == "contact")
+    #expect(DesignTarget("A parcel needs a receipt.").fieldAddition != nil)
+    #expect(DesignTarget("Relabel parcel.amount to Price").fieldAddition == nil)
+    #expect(DesignTarget("Create a permit with an expiration date named expires.").creationField == "Add an expiration date named expires.")
+    #expect(DesignTarget("Create a studio with a gallery named hall.").creationField == nil)
+    #expect(DesignTarget("Create a book with title and a date named published.").creationField == nil)
+    let request = "Add starts as a date and time and address as text"
+    #expect(FocusedPrompts(request: request).detail("starts", in: request) == "Add starts as a datetime")
 }
 
 @Test @MainActor func assistantDraftValidation() async throws {

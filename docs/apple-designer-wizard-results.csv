@@ -1,0 +1,109 @@
+round,scenario,flow,success,exact,complete,reopened,matched,seconds,calls,corrections,output_bytes,missing_or_wrong,unexpected,rejected,fresh,ignored,votes,splits
+1,create,baseline,1,1,1,1,1,6.714,1,0,411,,,0,1,0,0,0
+1,create,idempotent,1,1,1,1,1,6.811,1,0,411,,,0,0,0,0,0
+1,create,quorum,1,1,1,1,1,12.563,3,0,915,,,0,2,0,1,0
+1,extend,idempotent,1,0,1,1,1,12.507,3,2,703,,,2,3,0,0,0
+1,extend,quorum,0,0,0,0,0,21.716,9,6,1298,task.effort,,8,8,0,1,1
+1,extend,baseline,1,0,1,1,1,4.246,2,1,203,,,1,1,0,0,0
+1,remove,quorum,1,1,1,1,1,10.203,4,1,795,,,1,4,0,1,0
+1,remove,baseline,1,1,1,1,1,2.677,1,0,200,,,0,0,0,0,0
+1,remove,idempotent,1,1,1,1,1,2.719,1,0,200,,,0,0,0,0,0
+1,mixed,baseline,0,0,1,1,0,9.662,3,2,682,book.signed writer.born,,2,3,0,0,0
+1,mixed,idempotent,0,0,0,0,0,10.919,3,2,862,book.genre book.signed writer.born,,4,2,0,0,0
+1,mixed,quorum,0,0,0,0,0,30.291,9,6,2612,book.genre book.signed writer.born,,9,8,0,1,1
+1,trips,idempotent,1,1,1,1,1,6.771,1,0,729,,,0,1,0,0,0
+1,trips,quorum,1,1,1,1,1,26.282,4,1,2731,,,1,3,0,1,0
+1,trips,baseline,1,1,1,1,1,6.564,1,0,729,,,0,0,0,0,0
+1,planning,quorum,0,0,0,0,0,45.616,9,6,4540,project.budget project.client task.blocked task.priority,,9,9,0,1,1
+1,planning,baseline,0,0,0,0,0,18.231,3,2,1842,project.budget project.client task.blocked task.priority,,4,2,0,0,0
+1,planning,idempotent,1,1,1,1,1,6.104,1,0,614,,,0,0,2,0,0
+2,remove,idempotent,1,1,1,1,1,3.722,1,0,200,,,0,1,0,0,0
+2,remove,quorum,1,1,1,1,1,12.149,4,1,795,,,1,3,0,1,0
+2,remove,baseline,1,1,1,1,1,3.593,1,0,200,,,0,0,0,0,0
+2,mixed,quorum,0,0,0,0,0,31.158,9,6,2601,book.genre book.signed writer.born,,10,9,0,1,1
+2,mixed,baseline,0,0,0,0,0,10.474,3,2,867,book.genre book.signed writer.born,,4,2,0,0,0
+2,mixed,idempotent,0,0,0,0,0,11.142,3,2,866,book.genre book.signed writer.born,,4,2,0,0,0
+2,trips,baseline,1,1,1,1,1,7.036,1,0,729,,,0,1,0,0,0
+2,trips,idempotent,1,1,1,1,1,7.24,1,0,729,,,0,0,0,0,0
+2,trips,quorum,1,1,1,1,1,20.153,3,0,2187,,,0,2,0,1,0
+2,planning,idempotent,1,1,1,1,1,6.45,1,0,614,,,0,1,2,0,0
+2,planning,quorum,0,0,0,0,0,52.031,9,6,4818,project.budget project.client task.blocked task.priority,,9,8,0,1,1
+2,planning,baseline,1,1,1,1,1,18.052,3,2,1652,,,2,2,0,0,0
+2,create,quorum,1,1,1,1,1,20.096,3,0,1233,,,0,3,0,1,0
+2,create,baseline,1,1,1,1,1,6.405,1,0,411,,,0,0,0,0,0
+2,create,idempotent,1,1,1,1,1,11.355,1,0,411,,,0,0,0,0,0
+2,extend,baseline,0,0,1,1,0,10.142,2,1,302,,user user.title,1,2,0,0,0
+2,extend,idempotent,1,0,1,1,1,10.838,3,2,309,,,2,2,0,0,0
+2,extend,quorum,0,0,0,0,0,21.93,8,5,928,task.effort,,8,6,0,1,1
+3,trips,quorum,1,1,1,1,1,38.993,3,0,2187,,,0,3,0,1,0
+3,trips,baseline,1,1,1,1,1,13.666,1,0,729,,,0,0,0,0,0
+3,trips,idempotent,1,1,1,1,1,12.795,1,0,729,,,0,0,0,0,0
+3,planning,baseline,0,0,0,0,0,22.065,3,2,1842,project.budget project.client task.blocked task.priority,,4,3,0,0,0
+3,planning,idempotent,1,1,1,1,1,9.258,1,0,614,,,0,0,2,0,0
+3,planning,quorum,0,0,0,0,0,51.92,8,5,4722,project.budget project.client task.blocked task.priority,,8,7,0,1,1
+3,create,idempotent,1,1,1,1,1,4.114,1,0,411,,,0,1,0,0,0
+3,create,quorum,1,1,1,1,1,10.074,3,0,915,,,0,2,0,1,0
+3,create,baseline,1,1,1,1,1,4.01,1,0,411,,,0,0,0,0,0
+3,extend,quorum,1,0,1,1,1,15.656,9,6,914,,,7,9,0,1,0
+3,extend,baseline,1,0,1,1,1,3.748,2,1,215,,,1,1,0,0,0
+3,extend,idempotent,1,0,1,1,1,3.805,2,1,215,,,1,0,0,0,0
+3,remove,baseline,1,1,1,1,1,2.705,1,0,200,,,0,1,0,0,0
+3,remove,idempotent,1,1,1,1,1,2.764,1,0,200,,,0,0,0,0,0
+3,remove,quorum,1,1,1,1,1,7.953,3,0,600,,,0,2,0,1,0
+3,mixed,idempotent,0,0,0,0,0,11.141,3,2,867,book.genre book.signed writer.born,,4,3,0,0,0
+3,mixed,quorum,0,0,0,0,0,31.086,9,6,2594,book.genre book.signed writer.born,,10,8,0,1,1
+3,mixed,baseline,0,0,0,0,0,10.529,3,2,867,book.genre book.signed writer.born,,4,2,0,0,0
+1,create,wizard,0,0,1,1,0,12.701,7,0,314,book.author,,0,7,0,0,0
+1,create,stageVote,0,0,1,1,0,31.836,21,0,964,book.author,,0,14,0,7,0
+1,create,adaptive,0,0,1,1,0,12.651,7,0,314,book.author,,0,0,0,0,0
+1,extend,stageVote,1,1,1,1,1,9.796,9,0,342,,,0,9,0,3,0
+1,extend,adaptive,1,1,1,1,1,3.715,3,0,114,,,0,0,0,0,0
+1,extend,wizard,1,1,1,1,1,3.91,3,0,114,,,0,0,0,0,0
+1,remove,adaptive,0,0,0,0,0,7.195,6,2,309,book.genre writer writer.title,,4,6,0,1,0
+1,remove,wizard,0,0,0,0,0,4.8,4,2,221,book.genre writer writer.title,,4,0,0,0,0
+1,remove,stageVote,0,0,0,0,0,7.198,6,2,309,book.genre writer writer.title,,4,0,0,2,1
+1,mixed,wizard,0,0,1,1,0,9.389,8,0,387,writer.born,book.born writer.signed,0,8,0,0,0
+1,mixed,stageVote,0,0,1,1,0,27.905,27,0,1230,writer.born,book.born writer.signed,0,19,0,9,0
+1,mixed,adaptive,0,0,1,1,0,10.681,10,0,417,writer.born,book.born writer.signed,0,0,0,1,0
+1,trips,stageVote,0,0,0,0,0,3.508,3,2,137,expense expense.amount expense.category expense.title trip trip.booked trip.departure trip.destination trip.title,,4,3,0,1,1
+1,trips,adaptive,0,0,0,0,0,3.508,3,2,137,expense expense.amount expense.category expense.title trip trip.booked trip.departure trip.destination trip.title,,4,0,0,0,0
+1,trips,wizard,0,0,0,0,0,3.508,3,2,137,expense expense.amount expense.category expense.title trip trip.booked trip.departure trip.destination trip.title,,4,0,0,0,0
+1,planning,adaptive,0,0,0,0,0,6.9,7,0,284,project.budget project.client task.blocked task.priority,,1,7,0,1,1
+1,planning,wizard,0,0,1,1,0,10.514,10,0,427,project.client task.blocked,,0,5,0,0,0
+1,planning,stageVote,0,0,0,0,0,15.28,15,0,660,project.budget project.client task.blocked task.priority,,1,8,0,5,1
+2,remove,stageVote,0,0,0,0,0,6.913,6,2,321,book.genre writer writer.title,,4,6,0,2,1
+2,remove,adaptive,0,0,0,0,0,6.916,6,2,321,book.genre writer writer.title,,4,0,0,1,0
+2,remove,wizard,0,0,0,0,0,4.704,4,2,233,book.genre writer writer.title,,4,0,0,0,0
+2,mixed,adaptive,0,0,1,1,0,10.63,9,0,346,writer.born,book.born,0,9,0,2,0
+2,mixed,wizard,0,0,1,1,0,6.98,5,0,246,writer.born,book.born,0,0,0,0,0
+2,mixed,stageVote,0,0,1,1,0,19.848,15,0,738,writer.born,book.born,0,6,0,5,0
+2,trips,wizard,1,1,1,1,1,11.272,9,0,455,,,0,9,0,0,0
+2,trips,stageVote,1,1,1,1,1,31.326,27,0,1365,,,0,18,0,9,0
+2,trips,adaptive,1,1,1,1,1,11.113,9,0,455,,,0,0,0,0,0
+2,planning,stageVote,0,0,1,1,0,34.13,30,0,1276,project.client task.blocked,,0,30,0,10,0
+2,planning,adaptive,0,0,1,1,0,14.404,12,0,477,project.client task.blocked,,0,0,0,1,0
+2,planning,wizard,0,0,1,1,0,12.374,10,0,427,project.client task.blocked,,0,0,0,0,0
+2,create,adaptive,0,0,1,1,0,7.321,7,0,325,book.author,,0,7,0,0,0
+2,create,wizard,0,0,1,1,0,7.287,7,0,325,book.author,,0,0,0,0,0
+2,create,stageVote,1,1,1,1,1,18.239,18,0,832,,,0,12,0,6,0
+2,extend,wizard,1,1,1,1,1,3.315,3,0,114,,,0,3,0,0,0
+2,extend,stageVote,1,1,1,1,1,9.257,9,0,342,,,0,6,0,3,0
+2,extend,adaptive,1,1,1,1,1,3.258,3,0,114,,,0,0,0,0,0
+3,trips,adaptive,0,0,1,1,0,15.653,12,2,599,trip.destination,,2,12,0,0,0
+3,trips,wizard,0,0,1,1,0,15.781,12,2,599,trip.destination,,2,0,0,0,0
+3,trips,stageVote,0,0,0,0,0,3.664,3,1,135,expense expense.amount expense.category expense.title trip trip.booked trip.departure trip.destination trip.title,,3,1,0,1,1
+3,planning,wizard,0,0,1,1,0,10.396,10,0,443,project.client task.blocked,,0,10,0,0,0
+3,planning,stageVote,0,0,1,1,0,29.596,27,0,1203,task.blocked,,0,18,0,9,0
+3,planning,adaptive,0,0,0,0,0,7.55,7,0,285,project.budget project.client task.blocked task.priority,,1,2,0,1,1
+3,create,stageVote,0,0,1,1,0,25.164,21,0,975,book.author,,0,21,0,7,0
+3,create,adaptive,0,0,1,1,0,9.026,7,0,325,book.author,,0,0,0,0,0
+3,create,wizard,0,0,1,1,0,9.025,7,0,325,book.author,,0,0,0,0,0
+3,extend,adaptive,1,1,1,1,1,3.183,3,0,114,,,0,3,0,0,0
+3,extend,wizard,1,1,1,1,1,3.182,3,0,114,,,0,0,0,0,0
+3,extend,stageVote,1,1,1,1,1,8.615,9,0,336,,,0,6,0,3,0
+3,remove,wizard,0,0,0,0,0,6.235,4,2,233,book.genre writer writer.title,,4,4,0,0,0
+3,remove,stageVote,0,0,0,0,0,8.29,6,2,321,book.genre writer writer.title,,4,2,0,2,1
+3,remove,adaptive,0,0,0,0,0,8.279,6,2,321,book.genre writer writer.title,,4,0,0,1,0
+3,mixed,stageVote,0,0,1,1,0,16.687,15,0,747,writer.born,book.born,0,15,0,5,0
+3,mixed,adaptive,0,0,1,1,0,9.181,9,0,355,writer.born,book.born,0,0,0,2,0
+3,mixed,wizard,0,0,1,1,0,5.576,5,0,246,writer.born,book.born,0,0,0,0,0

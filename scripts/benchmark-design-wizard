@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+swift/build-core.sh macosx
+cd swift
+if [[ $# == 0 ]]; then set -- batch stages; fi
+for group in "$@"; do
+    flags=(-D WIZARD)
+    case "$group" in
+        batch) ;;
+        stages|focused|mixed|routed)
+            flags+=(-D STAGES Experiments/Stages.swift Sources/FocusedPrompts.swift)
+            if [[ $group != stages ]]; then flags+=(-D FOCUSED); fi
+            if [[ $group == mixed || $group == routed ]]; then flags+=(-D MIXED Experiments/MixedEdits.swift); fi
+            if [[ $group == routed ]]; then flags+=(-D ROUTED); fi
+            ;;
+        replay) flags+=(-D REPLAY Experiments/Replay.swift) ;;
+        *) echo "Use batch, stages, focused, mixed, routed or replay" >&2; exit 1 ;;
+    esac
+    swiftc -swift-version 6 -D PERSONAL -import-objc-header .build/core/macosx/libsail.h \
+      Sources/{DesignPlan,Personal,DocumentTransport}.swift Experiments/{Benchmark,Wizard}.swift "${flags[@]}" \
+      .build/core/macosx/libsail.a -framework Security -framework CoreFoundation -lresolv -o .build/benchmark-"$group"
+    .build/benchmark-"$group"
+done

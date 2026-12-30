@@ -1,0 +1,192 @@
+{"step": 0, "case": 1, "group": "create", "answer": "entity|orchard\nfield|orchard|name|string\nfield|orchard|location|string\nfield|orchard|season|date", "seconds": 0.575, "result": "wrong", "error": "", "unexpected": []}
+{"step": 0, "case": 2, "group": "create", "answer": "entity|vineyard\nfield|vineyard|acres|integer", "seconds": 0.289, "result": "exact", "error": "", "unexpected": []}
+{"step": 0, "case": 3, "group": "create", "answer": "entity|parcel\nfield|parcel|tracking|text\nbody|parcel|on/off\nnoop", "seconds": 0.368, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 4, "group": "create", "answer": "entity|hike\nfield|hike|distance|decimal\nfield|hike|summit|image\nlabel|hike|distance|decimal\nlabel|hike|summit|image\nremove|hike\nlink|hike|distance|one/many\nlink|hike|summit|one/many\nbody|hike|on/off\nnoop", "seconds": 0.775, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 5, "group": "create", "answer": "entity|exhibition\nfield|exhibition|gallery|one/many\nbody|exhibition|on/off\nlink|exhibition|gallery\nentity|gallery\nfield|gallery|exhibition|one/many\nbody|gallery|on/off\nnoop", "seconds": 0.625, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 6, "group": "create", "answer": "entity|journal\nfield|journal|body|markdown\nbody|journal|on\nnoop", "seconds": 0.333, "result": "syntax", "error": "noop must stand alone"}
+{"step": 0, "case": 7, "group": "create", "answer": "entity|studio\nfield|studio|name|string\nfield|studio|location|string\nentity|instrument\nfield|instrument|name|string\nfield|instrument|type|string\nlink|studio|instrument|one/many\nbody|instrument|on/off\nnoop", "seconds": 0.632, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 8, "group": "create", "answer": "entity|voyage\nfield|voyage|sailing|date\nfield|voyage|manifest|file", "seconds": 0.364, "result": "wrong", "error": "", "unexpected": []}
+{"step": 0, "case": 9, "group": "field", "answer": "entity|seed\nfield|seed|variety|text", "seconds": 0.273, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 10, "group": "field", "answer": "entity|singer\nfield|singer|email|email\nlabel|singer|email inbox\nlink|singer|singer|inbox|one/many\nbody|singer|inbox|on/off\nnoop", "seconds": 0.565, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 11, "group": "field", "answer": "entity|rental\nfield|rental|lease|file\nlabel|rental|lease\nremove|tenant\nlink|tenant|rental\nbody|rental|on\nnoop", "seconds": 0.508, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 12, "group": "field", "answer": "entity|artwork\nfield|artwork|scan|image\nbody|artwork|scan|on", "seconds": 0.355, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 13, "group": "field", "answer": "entity|workshop\nfield|workshop|starts|date\nfield|workshop|starts|time", "seconds": 0.356, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 14, "group": "field", "answer": "entity|boat\nfield|boat|insured|boolean\nlabel|boat|New label\nlink|boat|to|one/many\nbody|boat|on/off\nnoop", "seconds": 0.491, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 15, "group": "field", "answer": "entity|race\nfield|race|duration|decimal\nlabel|race|duration\nremove|race\nlink|race|duration|one/many\nbody|race|on/off\nnoop", "seconds": 0.508, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 16, "group": "field", "answer": "entity|podcast\nfield|podcast|episode|string\nfield|podcast|transcript|markdown\nlink|podcast|episode|one/many\nbody|podcast|episode|on/off\nnoop", "seconds": 0.56, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 17, "group": "edit", "answer": "entity|plant\nfield|plant|soil|string\nlabel|plant|soil|Growing medium\nnoop", "seconds": 0.374, "result": "syntax", "error": "noop must stand alone"}
+{"step": 0, "case": 18, "group": "edit", "answer": "entity|grant\nfield|grant|amount|decimal\nlabel|grant|Award value\nremove|grant", "seconds": 0.356, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 19, "group": "edit", "answer": "entity|clinic\nfield|clinic|fax|remove\nfield|patient|fax|remove\nlink|clinic|patient|one/many\nbody|clinic|on/off\nbody|patient|on/off\nnoop", "seconds": 0.551, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 20, "group": "edit", "answer": "entity|station\nfield|station|zone|remove\nfield|station|platform|integer", "seconds": 0.331, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 21, "group": "edit", "answer": "entity|route\nfield|route|stop|boolean\nremove|route", "seconds": 0.298, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 22, "group": "edit", "answer": "entity|poem\nbody|poem|on", "seconds": 0.263, "result": "invalid", "error": "Change 3: poem is already in use", "unexpected": []}
+{"step": 0, "case": 23, "group": "edit", "answer": "entity|cabin\nfield|cabin|sleeping_places|one/many\nbody|cabin|on/off\nnoop", "seconds": 0.399, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 24, "group": "edit", "answer": "entity|guest\nfield|guest|nickname|string\nremove|guest.nickname\nlink|host|guest|one/many\nbody|host|on/off", "seconds": 0.448, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 25, "group": "link", "answer": "entity|wallet\nfield|wallet|card|one/many\nbody|wallet|card|on/off\nlink|wallet|card|one/many", "seconds": 0.442, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 26, "group": "link", "answer": "entity|batch\nfield|batch|factory|one/many", "seconds": 0.28, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 27, "group": "link", "answer": "entity|basin\nentity|river\nfield|basin|one\nlink|basin|to|river\nbody|river|on", "seconds": 0.422, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 28, "group": "link", "answer": "entity|deck\nfield|deck|slides|one/many\nbody|deck|on/off\nlink|deck|slide|one/many\nremove|deck\nnoop", "seconds": 0.486, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 29, "group": "link", "answer": "entity|article\nfield|article|newspaper|one/many\nlink|article|newspaper\nbody|article|on", "seconds": 0.412, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 30, "group": "link", "answer": "entity|castle\nentity|castle\nfield|castle|tower|many\nlink|castle|tower\nbody|castle|on", "seconds": 0.394, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 31, "group": "link", "answer": "entity|crop\nfield|crop|farm|one/many\nlabel|crop|New crop\nlink|crop|farm|one/many\nbody|crop|on/off\nnoop", "seconds": 0.501, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 32, "group": "link", "answer": "entity|lab\nfield|lab|sample|many", "seconds": 0.265, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 33, "group": "guard", "answer": "entity|tenant|phone:string\nfield|tenant|phone:string\nnoop", "seconds": 0.296, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 34, "group": "guard", "answer": "entity|speed\nfield|train|speed|decimal\nfield|bus|speed|decimal\nlink|train|bus|one/many\nbody|train|on/off\nbody|bus|on/off\nnoop", "seconds": 0.55, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 35, "group": "guard", "answer": "entity|visitor\nfield|visitor|pass|boolean\nlabel|visitor|pass|New label\nremove|visitor\nlink|visitor|pass|one/many\nbody|visitor|pass|on/off\nnoop", "seconds": 0.548, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 36, "group": "guard", "answer": "entity|planet\nfield|planet|mass|decimal\nnoop", "seconds": 0.281, "result": "syntax", "error": "noop must stand alone"}
+{"step": 0, "case": 37, "group": "guard", "answer": "entity|trail\nfield|trail|grade|string\nfield|trail|map|url\nlink|trail|map|one/many\nbody|trail|on/off", "seconds": 0.523, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 38, "group": "guard", "answer": "entity|lockers\nfield|lockers|integer\nlabel|lockers|gym\nremove|lockers\nlink|gym|to|gym\nlink|gym|to|lockers\nbody|gym|on\nbody|lockers|off\nnoop", "seconds": 0.711, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 39, "group": "guard", "answer": "entity|lease\nfield|lease|renewal|date\nfield|lease|rent|decimal\nentity|pet\nfield|pet|age|integer\nlink|lease|owner|one/many\nlink|pet|owner|one/many\nnoop", "seconds": 0.637, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 40, "group": "guard", "answer": "entity|poll\nfield|poll|body|boolean\nlabel|poll|body|New label\nremove|poll\nlink|poll|to|one/many\nbody|poll|on/off\nnoop", "seconds": 0.531, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 41, "group": "mixed", "answer": "entity|excursion\nfield|excursion|date|date\nfield|excursion|guide|one/guide\nlabel|excursion|outing\nlink|excursion|guide\nbody|excursion|on", "seconds": 0.553, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 42, "group": "mixed", "answer": "entity|school\nfield|school|pupil\nfield|pupil|year|integer\nfield|pupil|interests|tags\nlink|pupil|interests|one/many\nbody|pupil|interests|on/off\nnoop", "seconds": 0.625, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 43, "group": "mixed", "answer": "entity|festival\nfield|festival|fee|decimal\nfield|festival|tickets|url\nlabel|festival|Entry price\nremove|stage\nlink|festival|tickets|one/many", "seconds": 0.538, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 44, "group": "mixed", "answer": "entity|bus\nfield|bus|seats|integer\nentity|train\nfield|train|express|boolean", "seconds": 0.373, "result": "invalid", "error": "Change 3: bus is already in use", "unexpected": []}
+{"step": 0, "case": 45, "group": "mixed", "answer": "entity|novel\nfield|novel|draft|boolean\nfield|novel|chapter|markdown\nlink|novel|draft|one/many\nlink|novel|chapter|one/many\nbody|novel|draft|off\nbody|novel|chapter|on\nnoop", "seconds": 0.709, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 46, "group": "mixed", "answer": "entity|drink\nfield|drink|image|image\nbody|drink|on\nlink|drink|menu_photo|image", "seconds": 0.391, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 47, "group": "mixed", "answer": "entity|patrol\nfield|patrol|begin|date\nfield|patrol|ranger|one/many\nbody|patrol|on/off", "seconds": 0.441, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 48, "group": "mixed", "answer": "entity|hive\nfield|hive|location|string\nentity|apiary\nfield|apiary|location|string\nnoop", "seconds": 0.433, "result": "syntax", "error": "noop must stand alone"}
+{"step": 125, "case": 1, "group": "create", "answer": "entity|orchard\nfield|orchard|name|string\nfield|orchard|location|string\nbody|orchard|off", "seconds": 0.493, "result": "wrong", "error": "", "unexpected": [["body", "orchard", "off"]]}
+{"step": 125, "case": 2, "group": "create", "answer": "entity|vineyard\nfield|vineyard|acres|integer", "seconds": 0.288, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 3, "group": "create", "answer": "entity|parcel\nfield|parcel|tracking|string|required", "seconds": 0.296, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 4, "group": "create", "answer": "entity| hike\nfield| hike| distance| decimal\nfield| hike| summit| image\nbody| hike| on", "seconds": 0.421, "result": "syntax", "error": "expected string columns"}
+{"step": 125, "case": 5, "group": "create", "answer": "entity|exhibition\nentity|gallery\nlink|exhibition|gallery|one", "seconds": 0.319, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 6, "group": "create", "answer": "entity|journal\nfield|journal|body|markdown\nbody|journal|on", "seconds": 0.315, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 7, "group": "create", "answer": "entity|studio\nentity|instrument\nlink|studio|instrument|many", "seconds": 0.3, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 8, "group": "create", "answer": "entity|voyage\nfield|voyage|sailing|date\nfield|voyage|manifest|file", "seconds": 0.363, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 9, "group": "field", "answer": "field|seed|variety|string", "seconds": 0.226, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 10, "group": "field", "answer": "entity|singer\nfield|singer|inbox|email\nlink|singer|singer\nbody|singer|off", "seconds": 0.411, "result": "syntax", "error": "invalid operation"}
+{"step": 125, "case": 11, "group": "field", "answer": "field|rent|lease|file", "seconds": 0.231, "result": "invalid", "error": "Change 3: unknown entity \"rent\", add it first", "unexpected": []}
+{"step": 125, "case": 12, "group": "field", "answer": "field|artwork|scan|image", "seconds": 0.24, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 13, "group": "field", "answer": "field|workshop|starts|datetime|required", "seconds": 0.247, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 14, "group": "field", "answer": "entity|boat\nfield|boat|insured|boolean\nbody|boat|on", "seconds": 0.325, "result": "invalid", "error": "Change 3: boat is already in use", "unexpected": []}
+{"step": 125, "case": 15, "group": "field", "answer": "field|race|duration|decimal|required", "seconds": 0.238, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 16, "group": "field", "answer": "noop", "seconds": 0.174, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 17, "group": "edit", "answer": "label|plant|soil|Growing medium", "seconds": 0.249, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 18, "group": "edit", "answer": "label|grant|amount|Award value", "seconds": 0.24, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 19, "group": "edit", "answer": "noop", "seconds": 0.179, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 20, "group": "edit", "answer": "noop", "seconds": 0.179, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 21, "group": "edit", "answer": "noop", "seconds": 0.179, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 22, "group": "edit", "answer": "body|poem|on", "seconds": 0.219, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 23, "group": "edit", "answer": "noop", "seconds": 0.18, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 24, "group": "edit", "answer": "remove|guest|nickname", "seconds": 0.214, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 25, "group": "link", "answer": "link|wallet|card|many", "seconds": 0.23, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 26, "group": "link", "answer": "link|batch|factory|one", "seconds": 0.231, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 27, "group": "link", "answer": "link|river|basin|one", "seconds": 0.24, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 28, "group": "link", "answer": "link|deck|slide|many", "seconds": 0.228, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 29, "group": "link", "answer": "link|article|newspaper|one", "seconds": 0.248, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 30, "group": "link", "answer": "link|castle|tower|many", "seconds": 0.229, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 31, "group": "link", "answer": "link|crop|farm|one", "seconds": 0.231, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 32, "group": "link", "answer": "link|lab|sample|many", "seconds": 0.228, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 33, "group": "guard", "answer": "noop", "seconds": 0.179, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 34, "group": "guard", "answer": "noop", "seconds": 0.177, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 35, "group": "guard", "answer": "noop", "seconds": 0.181, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 36, "group": "guard", "answer": "noop", "seconds": 0.178, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 37, "group": "guard", "answer": "noop", "seconds": 0.177, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 38, "group": "guard", "answer": "noop", "seconds": 0.209, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 39, "group": "guard", "answer": "noop", "seconds": 0.179, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 40, "group": "guard", "answer": "noop", "seconds": 0.18, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 41, "group": "mixed", "answer": "field|excursion|date|datetime\nlink|guide|excursion|one", "seconds": 0.313, "result": "invalid", "error": "Change 3: unknown entity \"excursion\", add it first", "unexpected": []}
+{"step": 125, "case": 42, "group": "mixed", "answer": "field|pupil|interests|tags\nfield|pupil|year|integer", "seconds": 0.326, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 43, "group": "mixed", "answer": "label|festival|tickets|url\nfield|festival|fee|Entry price", "seconds": 0.336, "result": "syntax", "error": "unknown field type"}
+{"step": 125, "case": 44, "group": "mixed", "answer": "field|bus|seats|integer\nfield|train|express|boolean", "seconds": 0.306, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 45, "group": "mixed", "answer": "remove|chapter|draft|noop\nfield|chapter|body|markdown", "seconds": 0.301, "result": "syntax", "error": "invalid operation"}
+{"step": 125, "case": 46, "group": "mixed", "answer": "entity|drink\nfield|drink|image|image\nbody|drink|off", "seconds": 0.319, "result": "invalid", "error": "Change 3: drink is already in use", "unexpected": []}
+{"step": 125, "case": 47, "group": "mixed", "answer": "field|pat|pat|datetime|required\nlink|pat|ranger|many", "seconds": 0.311, "result": "invalid", "error": "Change 3: unknown entity \"pat\", add it first", "unexpected": []}
+{"step": 125, "case": 48, "group": "mixed", "answer": "field|hive|location|string\nfield|apiary|location|string", "seconds": 0.323, "result": "invalid", "error": "Change 5: field location already exists", "unexpected": []}
+{"step": 500, "case": 1, "group": "create", "answer": "entity|orchard\nfield|orchard|name|string", "seconds": 0.363, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 2, "group": "create", "answer": "entity|vineyard\nfield|vineyard|acres|integer", "seconds": 0.288, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 3, "group": "create", "answer": "entity|parcel\nfield|parcel|tracking|text|required", "seconds": 0.297, "result": "syntax", "error": "unknown field type"}
+{"step": 500, "case": 4, "group": "create", "answer": "entity| hike\nfield| hike| distance| decimal\nfield| hike| summit| image", "seconds": 0.333, "result": "syntax", "error": "expected string columns"}
+{"step": 500, "case": 5, "group": "create", "answer": "entity|exhibition\nentity|gallery\nlink|ex|gallery|one", "seconds": 0.305, "result": "invalid", "error": "Change 3: unknown entity \"ex\", add it first", "unexpected": []}
+{"step": 500, "case": 6, "group": "create", "answer": "entity|journal\nfield|journal|body|markdown", "seconds": 0.26, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 7, "group": "create", "answer": "entity|studio\nentity|instrument\nlink|studio|instrument|many", "seconds": 0.296, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 8, "group": "create", "answer": "entity|voyage\nfield|voyage|sailing|date\nfield|voyage|manifest|file", "seconds": 0.365, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 9, "group": "field", "answer": "noop", "seconds": 0.18, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 10, "group": "field", "answer": "link|singer|inbox|email", "seconds": 0.239, "result": "syntax", "error": "invalid operation"}
+{"step": 500, "case": 11, "group": "field", "answer": "field|rent|lease|file", "seconds": 0.232, "result": "invalid", "error": "Change 3: unknown entity \"rent\", add it first", "unexpected": []}
+{"step": 500, "case": 12, "group": "field", "answer": "noop", "seconds": 0.18, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 13, "group": "field", "answer": "body|work|on", "seconds": 0.214, "result": "invalid", "error": "Change 3: choose an entity and body setting", "unexpected": []}
+{"step": 500, "case": 14, "group": "field", "answer": "noop", "seconds": 0.174, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 15, "group": "field", "answer": "field|race|duration|decimal|required", "seconds": 0.236, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 16, "group": "field", "answer": "field|episode|transcript|markdown", "seconds": 0.24, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 17, "group": "edit", "answer": "label|plant|soil|Growing medium", "seconds": 0.248, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 18, "group": "edit", "answer": "label|grant|amount|Award value", "seconds": 0.24, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 19, "group": "edit", "answer": "remove|clinic|fax", "seconds": 0.213, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 20, "group": "edit", "answer": "retire|station|zone", "seconds": 0.221, "result": "syntax", "error": "invalid operation"}
+{"step": 500, "case": 21, "group": "edit", "answer": "body|off", "seconds": 0.196, "result": "syntax", "error": "invalid operation"}
+{"step": 500, "case": 22, "group": "edit", "answer": "body|poem|on", "seconds": 0.222, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 23, "group": "edit", "answer": "label|cabin|sleeping|places", "seconds": 0.248, "result": "invalid", "error": "Change 4: unknown field \"sleeping\"", "unexpected": []}
+{"step": 500, "case": 24, "group": "edit", "answer": "remove|guest|nickname", "seconds": 0.214, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 25, "group": "link", "answer": "link|wallet|card|many", "seconds": 0.23, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 26, "group": "link", "answer": "link|batch|factory|one", "seconds": 0.229, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 27, "group": "link", "answer": "link|river|basin|one", "seconds": 0.239, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 28, "group": "link", "answer": "link|deck|slide|one", "seconds": 0.23, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 29, "group": "link", "answer": "link|article|new|one", "seconds": 0.267, "result": "invalid", "error": "Change 3: choose an existing target entity", "unexpected": []}
+{"step": 500, "case": 30, "group": "link", "answer": "link|castle|tower|many", "seconds": 0.237, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 31, "group": "link", "answer": "field|crop|farm|one", "seconds": 0.229, "result": "syntax", "error": "unknown field type"}
+{"step": 500, "case": 32, "group": "link", "answer": "link|lab|many|sample", "seconds": 0.225, "result": "syntax", "error": "invalid operation"}
+{"step": 500, "case": 33, "group": "guard", "answer": "noop", "seconds": 0.18, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 34, "group": "guard", "answer": "noop", "seconds": 0.175, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 35, "group": "guard", "answer": "noop", "seconds": 0.173, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 36, "group": "guard", "answer": "noop", "seconds": 0.179, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 37, "group": "guard", "answer": "field|trail|grade|string\nlink|trail|map|one", "seconds": 0.281, "result": "invalid", "error": "Change 4: field grade already exists", "unexpected": []}
+{"step": 500, "case": 38, "group": "guard", "answer": "remove|coach|lockers", "seconds": 0.251, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 39, "group": "guard", "answer": "noop", "seconds": 0.181, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 40, "group": "guard", "answer": "noop", "seconds": 0.179, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 41, "group": "mixed", "answer": "noop", "seconds": 0.176, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 42, "group": "mixed", "answer": "field|pupil|interest|tags\nfield|pupil|year|integer|required", "seconds": 0.322, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 43, "group": "mixed", "answer": "label|festival|tickets|url\nfield|festival|fee|decimal", "seconds": 0.327, "result": "invalid", "error": "Change 4: unknown field \"tickets\"", "unexpected": []}
+{"step": 500, "case": 44, "group": "mixed", "answer": "noop", "seconds": 0.18, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 45, "group": "mixed", "answer": "remove|chapter|draft|remove\nbody|chapter|on", "seconds": 0.349, "result": "syntax", "error": "invalid operation"}
+{"step": 500, "case": 46, "group": "mixed", "answer": "body|drink|off", "seconds": 0.214, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 47, "group": "mixed", "answer": "noop", "seconds": 0.18, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 48, "group": "mixed", "answer": "field|hive|location|string\nfield|apiary|location|string", "seconds": 0.337, "result": "invalid", "error": "Change 5: field location already exists", "unexpected": []}
+{"step": 1250, "case": 1, "group": "create", "answer": "entity|orchard\nfield|orchard|orchard|entity", "seconds": 0.379, "result": "syntax", "error": "unknown field type"}
+{"step": 1250, "case": 2, "group": "create", "answer": "entity|vineyard\nfield|vineyard|acres|integer", "seconds": 0.287, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 3, "group": "create", "answer": "entity|parcel\nfield|parcel|tracking|string|required", "seconds": 0.295, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 4, "group": "create", "answer": "entity| hike\nfield| hike| distance| decimal\nfield| hike| summit| image", "seconds": 0.334, "result": "syntax", "error": "expected string columns"}
+{"step": 1250, "case": 5, "group": "create", "answer": "entity|exhibition\nentity|gallery\nlink|ex|gallery|one", "seconds": 0.306, "result": "invalid", "error": "Change 3: unknown entity \"ex\", add it first", "unexpected": []}
+{"step": 1250, "case": 6, "group": "create", "answer": "entity|journal\nfield|journal|enabled|boolean", "seconds": 0.266, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 7, "group": "create", "answer": "entity|studio\nentity|instrument\nlink|studio|instrument|many", "seconds": 0.3, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 8, "group": "create", "answer": "entity|voyage\nfield|voyage|sailing|date|required\nfield|voyage|manifest|file", "seconds": 0.374, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 9, "group": "field", "answer": "field|seed|variety|string", "seconds": 0.23, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 10, "group": "field", "answer": "link|choir|singer|one", "seconds": 0.247, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 11, "group": "field", "answer": "field|rent|lease|file|required", "seconds": 0.239, "result": "invalid", "error": "Change 3: unknown entity \"rent\", add it first", "unexpected": []}
+{"step": 1250, "case": 12, "group": "field", "answer": "field|artwork|scan|image", "seconds": 0.239, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 13, "group": "field", "answer": "field|work|starts|datetime", "seconds": 0.23, "result": "invalid", "error": "Change 3: unknown entity \"work\", add it first", "unexpected": []}
+{"step": 1250, "case": 14, "group": "field", "answer": "field|boat|insured|boolean", "seconds": 0.239, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 15, "group": "field", "answer": "field|race|duration|decimal|required", "seconds": 0.239, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 16, "group": "field", "answer": "field|episode|transcript|markdown", "seconds": 0.24, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 17, "group": "edit", "answer": "label|plant|soil|Growing medium", "seconds": 0.249, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 18, "group": "edit", "answer": "label|grant|amount|Award value", "seconds": 0.237, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 19, "group": "edit", "answer": "remove|clinic|fax", "seconds": 0.23, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 20, "group": "edit", "answer": "retire|station|zone", "seconds": 0.221, "result": "syntax", "error": "invalid operation"}
+{"step": 1250, "case": 21, "group": "edit", "answer": "body|off", "seconds": 0.196, "result": "syntax", "error": "invalid operation"}
+{"step": 1250, "case": 22, "group": "edit", "answer": "body|poem|on", "seconds": 0.216, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 23, "group": "edit", "answer": "label|cabin|sleeping| Sleeping places", "seconds": 0.256, "result": "syntax", "error": "expected string columns"}
+{"step": 1250, "case": 24, "group": "edit", "answer": "remove|guest|nickname", "seconds": 0.212, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 25, "group": "link", "answer": "link|wallet|card|many", "seconds": 0.23, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 26, "group": "link", "answer": "link|batch|factory|one", "seconds": 0.225, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 27, "group": "link", "answer": "link|river|basin|one", "seconds": 0.236, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 28, "group": "link", "answer": "link|deck|slide|many", "seconds": 0.232, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 29, "group": "link", "answer": "entity|article\nlink|article|newspaper|one", "seconds": 0.277, "result": "invalid", "error": "Change 3: article is already in use", "unexpected": []}
+{"step": 1250, "case": 30, "group": "link", "answer": "link|castle|tower|many", "seconds": 0.227, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 31, "group": "link", "answer": "field|crop|relation|link\nlink|crop|farm|one", "seconds": 0.298, "result": "syntax", "error": "unknown field type"}
+{"step": 1250, "case": 32, "group": "link", "answer": "link|lab|many|sample", "seconds": 0.231, "result": "syntax", "error": "invalid operation"}
+{"step": 1250, "case": 33, "group": "guard", "answer": "noop", "seconds": 0.18, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 34, "group": "guard", "answer": "noop", "seconds": 0.179, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 35, "group": "guard", "answer": "link|visitor|pass|one", "seconds": 0.23, "result": "invalid", "error": "Change 3: choose an existing target entity", "unexpected": []}
+{"step": 1250, "case": 36, "group": "guard", "answer": "noop", "seconds": 0.18, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 37, "group": "guard", "answer": "field|trail|grade|string\nlink|trail|map|url", "seconds": 0.285, "result": "syntax", "error": "invalid operation"}
+{"step": 1250, "case": 38, "group": "guard", "answer": "remove|coach|lockers", "seconds": 0.254, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 39, "group": "guard", "answer": "noop", "seconds": 0.181, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 40, "group": "guard", "answer": "noop", "seconds": 0.179, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 41, "group": "mixed", "answer": "field|excursion| outing| date", "seconds": 0.236, "result": "syntax", "error": "expected string columns"}
+{"step": 1250, "case": 42, "group": "mixed", "answer": "field|pupil|interests|tags|required", "seconds": 0.258, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 43, "group": "mixed", "answer": "label|festival|tickets|url\nfield|festival|fee|decimal", "seconds": 0.327, "result": "invalid", "error": "Change 4: unknown field \"tickets\"", "unexpected": []}
+{"step": 1250, "case": 44, "group": "mixed", "answer": "field|bus|seats|integer\nfield|train|express|boolean", "seconds": 0.313, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 45, "group": "mixed", "answer": "body|chapter|on", "seconds": 0.215, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 46, "group": "mixed", "answer": "body|drink|on", "seconds": 0.215, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 47, "group": "mixed", "answer": "field|patrol|datetime|required\nlink|pat|ranger|many", "seconds": 0.308, "result": "syntax", "error": "unknown field type"}
+{"step": 1250, "case": 48, "group": "mixed", "answer": "field|hive|location|string\nfield|apiary|location|string", "seconds": 0.323, "result": "invalid", "error": "Change 5: field location already exists", "unexpected": []}

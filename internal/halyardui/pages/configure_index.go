@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 // Index names and labels of configuration groups. A hit links to the

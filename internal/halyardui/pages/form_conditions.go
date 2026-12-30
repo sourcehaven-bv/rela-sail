@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 // Only expose parsed conditions whose operands are actually on this form.

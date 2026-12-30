@@ -9,10 +9,10 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/manifest"
+	"github.com/sourcehaven-bv/halyard/go/server"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"

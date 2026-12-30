@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 // maxBulk is the most subjects one bulk submit takes (core 6.8).

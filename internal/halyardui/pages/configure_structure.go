@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 	"gopkg.in/yaml.v3"
 )
 

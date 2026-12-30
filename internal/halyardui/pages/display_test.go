@@ -7,8 +7,8 @@ import (
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
+	"github.com/sourcehaven-bv/halyard/go/domain/page"
 )
 
 func TestCardDisplay(t *testing.T) {

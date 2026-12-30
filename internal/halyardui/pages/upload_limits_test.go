@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	"github.com/sourcehaven-bv/halyard/go/server"
 )
 
 // Staged files are bounded per owner and in bytes, refused rather than

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 

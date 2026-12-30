@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/tuilens"
-	"github.com/vloothuis-lieuwes/halyard/go/client"
-	"github.com/vloothuis-lieuwes/halyard/go/client/tui"
+	"github.com/sourcehaven-bv/halyard-components/go/tuilens"
+	"github.com/sourcehaven-bv/halyard/go/client"
+	"github.com/sourcehaven-bv/halyard/go/client/tui"
 )
 
 func TestEndpoint(t *testing.T) {

@@ -4,10 +4,10 @@ go 1.27.5
 
 require (
 	github.com/Sourcehaven-BV/rela v0.0.0-20261228173152-88744ef7724a
-	github.com/vloothuis-lieuwes/halyard-components/go v0.1.3-0.20261221100915-d915689c1a4c
-	github.com/vloothuis-lieuwes/halyard-components/go/tuilens v0.0.0-20261221100915-d915689c1a4c
-	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261221091640-8a6a198181a9
-	github.com/vloothuis-lieuwes/halyard/go/client/tui v0.0.0-20261221091640-8a6a198181a9
+	github.com/sourcehaven-bv/halyard-components/go v0.0.0-20261230122203-ee50bd096c0d
+	github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20261230122203-ee50bd096c0d
+	github.com/sourcehaven-bv/halyard/go v0.0.0-20261230134329-6996d6fdd22f
+	github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20261230134329-6996d6fdd22f
 	github.com/wailsapp/wails/v3 v3.3.0-nightly.20261226
 	github.com/yuin/gopher-lua v1.1.2
 	golang.org/x/text v0.45.0
@@ -16,7 +16,7 @@ require (
 
 require (
 	charm.land/bubbles/v2 v2.2.2 // indirect
-	charm.land/bubbletea/v2 v2.2.0 // indirect
+	charm.land/bubbletea/v2 v2.4.1 // indirect
 	charm.land/glamour/v2 v2.1.0 // indirect
 	charm.land/lipgloss/v2 v2.1.1 // indirect
 	dario.cat/mergo v1.0.2 // indirect
@@ -35,7 +35,7 @@ require (
 	github.com/atotto/clipboard v0.1.4 // indirect
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
 	github.com/aymerick/douceur v0.2.0 // indirect
-	github.com/bits-and-blooms/bitset v1.24.6 // indirect
+	github.com/bits-and-blooms/bitset v1.30.1 // indirect
 	github.com/blevesearch/bleve/v2 v2.6.4 // indirect
 	github.com/blevesearch/bleve_index_api v1.4.1 // indirect
 	github.com/blevesearch/geo v0.2.8 // indirect
@@ -64,8 +64,8 @@ require (
 	github.com/charmbracelet/glamour v1.0.1 // indirect
 	github.com/charmbracelet/huh v1.0.1 // indirect
 	github.com/charmbracelet/lipgloss v1.1.1 // indirect
-	github.com/charmbracelet/ultraviolet v0.0.0-20261008173134-6b8d4baf91b4 // indirect
-	github.com/charmbracelet/x/ansi v0.12.0 // indirect
+	github.com/charmbracelet/ultraviolet v0.0.0-20261204153200-39a299002c94 // indirect
+	github.com/charmbracelet/x/ansi v0.12.2 // indirect
 	github.com/charmbracelet/x/cellbuf v0.0.15 // indirect
 	github.com/charmbracelet/x/exp/slice v0.0.0-20260122224438-b01af16209d9 // indirect
 	github.com/charmbracelet/x/exp/strings v0.0.0-20260122224438-b01af16209d9 // indirect
@@ -109,7 +109,7 @@ require (
 	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.0 // indirect
 	github.com/klauspost/crc32 v1.3.0 // indirect
-	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
+	github.com/lucasb-eyer/go-colorful v1.5.0 // indirect
 	github.com/mattn/go-colorable v0.1.15 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mattn/go-localereader v0.0.1 // indirect
@@ -149,8 +149,8 @@ require (
 	github.com/sergi/go-diff v1.4.5 // indirect
 	github.com/skeema/knownhosts v1.3.2 // indirect
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e // indirect
-	github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c // indirect
-	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef // indirect
+	github.com/srwiley/oksvg v0.1.0 // indirect
+	github.com/srwiley/rasterx v0.0.0-20261128041338-3ef3aeed05cd // indirect
 	github.com/teambition/rrule-go v1.8.2 // indirect
 	github.com/teekennedy/goldmark-markdown v0.5.1 // indirect
 	github.com/tidwall/gjson v1.20.0 // indirect

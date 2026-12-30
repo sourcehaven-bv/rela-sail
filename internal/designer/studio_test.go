@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/Sourcehaven-BV/rela/pkg/localbackend"
-	h "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	h "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/manifest"
 )
 
 func studioFixture(t *testing.T) (*Editor, func(string, string, object) string) {

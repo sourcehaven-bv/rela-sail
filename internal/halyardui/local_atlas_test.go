@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 // These tests cover the Atlas additions through rela's server and ACL:

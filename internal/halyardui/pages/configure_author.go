@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 func authorShortcut(file string, keys []string) string {

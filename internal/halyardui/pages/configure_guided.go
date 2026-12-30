@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strconv"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/server"
 )
 
 // A shortcut builds a single Add operation. Preview, review, version

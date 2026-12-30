@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/server"
 )
 
 // offeredTargets intersects the readable targets with the ordered links

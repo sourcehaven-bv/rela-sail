@@ -5,9 +5,9 @@ import (
 
 	"encoding/json"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/manifest"
 )
 
 // testRec is a record@1 block read back: its props and the decorations

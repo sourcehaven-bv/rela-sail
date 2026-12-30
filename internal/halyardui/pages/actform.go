@@ -6,8 +6,8 @@ import (
 	"maps"
 	"slices"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/server"
 )
 
 // actRequest is what the action form page acts on: the submit it stands

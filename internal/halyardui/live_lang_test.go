@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	"github.com/sourcehaven-bv/halyard/go/domain/manifest"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"
 

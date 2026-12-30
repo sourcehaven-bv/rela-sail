@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	"github.com/sourcehaven-bv/halyard/go/server"
 )
 
 // principalKey is the context key of the principal key the provider puts

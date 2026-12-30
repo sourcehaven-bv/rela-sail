@@ -2,7 +2,7 @@ package pages
 
 import (
 	"encoding/json"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 	"net/url"
 	"strings"
 	"testing"

@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/action"
 )
 
 // Two editors start at the same revision. Check the stored values both

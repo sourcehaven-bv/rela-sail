@@ -12,9 +12,9 @@ import (
 	"os/signal"
 	"strings"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/tuilens"
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
-	"github.com/vloothuis-lieuwes/halyard/go/client/tui"
+	"github.com/sourcehaven-bv/halyard-components/go/tuilens"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
+	"github.com/sourcehaven-bv/halyard/go/client/tui"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/pages"

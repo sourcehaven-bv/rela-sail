@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/frame"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/frame"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
 )

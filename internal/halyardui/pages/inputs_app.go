@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
 )
 
 // The app input types of halyard-components (vocabulary 18). A date-time

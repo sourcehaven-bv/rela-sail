@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
 )
 
 func TestParseFlowDiagram(t *testing.T) {

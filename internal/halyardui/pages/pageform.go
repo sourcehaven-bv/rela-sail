@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/action"
+	"github.com/sourcehaven-bv/halyard/go/domain/baseline"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
 )
 
 // Forms (core 6.5). A page builder declares the input an action needs with

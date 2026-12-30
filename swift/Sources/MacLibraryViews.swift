@@ -53,15 +53,8 @@ struct MacAppIdentity: View {
         .buttonStyle(.plain)
         .libraryPanel()
         .popover(isPresented: $choosingAppearance) {
-            VStack(spacing: 0) {
-                AppearancePicker(icon: icon, symbol: $symbol, accent: $accent)
-                HStack {
-                    Spacer()
-                    Button("Done") { choosingAppearance = false }.keyboardShortcut(.defaultAction)
-                }
-                .padding([.horizontal, .bottom])
-            }
-            .frame(width: 440, height: 510)
+            AppearancePicker(icon: icon, symbol: $symbol, accent: $accent, done: { choosingAppearance = false })
+                .frame(width: 440, height: 510)
         }
     }
 }

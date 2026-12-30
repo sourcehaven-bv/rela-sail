@@ -183,7 +183,7 @@ struct LibraryWindow: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("Your data stays in place. Restore the app from Hidden apps in the library.") }
         .alert("Sail", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
-        .overlay { if copying { ProgressView().padding().background(.regularMaterial, in: .rect(cornerRadius: 16)) } }
+        .overlay { if copying { DelayedProgress { ProgressView().padding().background(.regularMaterial, in: .rect(cornerRadius: 16)) } } }
     }
 
     @ViewBuilder private func content(_ app: LibraryApp) -> some View {
@@ -413,7 +413,7 @@ private struct DocumentHost: View {
                     library?.menu.fixedSize()
                     #endif
                 }
-            } else { ProgressView("Opening \(app.name)…") }
+            } else { DelayedProgress { ProgressView("Opening \(app.name)…") } }
         }
         .task(id: retry) {
             let id = UUID().uuidString.lowercased()

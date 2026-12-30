@@ -1,0 +1,85 @@
+--- a/components/Sources/HalyardComponents/PagePane.swift
++++ b/components/Sources/HalyardComponents/PagePane.swift
+@@ -16,7 +16,13 @@
+     private let renderers: Renderers
+     private let client: Snapshot
+     private let navigate: (String, Bool) -> Void
+-    @State private var page: Page?
++    private struct Display {
++        let key: Key
++        let title: String?
++        let view: PageView
++    }
++
++    @State private var displayed: Display?
+     @State private var failure: String?
+
+     public init(path: String, revision: Int, renderers: Renderers, showsTitle: Bool = false,
+@@ -31,33 +37,41 @@
+     }
+
+     public var body: some View {
+-        Group {
+-            if let page, page.path == key.path {
++        ZStack {
++            if let displayed {
+                 VStack(alignment: .leading, spacing: 0) {
+-                    if showsTitle {
+-                        Text(verbatim: page.title).font(.title2.bold()).padding()
++                    if let title = displayed.title {
++                        Text(verbatim: title).font(.title2.bold()).padding()
+                         Divider()
+                     }
+-                    PageView(path: key.path, client: client.withPage(page), renderers: renderers, navigate: navigate)
+-                        .id(key)
++                    displayed.view.id(displayed.key)
+                 }
++                .disabled(displayed.key != key)
++                .accessibilityHidden(displayed.key != key)
+             } else if let failure {
+                 ContentUnavailableView("Unable to load page", systemImage: "exclamationmark.triangle",
+                                        description: Text(verbatim: failure))
+-            } else {
+-                ProgressView()
++            }
++            if displayed?.key != key && failure == nil {
++                DelayedProgress { ProgressView().padding().background(.regularMaterial, in: Circle()) }
++                    .id(key)
+             }
+         }
+         .task(id: key) {
+-            page = nil
++            guard displayed?.key != key else { return }
+             failure = nil
+             do {
+-                let loaded = try await client.page(key.path)
++                let page = try await client.page(key.path)
+                 try Task.checkCancellation()
+-                guard loaded.path == key.path else { throw URLError(.badServerResponse) }
+-                page = loaded
++                guard page.path == key.path else { throw URLError(.badServerResponse) }
++                let view = try await PageView.prepared(path: key.path, client: client.withPage(page),
++                                                       renderers: renderers, navigate: navigate)
++                try Task.checkCancellation()
++                displayed = Display(key: key, title: showsTitle ? page.title : nil, view: view)
+             } catch {
+-                if !Task.isCancelled { failure = error.localizedDescription }
++                guard !Task.isCancelled else { return }
++                displayed = nil
++                failure = error.localizedDescription
+             }
+         }
+     }
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -376,7 +376,9 @@
+             !nativeMenus || a.props?["menu"] == nil || a.commandHint()?.role != "create"
+         }
+         Group {
+-            if !session.pending.isEmpty { ProgressView().accessibilityLabel(s(.sending)) }
++            if !session.pending.isEmpty {
++                DelayedProgress { ProgressView().accessibilityLabel(s(.sending)) }
++            }
+             ForEach(actionGroups(actions.filter { $0.weight == "main" || $0.props?["menu"]?.stringValue != nil })) { g in
+                 if let menu = g.menu {
+                     Menu {

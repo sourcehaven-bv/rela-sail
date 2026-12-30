@@ -25,11 +25,11 @@ enum AppIcon: String, Codable, CaseIterable {
 
     var description: String {
         switch self {
-        case .notes: "Capture ideas and observations"
-        case .tasks: "Plan projects, tasks and deadlines"
-        case .recipes: "Collect ingredients and instructions"
-        case .contacts: "Keep in touch and plan follow-ups"
-        case .inventory: "Track belongings and warranties"
+        case .notes: "Write notes, group them by topic and pin favorites."
+        case .tasks: "Plan projects with a board, calendar and timeline."
+        case .recipes: "Save ingredients and instructions in a cookbook."
+        case .contacts: "Keep contact details and schedule follow-ups."
+        case .inventory: "Track quantities, locations and warranty dates."
         case .document: "Install a copy of a .rela file"
         case .remote: "Use an existing online app"
         }

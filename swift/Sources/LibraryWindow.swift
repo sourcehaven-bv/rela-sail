@@ -271,7 +271,7 @@ struct LibraryWindow: View {
                 .frame(maxWidth: .infinity, minHeight: window.size.height)
             }
         }
-        .background(Color.primary.opacity(0.04).background(.background))
+        .libraryBackground()
     }
 
     #else
@@ -354,7 +354,7 @@ struct LibraryWindow: View {
             .frame(maxWidth: .infinity)
         }
         #if os(macOS)
-        .background(Color.primary.opacity(0.04).background(.background))
+        .libraryBackground()
         .navigationTitle("My Apps")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -537,12 +537,7 @@ private struct MacAppTile<Source: View, Actions: View>: View {
             .padding(.trailing, 14)
             .help("Manage " + app.name)
         }
-        .background(.background, in: .rect(cornerRadius: 14))
-        .overlay {
-            RoundedRectangle(cornerRadius: 14)
-                .strokeBorder(hovered ? Color.accentColor.opacity(0.5) : Color.primary.opacity(0.06))
-                .allowsHitTesting(false)
-        }
+        .libraryPanel(radius: 14, highlighted: hovered)
         .onHover { hovered = $0 }
         .contextMenu { actions() }
     }

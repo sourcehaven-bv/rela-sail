@@ -77,9 +77,14 @@ struct AppSetup: View {
                 MacTemplateChoices { push(.create($0)) }
             }
         case .create:
-            setupSheet("New App", creating: true) {
+            setupSheet("New App", saveTitle: cloud ? "Open iCloud Notes" : "Create App") {
                 MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent)
                 creationOptions
+            }
+        case .install(let file):
+            setupSheet("Install App", saveTitle: "Install App") {
+                MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent)
+                installDetails(file)
             }
         default:
             setupNavigation.frame(minWidth: 480, idealWidth: 520, minHeight: 540)
@@ -97,7 +102,28 @@ struct AppSetup: View {
     }
 
     #if os(macOS)
-    private func setupSheet(_ title: String, detail: String? = nil, creating: Bool = false,
+    private func installDetails(_ file: URL) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(file.lastPathComponent, systemImage: "doc")
+                .font(.headline)
+                .lineLimit(2).truncationMode(.middle)
+                .help(file.lastPathComponent)
+            Text("Sail will install a separate copy on this Mac. The original file stays unchanged.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange).accessibilityLabel("Warning")
+                Text("This app can run scripts and background jobs with Sail’s permissions. Only install it if you trust its source.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Toggle("I trust this app and its source", isOn: $trusted).toggleStyle(.checkbox)
+        }
+        .padding(16).libraryPanel()
+    }
+
+    private func setupSheet(_ title: String, detail: String? = nil, saveTitle: String? = nil,
                             @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 5) {
@@ -106,15 +132,15 @@ struct AppSetup: View {
             }
             content().disabled(busy)
             HStack {
-                if creating {
+                if saveTitle != nil {
                     Label(cloud ? "iCloud" : "On this Mac", systemImage: cloud ? "icloud" : "internaldrive")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 if busy { DelayedProgress { ProgressView().controlSize(.small) } }
                 cancelButton.keyboardShortcut(.cancelAction)
-                if creating {
-                    Button(cloud ? "Open iCloud Notes" : "Create App", action: save)
+                if let saveTitle {
+                    Button(saveTitle, action: save)
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(.borderedProminent)
                         .disabled(busy || !canSave)
@@ -311,6 +337,7 @@ struct AppSetup: View {
     }
 
     private func save() {
+        guard canSave, !busy else { return }
         busy = true
         Task {
             defer { busy = false }

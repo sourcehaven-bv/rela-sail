@@ -1,0 +1,348 @@
+--- a/components/Sources/HalyardComponents/Blocks.swift
++++ b/components/Sources/HalyardComponents/Blocks.swift
+@@ -211,7 +211,13 @@
+                 if decor.tone != "neutral" { ToneDot(tone: decor.tone) }
+                 Thumb(path: decor.thumb)
+                 KeyText(key: p.key)
++                #if os(macOS)
++                if item.block.id != "entity" || item.name != item.page?.title {
++                    NameText(item.name).font(.headline).fixedSize(horizontal: false, vertical: true)
++                }
++                #else
+                 NameText(item.name).font(item.block.id == "entity" ? .title2.bold() : .headline).fixedSize(horizontal: false, vertical: true)
++                #endif
+             }
+             if !p.text.isEmpty { Text(verbatim: p.text).foregroundStyle(.secondary) }
+             if !fields.isEmpty {
+--- a/components/Sources/HalyardComponents/Board.swift
++++ b/components/Sources/HalyardComponents/Board.swift
+@@ -151,7 +151,7 @@
+                     let count = CGFloat(max(1, item.root.children.filter { $0.markup?.kind == groupType }.count))
+                     return max(194, min(360, (w - 32 - (count - 1) * 16) / count))
+                 }
+-                .background(.quaternary.opacity(0.45), in: .rect(cornerRadius: 14))
++                .background(.quaternary.opacity(0.23), in: .rect(cornerRadius: 12))
+                 #else
+                 .frame(width: 300)
+                 .containerRelativeFrame(.horizontal) { w, _ in min(300, w * 0.86) }
+@@ -178,7 +178,11 @@
+
+     private func header(_ m: Markup, _ p: Components.GroupV1?, _ tone: String, _ shown: Int) -> some View {
+         HStack(spacing: 6) {
++            #if os(macOS)
++            if tone != "neutral" { ToneDot(tone: tone) }
++            #else
+             ToneDot(tone: tone)
++            #endif
+             Text(verbatim: m.name ?? "").font(.headline)
+             Text(verbatim: count(p, shown)).foregroundStyle(.secondary)
+             if let s = p?.summary, !s.isEmpty { Text(verbatim: s).font(.caption).foregroundStyle(.secondary) }
+@@ -219,15 +223,29 @@
+         let actions = item.blockActions(block.id)
+         item.content(for: block)
+             .environment(\.recordRole, .card)
++            #if os(macOS)
++            .buttonStyle(.borderless)
++            .padding(10)
++            .background(.background, in: RoundedRectangle(cornerRadius: 9))
++            .overlay(RoundedRectangle(cornerRadius: 9).stroke(item.highlighted == block.id ? Color.accentColor : Color.primary.opacity(0.08)))
++            #else
+             .padding(12)
+             .background(.background, in: RoundedRectangle(cornerRadius: 8))
+             .overlay(RoundedRectangle(cornerRadius: 8).stroke(item.highlighted == block.id ? Color.accentColor : Color.secondary.opacity(0.25)))
++            #endif
+             .overlay(alignment: .top) {
+                 if targeted { Rectangle().fill(Color.accentColor).frame(height: 3).offset(y: -5) }
+             }
+             .contentShape(RoundedRectangle(cornerRadius: 8))
+             .onTapGesture { if let a = item.primaryAction(block.id) { item.perform(a, subject: block.id) } }
+-            .contextMenu { ActionItems(actions: actions) { item.perform($0, subject: block.id) } }
++            .contextMenu {
++                ActionItems(actions: actions) { item.perform($0, subject: block.id) }
++                #if os(macOS)
++                if !destinations.isEmpty {
++                    Menu(strings.lang == "nl" ? "Verplaats naar" : "Move to") { moves }
++                }
++                #endif
++            }
+             .draggable(block.id.string) {
+                 Text(verbatim: dragLabel).padding(8).background(.background, in: RoundedRectangle(cornerRadius: 6))
+             }
+@@ -236,8 +254,30 @@
+                 return item.bulkDrop(id, on: lane) || item.orderedDrop(id, on: lane, before: block.id)
+             } isTargeted: { targeted = $0 }
+             .accessibilityElement(children: .combine)
+-            .accessibilityActions { ActionItems(actions: actions) { item.perform($0, subject: block.id) } }
+-    }
++            .accessibilityActions {
++                ActionItems(actions: actions) { item.perform($0, subject: block.id) }
++                #if os(macOS)
++                moves
++                #endif
++            }
++    }
++
++    #if os(macOS)
++    private var destinations: [Markup] {
++        (item.page.markup ?? []).filter {
++            $0.kind == groupType && $0.id != lane && item.canDrop(block.id, on: $0.id)
++        }
++    }
++
++    private var moves: some View {
++        ForEach(destinations, id: \.id) { target in
++            Button(strings.itemName(target.name)) {
++                item.orderedDrop(block.id, on: target.id, before: "")
++            }
++            .accessibilityLabel((strings.lang == "nl" ? "Verplaats naar " : "Move to ") + strings.itemName(target.name))
++        }
++    }
++    #endif
+ }
+
+ extension CardShell {
+--- a/components/Sources/HalyardComponents/Item.swift
++++ b/components/Sources/HalyardComponents/Item.swift
+@@ -109,7 +109,11 @@
+                                 }
+                             }
+                         }
++                        #if os(macOS)
++                        .frame(maxWidth: item.page.subject == "entity" ? 740 : 900, alignment: .leading)
++                        #else
+                         .frame(maxWidth: 900, alignment: .leading)
++                        #endif
+                         if side {
+                             // One group named by the client; read first, as the
+                             // leading asides come first in block order.
+@@ -375,8 +379,12 @@
+                         ItemNodes(item: item, nodes: n.children, depth: depth + 1, folds: $folds, tabChoices: $tabChoices, focus: focus, forms: forms)
+                         FormButtons(item: item, form: m.id)
+                     }
++                    #if os(macOS)
++                    .padding(.vertical, item.page.subject == "entity" ? 8 : 0)
++                    #else
+                     .padding(item.page.subject == "entity" ? 16 : 0)
+                     .background(.quaternary.opacity(item.page.subject == "entity" ? 0.4 : 0), in: RoundedRectangle(cornerRadius: 16))
++                    #endif
+                     .accessibilityElement(children: .contain)
+                     .accessibilityName(m.name)
+                 } else if case let pf = parts[i], pf.foldable {
+--- a/components/Sources/HalyardComponents/MarkdownEditor.swift
++++ b/components/Sources/HalyardComponents/MarkdownEditor.swift
+@@ -358,6 +358,9 @@
+     let c: InputControl
+     @Environment(\.halyardStrings) private var strings
+     @State private var model = MarkdownEditorModel()
++    #if os(macOS)
++    @State private var expanded = false
++    #endif
+
+     private var formatting: some View {
+         let nl = strings.lang == "nl"
+@@ -398,6 +401,15 @@
+             HStack {
+                 if !c.labelHidden { Text(verbatim: c.label + (c.required ? " *" : "")) }
+                 Spacer()
++                #if os(macOS)
++                if c.preview?.wrappedValue != true {
++                    let nl = strings.lang == "nl"
++                    let title = expanded ? (nl ? "Verklein editor" : "Shrink editor") : (nl ? "Vergroot editor" : "Expand editor")
++                    Button(title, systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
++                        expanded.toggle()
++                    }.labelStyle(.iconOnly).buttonStyle(.borderless).help(title)
++                }
++                #endif
+                 if let preview = c.preview {
+                     Toggle(strings(.preview), isOn: preview).toggleStyle(.button).controlSize(.small)
+                 }
+@@ -408,7 +420,7 @@
+                 if !c.readonly { formatting }
+                 MarkdownTextEditor(model: model, c: c)
+                     #if os(macOS)
+-                    .frame(minHeight: 200, maxHeight: 420)
++                    .frame(height: expanded ? 280 : (c.value.wrappedValue.isEmpty ? 88 : 144))
+                     #else
+                     .frame(minHeight: 120, maxHeight: 320)
+                     #endif
+--- a/components/Sources/HalyardComponents/Register.swift
++++ b/components/Sources/HalyardComponents/Register.swift
+@@ -42,7 +42,7 @@
+                         let clean = table.problems.isEmpty && table.warnings.isEmpty
+                         if clean, search, rows.count == 1, let row = rows.first, row.block.type == Baseline.EntryV1.typeName,
+                            ["hint", "empty"].contains(row.id.string), table.blockActions(row.id).isEmpty {
+-                            ContentUnavailableView(table.page.title, systemImage: "magnifyingglass",
++                            ContentUnavailableView(row.id.string == "hint" ? table.page.title : String(localized: "No results"), systemImage: "magnifyingglass",
+                                 description: Text(verbatim: row.block.name ?? ""))
+                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                         } else if clean, rows.isEmpty, groups.allSatisfy({ $0.markup == nil }), !table.props.footer.isEmpty {
+--- a/components/Sources/HalyardComponents/Table.swift
++++ b/components/Sources/HalyardComponents/Table.swift
+@@ -73,6 +73,7 @@
+     let item: LensItem<Components.TableV1>
+     let groups: [TableGroup]
+     let columns: [Components.Column]
++    @AppStorage("compactTables") private var compact = false
+     @State private var picked: Set<ID> = []
+
+     var body: some View {
+@@ -80,10 +81,10 @@
+         Table(of: TableRowModel.self, selection: selection) {
+             TableColumn(strings(.name)) { (row: TableRowModel) in
+                 HStack(spacing: 6) {
+-                    ToneDot(tone: row.decor.tone)
++                    if row.decor.tone != "neutral" { ToneDot(tone: row.decor.tone) }
+                     KeyText(key: row.props?.key ?? "")
+                     Thumb(path: row.decor.thumb)
+-                    NameText(row.block.name).lineLimit(1)
++                    NameText(row.block.name).lineLimit(1).help(row.block.name ?? "")
+                 }
+                 .reviewTarget(row.id)
+             }
+@@ -108,7 +109,7 @@
+             }
+         }
+         .tableStyle(.inset(alternatesRowBackgrounds: false))
+-        .environment(\.defaultMinListRowHeight, 34)
++        .environment(\.defaultMinListRowHeight, compact ? 24 : 34)
+         .onChange(of: picked, initial: true) { _, ids in item.commandSelection(ids) }
+         .onDisappear { item.commandSelection([]) }
+         .contextMenu(forSelectionType: ID.self) { ids in
+--- a/components/Sources/HalyardComponents/Toolbar.swift
++++ b/components/Sources/HalyardComponents/Toolbar.swift
+@@ -349,6 +349,16 @@
+
+ /// `.searchable` for a text input, when there is one. Typing opens the
+ /// query once the user pauses; Return opens it at once.
++#if os(macOS)
++@available(macOS 15, *)
++private struct SearchFocus: ViewModifier {
++    @FocusState private var focused: Bool
++    func body(content: Content) -> some View {
++        content.searchFocused($focused).onAppear { focused = true }
++    }
++}
++#endif
++
+ struct SearchableIf<P>: ViewModifier {
+     let item: LensItem<P>
+     let input: ToolbarInput?
+@@ -360,7 +370,7 @@
+
+     func body(content: Content) -> some View {
+         if let input {
+-            content
++            let field = content
+                 .searchable(text: $text, placement: placement, prompt: Text(verbatim: input.label))
+                 .onSubmit(of: .search) { send(input, now: true) }
+                 .onChange(of: text) { send(input, now: false) }
+@@ -368,6 +378,13 @@
+                     if let t = echo.page(input.text, waiting: wait != nil) { text = t }
+                 }
+                 .onDisappear { wait?.cancel() }
++            #if os(macOS)
++            if #available(macOS 15, *), item.page.path.split(separator: "?").first?.hasSuffix("/search") == true {
++                field.modifier(SearchFocus())
++            } else { field }
++            #else
++            field
++            #endif
+         } else {
+             content
+         }
+--- a/halyard/swift/Sources/HalyardUI/ApplicationCommands.swift
++++ b/halyard/swift/Sources/HalyardUI/ApplicationCommands.swift
+@@ -234,6 +234,7 @@
+     @State private var text = ""
+     @State private var selection: String?
+     @State private var results: [SearchResult] = []
++    @State private var resultQuery = ""
+     @FocusState private var focused: Bool
+     @Environment(\.dismiss) private var dismiss
+
+@@ -241,8 +242,8 @@
+         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+         let only = commandsOnly || input.hasPrefix(">")
+         let needle = String(input.dropFirst(input.hasPrefix(">") ? 1 : 0)).trimmingCharacters(in: .whitespaces)
+-        let local = commands.actions + (only ? [] : commands.destinations)
+-        let hits = results.enumerated().map { index, result in
++        let local = only ? commands.actions : commands.destinations
++        let hits = (resultQuery == text ? results : []).enumerated().map { index, result in
+             ApplicationCommand(id: "hit/\\(index)", title: result.label, role: nil, group: result.detail, selected: false) {
+                 host.navigator.open(result.path)
+             }
+@@ -255,23 +256,37 @@
+         VStack(spacing: 0) {
+             HStack {
+                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+-                TextField(commandsOnly ? "Find a command" : "Search or type > for commands", text: $text)
++                TextField(commandsOnly ? "Find a command" : "Jump to a page or record", text: $text)
+                     .textFieldStyle(.plain).font(.title3).focused($focused)
+                     .onSubmit { if let item = rows.first(where: { $0.id == selection }) ?? rows.first { choose(item) } }
+-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
++                Button("Cancel", systemImage: "xmark.circle.fill") { dismiss() }
++                    .keyboardShortcut(.cancelAction).buttonStyle(.plain).labelStyle(.iconOnly)
++                    .foregroundStyle(.secondary).help("Cancel (Esc)")
+             }.padding()
+             Divider()
+             ScrollViewReader { reader in
+                 List(rows, selection: $selection) { item in
+                     HStack {
+-                        Text(verbatim: item.title)
++                        Image(systemName: item.id.hasPrefix("go/") ? "rectangle.grid.1x2" : item.id.hasPrefix("hit/") ? "doc.text" : "command")
++                            .foregroundStyle(.secondary).frame(width: 20).accessibilityHidden(true)
++                        Text(verbatim: item.title).lineLimit(1)
++                        if item.selected { Image(systemName: "checkmark").accessibilityLabel("Current page") }
+                         Spacer()
+-                        Text(verbatim: item.group ?? item.role ?? "").foregroundStyle(.secondary)
++                        if let detail = item.group {
++                            Text(verbatim: detail).font(.callout).lineLimit(1).foregroundStyle(.secondary)
++                        }
+                     }.contentShape(Rectangle()).onTapGesture { choose(item) }
+                 }
++                .environment(\.defaultMinListRowHeight, 32)
+                 .onChange(of: selection) { _, id in if let id { reader.scrollTo(id) } }
+                 .overlay { if rows.isEmpty { ContentUnavailableView.search } }
+             }
++            Divider()
++            HStack {
++                Text(commandsOnly || text.hasPrefix(">") ? "Commands" : "Type > for commands")
++                Spacer()
++                Text("↑ ↓  Select     ↩  Open     Esc  Cancel")
++            }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.vertical, 9)
+         }
+         .frame(width: 520, height: 390)
+         .onAppear { focused = true }
+@@ -280,15 +295,19 @@
+             let i = rows.firstIndex { $0.id == selection } ?? -1
+             selection = rows[min(rows.count - 1, max(0, i + (direction == .down ? 1 : -1)))].id
+         }
+-        .task(id: text) {
+-            selection = nil
++        .task(id: text) { [text] in
++            guard !Task.isCancelled else { return }
+             results = []
++            resultQuery = text
++            selection = matches.first?.id
+             guard !commandsOnly, !text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix(">"), let path = searchPath(shell, query: text) else { return }
+             try? await Task.sleep(for: .milliseconds(200))
+             guard !Task.isCancelled else { return }
+             let page = try? await host.client.page(path)
+             guard !Task.isCancelled else { return }
++            let wasFirst = selection == matches.first?.id
+             results = page.flatMap { try? Resolver($0) }?.searchResults() ?? []
++            if wasFirst { selection = matches.first?.id }
+         }
+     }
+ }
+--- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
++++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
+@@ -213,7 +213,7 @@
+             field()
+         }
+         #else
+-        if !labelHidden && (pane == .settings || pane == .inspector) {
++        if !labelHidden && (pane == .settings || pane == .inspector || context.taskSave != nil && input.required) {
+             VStack(alignment: .leading, spacing: 6) {
+                 label.font(.body.weight(.medium)).accessibilityHidden(true)
+                 field().labelsHidden().textFieldStyle(.roundedBorder)

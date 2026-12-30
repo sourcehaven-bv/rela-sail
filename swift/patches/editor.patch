@@ -1,0 +1,191 @@
+--- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
++++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
+@@ -14,6 +14,7 @@
+     @Environment(\.halyardStrings) private var s
+     let block: Block
+     let input: FormInput
++    @Environment(\.panePresentation) private var pane
+     @Environment(PageContext.self) private var context
+     @FocusState private var focused: Bool
+     /// The open query of a Markdown input's suggestions (spec 6.5.2).
+@@ -58,7 +59,10 @@
+                 field(form, autosave: false)
+             }
+             if !input.props.help.isEmpty {
+-                Text(verbatim: input.props.help).font(.caption).foregroundStyle(.secondary)
++                Text(verbatim: input.props.help)
++                    .font(pane == .settings ? .callout : .caption)
++                    .foregroundStyle(.secondary)
++                    .fixedSize(horizontal: false, vertical: true)
+             }
+             ForEach(Array(problems(autosave).enumerated()), id: \.offset) { _, p in
+                 Text(verbatim: p).font(.caption).foregroundStyle(.red)
+@@ -209,7 +213,12 @@
+             field()
+         }
+         #else
+-        if !labelHidden && context.taskSave == nil {
++        if !labelHidden && (pane == .settings || pane == .inspector) {
++            VStack(alignment: .leading, spacing: 6) {
++                label.font(.body.weight(.medium)).accessibilityHidden(true)
++                field().labelsHidden().textFieldStyle(.roundedBorder)
++            }
++        } else if !labelHidden && context.taskSave == nil {
+             VStack(alignment: .leading, spacing: 5) {
+                 label.font(.subheadline.weight(.medium)).accessibilityHidden(true)
+                 field()
+@@ -228,7 +237,7 @@
+         let label = Text(verbatim: name + ((context.taskSave == nil && (input.required || presentation == .required)) ? " *" : ""))
+         // The placeholder is example text inside the empty field; never a value (spec 6.5).
+         #if os(macOS)
+-        let prompt = Text(verbatim: input.props.placeholder.isEmpty && context.taskSave == nil ? name : input.props.placeholder)
++        let prompt = Text(verbatim: input.props.placeholder.isEmpty && context.taskSave == nil && pane == .standard ? name : input.props.placeholder)
+         #else
+         let prompt = Text(verbatim: input.props.placeholder.isEmpty ? name : input.props.placeholder)
+         #endif
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -1,5 +1,23 @@
+ import Halyard
+ import SwiftUI
++
++/// Presentation of a static pane in a split editor. Other clients keep their default layout.
++public enum PanePresentation { case standard, sidebar, settings, inspector, canvas }
++
++public extension EnvironmentValues {
++    @Entry var paneInspectorTitle: String?
++    @Entry var panePresentation: PanePresentation = .standard
++}
++
++private struct PaneTitle: ViewModifier {
++    @Environment(\.panePresentation) var pane
++    let title: String
++
++    func body(content: Content) -> some View {
++        if pane == .sidebar || pane == .inspector { content }
++        else { content.navigationTitle(Text(verbatim: title)) }
++    }
++}
+
+ /// One page, kept live while it is shown. It loads the page, follows the
+ /// stream and stops when the view goes away or the app goes to the background.
+@@ -106,7 +124,7 @@
+         #if os(iOS)
+         .environment(\.editMode, .constant(context.selecting ? .active : .inactive))
+         #endif
+-        .navigationTitle(Text(verbatim: session.page?.title ?? ""))
++        .modifier(PaneTitle(title: session.page?.title ?? ""))
+         // Page decorations go with the title where it heads the screen, not
+         // in a region (spec 20.4).
+         .modifier(decoratedTitle(session.page))
+@@ -347,6 +365,7 @@
+ /// The page actions in the toolbar: `main` actions as buttons, the rest in a
+ /// menu. Bulk actions add a select button.
+ struct PageToolbar: ToolbarContent {
++    @Environment(\.panePresentation) private var pane
+     @Environment(\.nativeCommandMenus) private var nativeMenus
+     @Environment(\.halyardStrings) private var s
+     @Environment(PageContext.self) private var context
+@@ -363,6 +382,17 @@
+
+     var body: some ToolbarContent {
+         ToolbarItemGroup(placement: .primaryAction) { items.disabled(held) }
++        #if os(macOS)
++        if pane == .settings,
++           let save = context.markupActions("form:edit").first(where: { $0.id == "save" && $0.isFormAction }) {
++            ToolbarItem(placement: .confirmationAction) {
++                Button(save.label) { context.perform(save) }
++                    .buttonStyle(.borderedProminent)
++                    .keyboardShortcut(.return, modifiers: .command)
++                    .disabled(held || !context.session.pending.isEmpty)
++            }
++        }
++        #endif
+         if phone, !context.selecting, !context.bulkActions.isEmpty {
+             ToolbarItem(placement: .secondaryAction) {
+                 Button(s(.select)) { context.selecting = true }.disabled(held)
+@@ -534,6 +564,8 @@
+
+ /// A list that takes a multiple selection while the page is selecting (spec 6.8).
+ public struct SelectableList<Content: View>: View {
++    @Environment(\.paneInspectorTitle) private var inspectorTitle
++    @Environment(\.panePresentation) private var pane
+     @ViewBuilder let content: () -> Content
+     @Environment(PageContext.self) private var context
+
+@@ -545,7 +577,25 @@
+             List(selection: Binding(get: { context.selection }, set: { context.setSelection($0) }), content: content)
+         } else {
+             #if os(macOS)
+-            if context.taskSave != nil {
++            if pane == .sidebar {
++                List(content: content).listStyle(.sidebar)
++                    .scrollContentBackground(.hidden)
++            } else if pane == .inspector {
++                ScrollView {
++                    VStack(alignment: .leading, spacing: 16) {
++                        if let inspectorTitle {
++                            Label(inspectorTitle, systemImage: "eye").font(.headline)
++                        }
++                        content()
++                    }
++                    .padding(18).frame(maxWidth: .infinity, alignment: .leading)
++                }
++            } else if pane == .settings {
++                Form(content: content).formStyle(.grouped)
++                    .frame(maxWidth: 760)
++                    .frame(maxWidth: .infinity)
++                    .background(Color(nsColor: .windowBackgroundColor))
++            } else if context.taskSave != nil {
+                 Form(content: content).formStyle(.grouped)
+             } else {
+                 List(content: content)
+@@ -620,7 +670,7 @@
+             PlacedRow(markup: m, nodes: nodes, layout: layout, level: level)
+                 .padding(.leading, CGFloat(depth) * 16)
+         } else {
+-            ForEach(nodes.map { (keys.identity($0), $0) }, id: \.0) { _, n in
++            ForEach(nodes.filter(isVisible).map { (keys.identity($0), $0) }, id: \.0) { _, n in
+                 if let b = n.block {
+                     BlockRow(block: b).padding(.leading, CGFloat(depth) * 16)
+                 } else if let m = n.markup, m.isLayout {
+@@ -632,6 +682,17 @@
+                 }
+             }
+         }
++    }
++
++    @Environment(\.panePresentation) private var pane
++
++    // A grouped Form reserves a row even when InputBlock returns EmptyView.
++    // Keep hidden inputs with validation problems reachable, as InputBlock does.
++    private func isVisible(_ node: TreeNode) -> Bool {
++        guard pane == .settings || pane == .inspector, let block = node.block,
++              let input = FormInput(block), let form = context.resolver?.formOf(block.id),
++              context.presentation(form)[input.name] == .hidden else { return true }
++        return context.session.problems.contains { $0.path == "/values/" + input.name }
+     }
+
+     /// The layout that places m's children, or nil to draw them as rows: no
+@@ -734,6 +795,7 @@
+ /// order (spec 6.5). The markup may be their form or any other, such as an
+ /// aside. Each sends the form it names.
+ struct FormActions: View {
++    @Environment(\.panePresentation) private var pane
+     let markup: ID
+     @Environment(PageContext.self) private var context
+
+@@ -747,7 +809,12 @@
+             Toggle(context.strings.lang == "nl" ? "Nog een toevoegen" : "Add another after saving", isOn: $context.addAnother)
+         }
+         #endif
+-        let actions = offered.filter { !toolbar || ($0.id != "save" && $0.id != "save_another") }
++        let actions = offered.filter { action in
++            #if os(macOS)
++            if pane == .settings && markup == "form:edit" && action.id == "save" { return false }
++            #endif
++            return !toolbar || (action.id != "save" && action.id != "save_another")
++        }
+         if !actions.isEmpty {
+             HStack {
+                 ForEach(actions) { a in

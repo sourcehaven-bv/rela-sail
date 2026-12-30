@@ -187,7 +187,11 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 			p.row("Apple Intelligence", "Describe your app or suggest a change", "/design/assistant")
 		}
 		if len(d.Changes) > 0 || (len(keys) > 0 && d.Name != e.source.AppName) {
-			p.row("Review changes", fmt.Sprintf("%d changes", len(d.Changes)), "/design/review")
+			count := len(d.Changes)
+			if d.Name != e.source.AppName {
+				count++
+			}
+			p.row("Review changes", counted(count, "change"), "/design/review")
 		}
 		p.group(start, "App")
 		if len(e.undo) > 0 {
@@ -264,7 +268,6 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		}
 		p.row("Add field", "", "/design/field/"+k)
 		p.group(0, "Fields")
-		p.row("Used by", "Inspect configuration references", route("studio", "references", k))
 		start := len(p.Blocks)
 		for _, link := range seq(obj(d.result.projected[k])["designer_relations"]) {
 			l := obj(link)
@@ -285,12 +288,15 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		} else {
 			p.action("body", "Show notes section", "")
 		}
+		start = len(p.Blocks)
 		p.row("Entity settings", "Identity, labels and display", route("form", "schema", "entities", k))
 		if form, _ := d.result.form(k); form != "" {
 			p.row("Form layout", "Fields, sections and pickers", route("browse", "app", "forms", form))
 			p.row("Preview form", "", "/design/preview/"+k)
 		}
 		p.row("Add a view", "", "/design/view/"+k)
+		p.row("Used by", "Views and settings that refer to this entity", route("studio", "references", k))
+		p.group(start, "Layout and settings")
 		if len(keys) > 1 {
 			p.action("remove", "Remove entity", "Remove this entity and its forms and lists from the copy?")
 		}
@@ -334,6 +340,13 @@ func (d design) form(k string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func counted(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 func fieldCount(n int) string {

@@ -8,7 +8,8 @@ import SwiftUI
 struct AppDesigner: View {
     let library: AppLibrary
     let original: LibraryApp?
-    @Environment(\.colorScheme) private var windowScheme
+    @AppStorage("showFieldCounts") private var showFieldCounts = true
+    @State private var showsPreview = true
     @Binding var busy: Bool
     var initialRoute = "/design"
     var cancel: () -> Void = {}
@@ -34,37 +35,59 @@ struct AppDesigner: View {
             if ready {
                 #if os(macOS)
                 NavigationSplitView {
-                    pane("/design")
-                        .disabled(chat.pending)
-                        .foregroundStyle(windowScheme == .dark ? Color.white.opacity(0.9) : Color.black.opacity(0.86))
-                        .background(Color(nsColor: .windowBackgroundColor))
-                        .navigationSplitViewColumnWidth(min: 200, ideal: 260, max: 340)
-                } detail: {
-                    HStack(spacing: 0) {
-                        if path == "/design" {
-                            overview
-                        } else {
-                            VStack(alignment: .leading, spacing: 0) {
-                                if !trail.isEmpty && !isAssistant(path) {
-                                    Button("Back", systemImage: "chevron.left") { back() }
-                                        .buttonStyle(.borderless).padding(.leading).padding(.top)
-                                }
-                                pane(path)
-                            }.frame(minWidth: 345)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Button { navigate("/design") } label: {
+                            HStack(spacing: 10) {
+                                AppTile(symbol: symbol ?? original?.icon.symbol ?? "square.stack.3d.up.fill",
+                                        tint: accent?.color ?? .accentColor, side: 32)
+                                Text(name).font(.headline).lineLimit(2)
+                            }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }
-                        if let selected, path.hasPrefix("/design/entity/") || path.hasPrefix("/design/field/") || path.hasPrefix("/design/link/") {
-                            Divider()
-                            VStack(alignment: .leading, spacing: 0) {
-                                Label("Preview", systemImage: "eye").font(.headline).padding(18)
-                                Divider()
-                                pane("/design/preview/" + selected)
-                            }.frame(minWidth: 260, idealWidth: 312, maxWidth: 380).background(.regularMaterial)
-                        }
+                        .buttonStyle(DesignerSidebarStyle()).padding(.horizontal, 16).padding(.vertical, 12)
+                        .help("Show app overview")
+                        pane("/design")
                     }
+                    .foregroundStyle(paneLabel)
+                    .environment(\.colorScheme, windowEnvironment.colorScheme)
+                    .environment(\.designerSelection, sidebarSelection)
+                    .disabled(chat.pending)
+                    .opacity(chat.pending ? 0.5 : 1)
+                    .navigationSplitViewColumnWidth(min: 218, ideal: 248, max: 330)
+                } detail: {
+                    detail
+                        .frame(minWidth: 380, minHeight: 380)
+                        .inspector(isPresented: Binding(
+                            get: { canPreview && showsPreview },
+                            set: { if canPreview { showsPreview = $0 } }
+                        )) {
+                            if let selected {
+                                pane("/design/preview/" + selected)
+                                    .environment(\.paneInspectorTitle, "Preview · Last applied")
+                                    .foregroundStyle(paneLabel)
+                                    .buttonStyle(.borderless)
+                                    .menuStyle(.borderlessButton)
+                                    .environment(\.colorScheme, windowEnvironment.colorScheme)
+                                    .inspectorColumnWidth(min: 300, ideal: 334, max: 460)
+                            }
+                        }
                 }
                 .toolbar {
+                    if path != "/design" {
+                        ToolbarItem(placement: .navigation) {
+                            Button("Back", systemImage: "chevron.left") { back() }
+                                .labelStyle(.iconOnly).keyboardShortcut("[", modifiers: .command)
+                                .help("Go back").disabled(chat.pending)
+                        }
+                    }
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Close") { if draft.plan.changes.isEmpty { cancel() } else { discarding = true } }
+                            .help("Close app designer")
+                    }
+                    if canPreview {
+                        ToolbarItem {
+                            Toggle("Show Preview", systemImage: "sidebar.right", isOn: $showsPreview)
+                                .labelStyle(.iconOnly).help(showsPreview ? "Hide preview" : "Show preview")
+                        }
                     }
                 }
                 .confirmationDialog("Discard this design?", isPresented: $discarding) {
@@ -125,6 +148,45 @@ struct AppDesigner: View {
     }
 
     #if os(macOS)
+    // Resolve the label in the window, outside the sidebar and inspector materials.
+    @Environment(\.self) private var windowEnvironment
+    private var paneLabel: Color { Color(Color.primary.resolve(in: windowEnvironment)) }
+
+    private var canPreview: Bool {
+        selected != nil && ["/design/entity/", "/design/field/", "/design/link/"].contains { path.hasPrefix($0) }
+    }
+
+    @ViewBuilder private var detail: some View {
+        if path == "/design" { overview }
+        else {
+            VStack(spacing: 0) {
+                if let selected, path.hasPrefix("/design/field/") || path.hasPrefix("/design/link/") {
+                    HStack(spacing: 6) {
+                        Label(draft.schema[selected]?.label ?? selected, systemImage: "square.stack")
+                        Image(systemName: "chevron.right").font(.caption2).accessibilityHidden(true)
+                        Text(path.hasPrefix("/design/link/") ? "Relationships" : "Fields")
+                    }.font(.callout).foregroundStyle(.secondary)
+                        .padding(.horizontal, 20).padding(.top, 14)
+                        .frame(maxWidth: 760, alignment: .leading)
+                }
+                pane(path)
+            }
+        }
+    }
+
+    private func presentation(_ route: String) -> PanePresentation {
+        if route == "/design" { return .sidebar }
+        if route.hasPrefix("/design/preview/") && path != route { return .inspector }
+        if isAssistant(route) || route == "/design/appearance" || route == "/design/examples" { return .canvas }
+        return .settings
+    }
+
+    private var sidebarSelection: String {
+        if canPreview, let selected { return "/design/entity/" + selected }
+        if isAssistant(path) { return "/design/assistant" }
+        return trail.first ?? path
+    }
+
     private func navigationIcon(_ route: String, label: String = "") -> String {
         if route.hasPrefix("/design/config/studio/") {
             switch label {
@@ -179,7 +241,7 @@ struct AppDesigner: View {
 
     private func showsPaneTitle(_ route: String) -> Bool {
         #if os(macOS)
-        route == "/design"
+        false
         #else
         !route.hasPrefix("/design/preview/")
         #endif
@@ -187,13 +249,19 @@ struct AppDesigner: View {
 
     private func pane(_ route: String) -> some View {
         let current = session
+        #if os(macOS)
+        let fromSidebar = route == "/design"
+        #else
+        let fromSidebar = false
+        #endif
         return PagePane(path: route, revision: route == "/design" ? sidebarRevision : revision,
                         renderers: renderers(route), showsTitle: showsPaneTitle(route),
                         load: { try await current.page($0) },
                         submit: { try await current.submit($0) },
-                        navigate: { to, _ in navigate(to) })
+                        navigate: { to, _ in navigate(to, fromSidebar: fromSidebar) })
             #if os(macOS)
-            .environment(\.defaultMinListRowHeight, 36)
+            .environment(\.panePresentation, presentation(route))
+            .environment(\.defaultMinListRowHeight, route == "/design" ? 30 : 36)
             .textFieldStyle(.roundedBorder)
             #endif
     }
@@ -206,21 +274,18 @@ struct AppDesigner: View {
         case "/design":
             r.block(Baseline.EntryV1.self, ownControls: true) { item in
                 if let action = item.actions.first, let to = action.to {
-                    Button { item.perform(action) } label: {
+                    DesignerSidebarButton(destination: to) { item.perform(action) } label: {
                         HStack(spacing: 10) {
                             Image(systemName: self.navigationIcon(to, label: action.label))
                                 .foregroundStyle(.tint).frame(width: 19)
                             Text(verbatim: action.label).lineLimit(2)
                             Spacer(minLength: 0)
-                            if to.hasPrefix("/design/entity/") {
+                            if showFieldCounts && to.hasPrefix("/design/entity/") {
                                 Text(verbatim: item.props.text).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         .padding(.horizontal, 8).padding(.vertical, 7)
-                        .background(self.path == to ? Color.accentColor.opacity(0.14) : .clear, in: .rect(cornerRadius: 7))
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .help(item.props.text)
                 } else {
                     Text(verbatim: item.name ?? "")
@@ -231,7 +296,13 @@ struct AppDesigner: View {
             r.block(Baseline.EntryV1.self, ownControls: true) { _ in
                 DesignPanel(chat: chat, draft: draft, selected: selected) {
                     if let result = chat.accept(current: draft.plan) { append(result.plan.changes) }
-                }.frame(minHeight: 450)
+                }
+                #if os(macOS)
+                .frame(maxWidth: 680, minHeight: 440, alignment: .topLeading)
+                .frame(maxWidth: .infinity)
+                #else
+                .frame(minHeight: 450)
+                #endif
             }
         case "/design/appearance":
             r.block(Baseline.EntryV1.self, ownControls: true) { _ in
@@ -242,14 +313,28 @@ struct AppDesigner: View {
             r.block(Baseline.EntryV1.self, ownControls: true) { _ in
                 VStack(alignment: .leading, spacing: 18) {
                     ForEach(DesignExample.allCases, id: \.self) { example in
+                        #if os(macOS)
+                        ActionRow(title: example.rawValue, detail: example.detail, symbol: example.symbol, color: example.accent.color) {
+                            symbol = example.symbol
+                            accent = example.accent
+                            append(example.changes)
+                        }
+                        #else
                         Button {
                             symbol = example.symbol
                             accent = example.accent
                             append(example.changes)
                         } label: { Label(example.rawValue, systemImage: example.symbol) }
+                        #endif
                     }
                 }
             }
+        #if os(macOS)
+        case _ where route.hasPrefix("/design/entity/") || route == "/design/view" || route == "/design/config" || route == "/design/review":
+            r.block(Baseline.EntryV1.self, ownControls: true) { item in
+                DesignerDestination(item: item, catalog: route == "/design/config")
+            }
+        #endif
         default: break
         }
         return r
@@ -265,7 +350,7 @@ struct AppDesigner: View {
         }
     }
 
-    private func navigate(_ to: String) {
+    private func navigate(_ to: String, fromSidebar: Bool = false) {
         guard !chat.pending else { return }
         run {
             try await refresh()
@@ -289,7 +374,7 @@ struct AppDesigner: View {
             if ["/design/entity/", "/design/field/", "/design/link/", "/design/preview/"].contains(where: { to.hasPrefix($0) }) {
                 selected = String(to.split(separator: "/")[2])
             }
-            if to == "/design" || to == "/design/config" || to == "/design/review" {
+            if fromSidebar || to == "/design" || to == "/design/config" || to == "/design/review" {
                 trail.removeAll()
             } else if let index = trail.lastIndex(of: to) {
                 trail.removeSubrange(index...)
@@ -316,7 +401,9 @@ struct AppDesigner: View {
     }
 
     private func back() {
+        let leavingAssistant = isAssistant(path)
         path = trail.popLast() ?? "/design"
+        if leavingAssistant { chat.visible = false }
     }
 
     private func run(_ work: @escaping @MainActor () async throws -> Void) {
@@ -327,4 +414,78 @@ struct AppDesigner: View {
         }
     }
 }
+
+#if os(macOS)
+private extension EnvironmentValues {
+    @Entry var designerSelection = ""
+}
+
+// Navigation briefly disables the editor while it reads the draft. Keep
+// the buttons disabled for all input methods without dimming the entire
+// sidebar between frames. A sustained assistant operation still dims it.
+private struct DesignerSidebarStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.65 : 1)
+    }
+}
+
+private struct DesignerSidebarButton<Label: View>: View {
+    @Environment(\.designerSelection) private var selection
+    let destination: String
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Button(action: action) {
+            label()
+                .background(.tint.opacity(selection == destination ? 0.18 : 0), in: .rect(cornerRadius: 7))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(DesignerSidebarStyle())
+        .accessibilityAddTraits(selection == destination ? .isSelected : [])
+    }
+}
+
+private struct DesignerDestination: View {
+    let item: BlockItem<Baseline.EntryV1>
+    let catalog: Bool
+
+    var body: some View {
+        if let action = item.actions.first, let to = action.to {
+            let field = to.hasPrefix("/design/field/")
+            let adding = (field && to.split(separator: "/").count == 3) || to.hasPrefix("/design/link/") || to.hasPrefix("/design/view/")
+            Button { item.perform(action) } label: {
+                HStack(spacing: 10) {
+                    if adding {
+                        Image(systemName: "plus.circle").foregroundStyle(.tint)
+                    }
+                    if (field && !adding) || (catalog && item.props.text.count <= 25) {
+                        Text(verbatim: action.label)
+                        Spacer(minLength: 10)
+                        Text(verbatim: item.props.text).foregroundStyle(.secondary).font(.callout)
+                            .multilineTextAlignment(.trailing)
+                    } else {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(verbatim: action.label).foregroundStyle(adding ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                            if !item.props.text.isEmpty {
+                                Text(verbatim: item.props.text).font(.callout).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                    }
+                    if !adding {
+                        Image(systemName: "chevron.right").font(.caption.bold())
+                            .foregroundStyle(.tertiary).accessibilityHidden(true)
+                    }
+                }.padding(.vertical, 3).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(item.name ?? "", systemImage: "doc.on.doc").font(.headline)
+                if !item.props.text.isEmpty { Text(verbatim: item.props.text).foregroundStyle(.secondary) }
+            }
+        }
+    }
+}
+#endif
 #endif

@@ -34,19 +34,27 @@ func location(url string) (string, []string, error) {
 
 func (d Draft) catalogPage(p screen) {
 	p.Title = "Configuration"
+	// Keep the full catalog available, with the most common destinations
+	// grouped up front. The wizard still uses the original catalog order.
+	primary := []string{"schema/entities", "schema/relations", "app/forms", "app/lists", "app/spaces", "sail/screens"}
+	for _, key := range primary {
+		for _, f := range catalog {
+			if f.root+"/"+f.key == key {
+				d.catalogRow(p, f)
+				break
+			}
+		}
+	}
+	p.group(0, "Structure and navigation")
 	for i := 0; i < len(catalog); {
 		group := catalog[i].group
 		start := len(p.Blocks)
 		for i < len(catalog) && catalog[i].group == group {
 			f := catalog[i]
 			i++
-			path := []string{f.root, f.key}
-			v, ok := d.result.resolve(path)
-			detail := ""
-			if ok {
-				detail = short(v)
+			if !slices.Contains(primary, f.root+"/"+f.key) {
+				d.catalogRow(p, f)
 			}
-			p.row(f.title, detail, route("browse", path...))
 		}
 		p.group(start, group)
 	}
@@ -57,6 +65,20 @@ func (d Draft) catalogPage(p screen) {
 	p.group(start, "Advanced")
 }
 
+func (d Draft) catalogRow(p screen, f feature) {
+	path := []string{f.root, f.key}
+	detail := ""
+	if v, ok := d.result.resolve(path); ok {
+		detail = short(v)
+		if f.shape == "map" {
+			if entries, ok := v.(object); ok {
+				detail = counted(len(entries), "item")
+			}
+		}
+	}
+	p.row(f.title, detail, route("browse", path...))
+}
+
 func short(v any) string {
 	switch x := v.(type) {
 	case object:
@@ -65,9 +87,9 @@ func short(v any) string {
 				return s
 			}
 		}
-		return fmt.Sprintf("%d settings", len(x))
+		return counted(len(x), "setting")
 	case []any:
-		return fmt.Sprintf("%d items", len(x))
+		return counted(len(x), "item")
 	}
 	return compact(text(v))
 }

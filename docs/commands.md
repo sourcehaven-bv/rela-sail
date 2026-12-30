@@ -7,7 +7,7 @@ Opening a sheet suspends the underlying commands.
 | Menu | What to look for |
 | --- | --- |
 | File | New record (⌘N), other creation forms, New App (⇧⌘N), templates, install (⌘O) and remote connections |
-| View | Find in App (⌘K) and Show Commands (⇧⌘P) |
+| View | Jump to a page or record (⌘K) and Show Commands (⇧⌘P) |
 | Go | My Apps (⇧⌘L), Home and the current space's destinations |
 | Record | Actions for the current screen or selected record, including Edit (⌥⌘E) when available |
 | App | App Settings (⌥⌘,), Edit App Structure (⇧⌘E), Add View, Configure App, Apple Intelligence, duplicate, export and open in a new window |

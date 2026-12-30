@@ -131,67 +131,77 @@ struct DesignPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             #if os(macOS)
-            HStack {
-                Label("Apple Intelligence", systemImage: "sparkles").font(.headline)
-                Spacer()
-                Button("Close assistant", systemImage: "xmark.circle.fill") { chat.visible = false }
-                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
-                    .disabled(chat.pending)
-            }.padding(18)
+            if chat.history.isEmpty && !chat.pending {
+                VStack(alignment: .leading, spacing: 12) {
+                    introduction
+                    if let issue = chat.issue { Label(issue, systemImage: "questionmark.bubble") }
+                }.padding(.horizontal, 16).padding(.top, 24)
+            } else {
+                transcript
+                Divider()
+            }
+            #else
+            transcript
             Divider()
             #endif
-            ScrollViewReader { reader in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        if chat.history.isEmpty && !chat.pending { introduction }
-                        ForEach(chat.history) { turn in
-                            bubble(turn.request)
-                            DisclosureGroup("Accepted · \(turn.edits.count)") {
-                                changes(turn.edits)
-                            }.font(.callout)
-                        }
-                        if chat.pending {
-                            bubble(chat.request)
-                            changes(chat.edits)
-                            if let progress = chat.progress {
-                                HStack {
-                                    ProgressView().controlSize(.small)
-                                    Text(progress).foregroundStyle(.secondary)
-                                }
-                            } else {
-                                Label("Ready for review", systemImage: "checkmark.seal")
-                                    .foregroundStyle(.secondary).font(.callout)
-                                if chat.edits.contains(where: { $0.kind.hasPrefix("remove") || $0.setting?.operation == "remove" }) {
-                                    Text("Removing fields or entities can make data inaccessible in the copy.")
-                                        .foregroundStyle(.red).font(.callout)
-                                }
-                            }
-                        }
-                        if let issue = chat.issue {
-                            Label(issue, systemImage: "questionmark.bubble")
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Color.clear.frame(height: 1).id("end")
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
-                }.onChange(of: chat.progress) { _, _ in reader.scrollTo("end", anchor: .bottom) }
-                    .onChange(of: chat.edits) { _, _ in reader.scrollTo("end", anchor: .bottom) }
-                    .onChange(of: chat.issue) { _, _ in reader.scrollTo("end", anchor: .bottom) }
-            }
-            Divider()
-            if chat.pending {
-                HStack {
-                    Button(chat.progress == nil ? "Revise" : "Stop") { chat.discard(); composing = true }
-                    Spacer()
-                    Button(chat.edits.contains { $0.setting?.path.first == "scripts" } ? "Add reviewed script" : "Add to draft", action: accept).buttonStyle(.borderedProminent)
-                        .disabled(chat.progress != nil)
-                }.controlSize(.large).padding(16)
-            } else {
-                composer
-            }
+            controls
         }
         .onAppear { composing = !chat.pending }
         .onChange(of: draft.schema.keys.sorted(), initial: true) { _, keys in
             if case .entity(let key) = chat.scope, !keys.contains(key) { chat.scope = .automatic }
+        }
+    }
+
+    private var transcript: some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if chat.history.isEmpty && !chat.pending { introduction }
+                    ForEach(chat.history) { turn in
+                        bubble(turn.request)
+                        DisclosureGroup("Accepted · \(turn.edits.count)") {
+                            changes(turn.edits)
+                        }.font(.callout)
+                    }
+                    if chat.pending {
+                        bubble(chat.request)
+                        changes(chat.edits)
+                        if let progress = chat.progress {
+                            HStack {
+                                ProgressView().controlSize(.small)
+                                Text(progress).foregroundStyle(.secondary)
+                            }
+                        } else {
+                            Label("Ready for review", systemImage: "checkmark.seal")
+                                .foregroundStyle(.secondary).font(.callout)
+                            if chat.edits.contains(where: { $0.kind.hasPrefix("remove") || $0.setting?.operation == "remove" }) {
+                                Text("Removing fields or entities can make data inaccessible in the copy.")
+                                    .foregroundStyle(.red).font(.callout)
+                            }
+                        }
+                    }
+                    if let issue = chat.issue {
+                        Label(issue, systemImage: "questionmark.bubble")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Color.clear.frame(height: 1).id("end")
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
+            }.onChange(of: chat.progress) { _, _ in reader.scrollTo("end", anchor: .bottom) }
+                .onChange(of: chat.edits) { _, _ in reader.scrollTo("end", anchor: .bottom) }
+                .onChange(of: chat.issue) { _, _ in reader.scrollTo("end", anchor: .bottom) }
+        }
+    }
+
+    @ViewBuilder private var controls: some View {
+        if chat.pending {
+            HStack {
+                Button(chat.progress == nil ? "Revise" : "Stop") { chat.discard(); composing = true }
+                Spacer()
+                Button(chat.edits.contains { $0.setting?.path.first == "scripts" } ? "Add reviewed script" : "Add to draft", action: accept).buttonStyle(.borderedProminent)
+                    .disabled(chat.progress != nil)
+            }.controlSize(.large).padding(16)
+        } else {
+            composer
         }
     }
 

@@ -54,7 +54,7 @@ struct SailCommands: Commands {
             local("connect")
         }
         CommandGroup(after: .toolbar) {
-            Button("Find in App…") { page?.find(false) }.keyboardShortcut("k").disabled(page == nil || library?.isEmpty != false)
+            Button("Jump to…") { page?.find(false) }.keyboardShortcut("k").disabled(page == nil || library?.isEmpty != false)
             Button("Show Commands…") { page?.find(true) }
                 .keyboardShortcut("p", modifiers: [.command, .shift]).disabled(page == nil || library?.isEmpty != false)
         }

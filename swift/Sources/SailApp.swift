@@ -3,6 +3,41 @@ import HalyardSettings
 import HalyardUI
 import SwiftUI
 
+#if PERSONAL && os(macOS)
+private struct SailPreferences: View {
+    @AppStorage("compactTables") private var compact = false
+    @AppStorage("showFieldCounts") private var counts = true
+
+    var body: some View {
+        Form {
+            Section("Lists and search") {
+                Picker("Row spacing", selection: $compact) {
+                    Text("Comfortable").tag(false)
+                    Text("Compact").tag(true)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(["Reserve a boat", "Plan the route", "Pack"], id: \.self) { title in
+                        Text(title).frame(maxWidth: .infinity, minHeight: compact ? 24 : 34, alignment: .leading)
+                        if title != "Pack" { Divider() }
+                    }
+                }.foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+            Section("App designer") {
+                Toggle("Show field counts in the sidebar", isOn: $counts)
+            }
+            Section {
+                Button("Restore defaults") { compact = false; counts = true }
+                    .disabled(!compact && counts)
+            } footer: {
+                Text("Applies to all Sail windows on this Mac. To change one app, choose App → App Settings.")
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 440, height: 410)
+    }
+}
+#endif
+
 @main
 struct SailApp: App {
     #if PERSONAL
@@ -22,6 +57,9 @@ struct SailApp: App {
         .defaultSize(width: 1280, height: 900)
         #if os(macOS)
         .commands { SailCommands() }
+        #endif
+        #if os(macOS)
+        Settings { SailPreferences() }
         #endif
     }
     #else

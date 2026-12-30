@@ -120,3 +120,48 @@ func TestFieldGuidance(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestDesignerNavigationAndReview(t *testing.T) {
+	e, err := New(Request{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = e.Accept([]Change{{Kind: "addEntity", Entity: "task", Label: "Task"}, {Kind: "addField", Entity: "task", Field: "location", Label: "Location", Type: "string"}}); err != nil {
+		t.Fatal(err)
+	}
+	page := func(path string) *h.Page {
+		t.Helper()
+		p, err := e.Page(context.Background(), "/design/"+path, manifest.Caps{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	config := page("config")
+	if len(config.Markup) == 0 || config.Markup[0].Label != "Structure and navigation" {
+		t.Fatal("missing primary configuration group")
+	}
+	seen := map[string]bool{}
+	for _, a := range config.Actions {
+		if a.To != "" && seen[a.To] {
+			t.Fatalf("duplicate configuration link %q", a.To)
+		}
+		seen[a.To] = true
+	}
+	entity := page("entity/task")
+	for i, want := range []string{"Fields", "Relationships", "Layout and settings"} {
+		if len(entity.Markup) <= i || entity.Markup[i].Label != want {
+			t.Fatalf("missing section %d %q", i, want)
+		}
+	}
+	review := page("review")
+	if len(review.Blocks) != 3 || review.Blocks[0].Label != "Save as a new app" || review.Blocks[2].Label != "Location · Added" {
+		t.Fatalf("unexpected review rows: %+v", review.Blocks)
+	}
+	for _, a := range review.Actions {
+		if a.To == "/design/review/1" {
+			return
+		}
+	}
+	t.Fatal("cannot inspect added field")
+}

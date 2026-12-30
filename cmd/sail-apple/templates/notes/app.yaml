@@ -34,6 +34,18 @@ lists:
     columns:
       - {property: title, sortable: true}
       - {property: topic, sortable: true}
+views:
+  note:
+    title: Note
+    entry: {type: note}
+    sections:
+      - {source: entry, display: content}
+      - source: entry
+        display: properties
+        render: input
+        fields:
+          - {property: topic}
+          - {property: pinned}
 forms:
   entry:
     title: New note

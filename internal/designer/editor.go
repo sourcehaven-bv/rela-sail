@@ -169,6 +169,7 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		if len(keys) > 0 {
 			p.row("Add a view", "Lists, boards, calendars and timelines", "/design/view")
 			p.row("Screens and navigation", "Combine views and arrange the menu", route("studio", "screens"))
+			p.row("Automations", "Workflows and triggers", studio("automation"))
 			p.row("Configuration", "Model, views, navigation and automation", "/design/config")
 		}
 		p.row("App settings", d.Name, "/design/settings")

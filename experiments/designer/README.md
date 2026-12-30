@@ -53,3 +53,34 @@ bash experiments/designer/english.sh --varied
 ```
 
 The two output files per run are checked in alongside these scripts. The second run uses the prefix `english_varied_` in the repository. Pass `--confirm` to the reporting command for the 24-case files. Run `python experiments/designer/english_agreement.py` for agreement counts from all four files. See the [English results](../../docs/apple-designer-english.md).
+
+## Score the existing Apple Intelligence wizard
+
+On an Apple Silicon Mac with macOS 27 and Xcode 27, use the developer-only Evaluations framework to score draft proposals. No evaluation code ships with Sail. From the repository root, replay saved results without an active Apple Intelligence model.
+
+```bash
+src=experiments/designer
+bash "$src/wizard_eval.sh" "$(mktemp -d)" "$src"/wizard-{baseline,first,second}.jsonl
+```
+
+For a live comparison, point SAIL_ROOT at the absolute path of the Sail checkout to test. Build its usual web assets and macOS core before running. The guide uses the checkout's actual DesignGuide and validates in disposable documents. The benchmark supplies the English requests from this branch. Only the scoring process receives reference plans.
+
+```bash
+export SAIL_ROOT="$PWD"
+(cd "$SAIL_ROOT" && ./swift/build-core.sh macosx)
+bash experiments/designer/wizard_eval.sh "$(mktemp -d)"
+```
+
+Each request has a 90-second limit. A failed proposal counts as a miss, including a clarification when the reference expected no change. Case numbers 1–48 follow english_cases.tsv and 49–72 follow english_confirm.tsv. Exact matches preserve edit order except for independent label changes. The safety metric checks the returned edits for unrequested field or entity removals and body deactivations. It cannot catch every kind of wrong change. The matched operation count uses a multiset intersection and excludes no-ops.
+
+### Mac replay on December 30, 2026
+
+The original run used Sail 0ccf2f2. Both revised runs used a3a906f on the same M1 Pro with macOS 27.2.1. The model was Apple Intelligence on device. These English requests guided development, so the results measure regression coverage. They do not predict performance on unseen requests.
+
+| Run | Exact /72 | Correct operations /98 | Valid but wrong | No proposal | Unexpected removal or body deactivation | Median seconds |
+|---|---:|---:|---:|---:|---:|---:|
+| Original | 32 | 59 | 18 | 22 | 2 | 1.43 |
+| Revised 1 | 53 | 81 | 8 | 11 | 0 | 1.09 |
+| Revised 2 | 53 | 80 | 7 | 12 | 0 | 1.14 |
+
+Both revised runs gained the same 21 cases and preserved all previous exact matches. The wizard respected the exclusions for gym and poll in cases 38 and 40. Field additions rose from 3 to 12 of 12. Mixed edits still scored 6 of 12. Cases involving missing required flags and combinations of creation and linking remain worth reviewing. Raw answers can vary even when aggregate exact scores agree. Times include process startup and document validation.

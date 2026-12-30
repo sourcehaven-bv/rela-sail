@@ -29,6 +29,7 @@ type Editor struct {
 	current    Draft
 	undo, redo []Draft
 	revision   int
+	trial      *luaTrial
 	exported   bool
 }
 
@@ -169,6 +170,7 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		if len(keys) > 0 {
 			p.row("Add a view", "Lists, boards, calendars and timelines", "/design/view")
 			p.row("Screens and navigation", "Combine views and arrange the menu", route("studio", "screens"))
+			p.row("Lua scripts", "Write and test with sample data", studio("scripts"))
 			p.row("Automations", "Workflows and triggers", studio("automation"))
 			p.row("Configuration", "Model, views, navigation and automation", "/design/config")
 		}
@@ -218,6 +220,9 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		_, path, err := location(path)
 		if err != nil {
 			return nil, err
+		}
+		if path[0] == "scripts" {
+			return e.scriptPage(p, path)
 		}
 		return d.studio(p, path)
 	}

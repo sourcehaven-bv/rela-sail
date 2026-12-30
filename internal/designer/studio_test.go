@@ -83,3 +83,48 @@ func TestAutomationStudio(t *testing.T) {
 		t.Fatal("walkthrough wrote data")
 	}
 }
+
+func TestLuaStudio(t *testing.T) {
+	e, send := studioFixture(t)
+	send(studio("scripts"), "", nil)
+	code := scriptStarter("task")
+	f := send(studio("scripts", "new", "task"), "save", object{"name": "capture", "code": code})
+	test := send(f, "run", nil)
+	send(test, "save", object{"title": "Test"})
+	if len(e.trial.log) != 2 || e.trial.log[1] != "title = Test" || len(e.current.Changes) != 1 {
+		t.Fatal(e.trial)
+	}
+	send("/design/review/0", "", nil)
+	send("/design/review", "install", nil)
+	reopened, err := New(Request{Path: e.source.Destination}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reopened.current.result.scripts["capture.lua"] != code {
+		t.Fatal("missing script")
+	}
+}
+func TestLuaRestrictions(t *testing.T) {
+	for _, src := range []string{"while true do end", "return os.execute('echo bad')", "return require('io')", "local x = function() end", "return 'a' .. 'b'"} {
+		if err := (&luaTrial{}).run(src, Draft{}); err == nil {
+			t.Fatal(src)
+		}
+	}
+	for _, s := range []*Setting{{Operation: "add", Path: []string{"scripts", "../x.lua"}, Value: "return 1"}, {Operation: "add", Path: []string{"scripts", "x.lua"}, Value: "return 1", Suggested: true}, {Operation: "add", Path: []string{"scripts", "x.lua"}, Value: "if ("}} {
+		if err := writeScript(t.TempDir(), object{}, s); err == nil {
+			t.Fatal(s)
+		}
+	}
+}
+
+func TestWizardReplay(t *testing.T) {
+	_, send := studioFixture(t)
+	code := `local a = rela.flow.emit({type="form", title="First",fields={{name="name",type="text"}}})
+local b = rela.flow.emit({type="form", title=a.data.name,fields={{name="choice",type="select",options={{"yes","Yes"},{"no","No"}}}}})
+print(b.data.choice)`
+	f := send(studio("scripts", "new", ""), "save", object{"name": "wizard", "code": code})
+	test := send(f, "run", nil)
+	send(test, "save", object{"name": "Second"})
+	send(test, "save", object{"choice": "yes"})
+	send(f, "remove", nil)
+}

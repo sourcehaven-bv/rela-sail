@@ -20,20 +20,25 @@ private struct SailPreferences: View {
                         Text(title).frame(maxWidth: .infinity, minHeight: compact ? 24 : 34, alignment: .leading)
                         if title != "Pack" { Divider() }
                     }
-                }.foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Row spacing preview")
+                .accessibilityValue(compact ? "Compact" : "Comfortable")
             }
             Section("App designer") {
                 Toggle("Show field counts in the sidebar", isOn: $counts)
             }
+            .help("Show how many fields each record type has.")
             Section {
                 Button("Restore defaults") { compact = false; counts = true }
                     .disabled(!compact && counts)
             } footer: {
-                Text("Applies to all Sail windows on this Mac. To change one app, choose App → App Settings.")
+                Text("These settings apply to all Sail windows. To change an app’s name or icon, choose App → App Settings.")
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 410)
+        .frame(width: 460, height: 410)
     }
 }
 #endif

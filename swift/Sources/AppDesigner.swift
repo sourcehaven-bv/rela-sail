@@ -22,6 +22,15 @@ struct AppDesigner: View {
     @State private var selected: String?
     @State private var draft = DesignDraft(plan: DesignPlan(), schema: [:])
     @State private var name = ""
+    @State private var initialName = ""
+
+    private var hasChanges: Bool {
+        !draft.plan.changes.isEmpty || name != initialName ||
+            symbol != original?.customSymbol || accent != original?.accent || chat.pending
+    }
+
+    private var designTint: Color { (accent ?? original?.icon.defaultAccent)?.color ?? .accentColor }
+
     @State private var problem: String?
     @State private var chat = DesignConversation()
     @State private var ready = false
@@ -39,7 +48,7 @@ struct AppDesigner: View {
                         Button { navigate("/design") } label: {
                             HStack(spacing: 10) {
                                 AppTile(symbol: symbol ?? original?.icon.symbol ?? "square.stack.3d.up.fill",
-                                        tint: accent?.color ?? .accentColor, side: 32)
+                                        tint: designTint, side: 32)
                                 Text(name).font(.headline).lineLimit(2)
                             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }
@@ -62,7 +71,7 @@ struct AppDesigner: View {
                         )) {
                             if let selected {
                                 pane("/design/preview/" + selected)
-                                    .environment(\.paneInspectorTitle, "Preview · Last applied")
+                                    .environment(\.paneInspectorTitle, "Form preview")
                                     .foregroundStyle(paneLabel)
                                     .buttonStyle(.borderless)
                                     .menuStyle(.borderlessButton)
@@ -80,7 +89,7 @@ struct AppDesigner: View {
                         }
                     }
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { if draft.plan.changes.isEmpty { cancel() } else { discarding = true } }
+                        Button("Close") { if hasChanges { discarding = true } else { cancel() } }
                             .help("Close app designer")
                     }
                     if canPreview {
@@ -118,7 +127,7 @@ struct AppDesigner: View {
                 }
             } else { DelayedProgress { ProgressView() } }
         }
-        .tint(accent?.color ?? .accentColor)
+        .tint(designTint)
         .disabled(busy)
         .task {
             do {
@@ -129,6 +138,7 @@ struct AppDesigner: View {
                     appName: library.uniqueName(original?.name ?? "My app"),
                     temporaryDirectory: URL.temporaryDirectory.path(percentEncoded: false)).execute()
                 try await refresh()
+                initialName = name
                 ready = true
                 if initialRoute != "/design" { navigate(initialRoute) }
             } catch { openingError = error.localizedDescription }
@@ -167,7 +177,7 @@ struct AppDesigner: View {
                         Text(path.hasPrefix("/design/link/") ? "Relationships" : "Fields")
                     }.font(.callout).foregroundStyle(.secondary)
                         .padding(.horizontal, 20).padding(.top, 14)
-                        .frame(maxWidth: 760, alignment: .leading)
+                        .frame(maxWidth: 660, alignment: .leading)
                 }
                 pane(path)
             }
@@ -212,29 +222,47 @@ struct AppDesigner: View {
 
     private var overview: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                AppTile(symbol: symbol ?? original?.icon.symbol ?? "square.stack.3d.up.fill",
-                        tint: accent?.color ?? .accentColor, side: 56)
-                Text(name).font(.largeTitle.bold())
-                Text(draft.schema.isEmpty ? "Start with a kind of record, like a book or a trip. Add fields for the details you want to keep." :
-                        "Choose a record type in the sidebar to change its fields and connections. Your original app stays intact.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14)
-                shortcut("/design/new", "Add entity", "Define a new kind of record", .blue)
-                if draft.schema.isEmpty {
-                    shortcut("/design/examples", "Start with an example", "Explore Library, Trips or Garden", .orange)
-                } else {
-                    shortcut("/design/view", "Add a view", "Show your records in a list, board, calendar or timeline", .orange)
+            VStack(alignment: .leading, spacing: 22) {
+                HStack(spacing: 16) {
+                    AppTile(symbol: symbol ?? original?.icon.symbol ?? "square.stack.3d.up.fill",
+                            tint: designTint, side: 56)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(name).font(.largeTitle.bold()).lineLimit(2)
+                        if let original {
+                            Text("Editing a copy of \(original.name)").foregroundStyle(.secondary)
+                        }
+                    }
                 }
-                shortcut("/design/assistant", "Apple Intelligence", "Describe the changes you want to make", .purple)
+                Text(draft.schema.isEmpty
+                     ? "Start with a record type, like a book or a trip. Add fields for the details you want to keep."
+                     : "Choose a record type in the sidebar to edit its fields and relationships.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                ChoiceGroup {
+                    shortcut("/design/new", "Add entity", "Define a new kind of record.")
+                    ChoiceDivider()
+                    if draft.schema.isEmpty {
+                        shortcut("/design/examples", "Start with an example", "Explore Library, Trips or Garden.")
+                    } else {
+                        shortcut("/design/view", "Add a view", "Choose a list, board, calendar or timeline.")
+                    }
+                    ChoiceDivider()
+                    shortcut("/design/assistant", "Apple Intelligence", "Describe the changes you want to make.")
+                }
+                if !draft.plan.changes.isEmpty || (!draft.schema.isEmpty && name != initialName) {
+                    ChoiceGroup {
+                        shortcut("/design/review", "Review changes", "Check your edits before saving a new app.")
+                    }
+                }
             }
-            .frame(maxWidth: 480, alignment: .leading)
-            .padding(40).frame(maxWidth: .infinity)
+            .frame(maxWidth: 500, alignment: .leading)
+            .padding(32).frame(maxWidth: .infinity)
         }
-        .navigationTitle("App designer")
+        .libraryBackground()
+        .navigationTitle("App Designer")
     }
 
-    private func shortcut(_ route: String, _ title: String, _ detail: String, _ color: Color) -> some View {
-        ActionRow(title: title, detail: detail, symbol: navigationIcon(route), color: color) { navigate(route) }
+    private func shortcut(_ route: String, _ title: String, _ detail: String) -> some View {
+        AppChoice(title, detail, symbol: navigationIcon(route)) { navigate(route) }
             .disabled(chat.pending)
     }
     #endif
@@ -261,7 +289,7 @@ struct AppDesigner: View {
                         navigate: { to, _ in navigate(to, fromSidebar: fromSidebar) })
             #if os(macOS)
             .environment(\.panePresentation, presentation(route))
-            .environment(\.defaultMinListRowHeight, route == "/design" ? 30 : 36)
+            .environment(\.defaultMinListRowHeight, route == "/design" ? 30 : 38)
             .textFieldStyle(.roundedBorder)
             #endif
     }
@@ -307,7 +335,8 @@ struct AppDesigner: View {
         case "/design/appearance":
             r.block(Baseline.EntryV1.self, ownControls: true) { _ in
                 AppearancePicker(icon: original?.icon ?? .document, symbol: $symbol, accent: $accent)
-                    .frame(minHeight: 440)
+                    .frame(maxWidth: 540, minHeight: 440)
+                    .frame(maxWidth: .infinity)
             }
         case "/design/examples":
             r.block(Baseline.EntryV1.self, ownControls: true) { _ in
@@ -330,9 +359,10 @@ struct AppDesigner: View {
                 }
             }
         #if os(macOS)
-        case _ where route.hasPrefix("/design/entity/") || route == "/design/view" || route == "/design/config" || route == "/design/review":
+        case _ where route.hasPrefix("/design/entity/") || route.hasPrefix("/design/view") ||
+                     route.hasPrefix("/design/config") || route.hasPrefix("/design/review"):
             r.block(Baseline.EntryV1.self, ownControls: true) { item in
-                DesignerDestination(item: item, catalog: route == "/design/config")
+                DesignerDestination(item: item, route: route, changes: self.draft.plan.changes)
             }
         #endif
         default: break
@@ -448,18 +478,26 @@ private struct DesignerSidebarButton<Label: View>: View {
 
 private struct DesignerDestination: View {
     let item: BlockItem<Baseline.EntryV1>
-    let catalog: Bool
+    let route: String
+    let changes: [SchemaChange]
 
     var body: some View {
         if let action = item.actions.first, let to = action.to {
             let field = to.hasPrefix("/design/field/")
-            let adding = (field && to.split(separator: "/").count == 3) || to.hasPrefix("/design/link/") || to.hasPrefix("/design/view/")
+            let adding = (field && to.split(separator: "/").count == 3) || to.hasPrefix("/design/link/")
+                || to.hasPrefix("/design/config/create/") || to.hasPrefix("/design/config/add/")
+            let catalog = route == "/design/config" || route.hasPrefix("/design/config/browse/")
+            let change = route == "/design/review" && to.hasPrefix("/design/review/")
             Button { item.perform(action) } label: {
                 HStack(spacing: 10) {
                     if adding {
                         Image(systemName: "plus.circle").foregroundStyle(.tint)
+                    } else if change, let index = Int(to.dropFirst("/design/review/".count)), changes.indices.contains(index) {
+                        DesignChangeIcon(edit: changes[index])
+                    } else if route == "/design/view" {
+                        Image(systemName: "square.stack").foregroundStyle(.tint)
                     }
-                    if (field && !adding) || (catalog && item.props.text.count <= 25) {
+                    if (field && !adding) || (catalog && !adding && !item.props.text.isEmpty && item.props.text.count <= 25) {
                         Text(verbatim: action.label)
                         Spacer(minLength: 10)
                         Text(verbatim: item.props.text).foregroundStyle(.secondary).font(.callout)
@@ -481,8 +519,17 @@ private struct DesignerDestination: View {
             }.buttonStyle(.plain)
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                Label(item.name ?? "", systemImage: "doc.on.doc").font(.headline)
-                if !item.props.text.isEmpty { Text(verbatim: item.props.text).foregroundStyle(.secondary) }
+                if route == "/design/review" {
+                    Label(item.name ?? "", systemImage: "doc.on.doc").font(.headline)
+                } else if let name = item.name {
+                    Text(verbatim: name).font(.headline)
+                }
+                if !item.props.text.isEmpty {
+                    Text(verbatim: item.props.text)
+                        .font(item.props.text.contains("\n") ? .system(.callout, design: .monospaced) : .body)
+                        .foregroundStyle(.secondary).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

@@ -1,0 +1,127 @@
+--- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
++++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
+@@ -111,4 +111,10 @@
+     }
+
++    #if os(macOS)
++    private var sourceEditor: Bool {
++        pane == .settings && (input.name == "code" || input.name == "value")
++    }
++    #endif
++
+     private var value: JSONValue { context.typed[block.id] ?? input.initial }
+
+@@ -317,6 +323,10 @@
+                     #if os(macOS)
+                     .labelsHidden()
++                    .font(sourceEditor ? .system(.body, design: .monospaced) : .body)
++                    .autocorrectionDisabled(sourceEditor)
++                    .lineLimit(sourceEditor ? 10...22 : 3...10)
++                    #else
++                    .lineLimit(3...10)
+                     #endif
+-                    .lineLimit(3...10)
+                     .frame(minHeight: 72, alignment: .topLeading)
+                     .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+@@ -665,7 +675,10 @@
+         List {
+             if !input.required {
+-                Button(s(.none)) {
++                Button {
+                     choose("", s(.none))
+                     dismiss()
++                } label: {
++                    Text(verbatim: s(.none)).foregroundStyle(.secondary)
++                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                 }
+             }
+@@ -687,7 +700,15 @@
+                 } label: {
+                     Label { Text(verbatim: c.label) } icon: { Image(systemName: "plus") }
+-                }
+-            }
+-        }
++                        #if os(macOS)
++                        .foregroundStyle(.tint)
++                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
++                        #endif
++                }
++            }
++        }
++        #if os(macOS)
++        .environment(\.defaultMinListRowHeight, 34)
++        .buttonStyle(.plain)
++        #endif
+         .searchable(text: $query)
+         .navigationTitle(Text(verbatim: input.label.isEmpty ? s(.field) : input.label))
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -608,5 +608,5 @@
+             } else if pane == .settings {
+                 Form(content: content).formStyle(.grouped)
+-                    .frame(maxWidth: 760)
++                    .frame(maxWidth: 660)
+                     .frame(maxWidth: .infinity)
+                     .background(Color(nsColor: .windowBackgroundColor))
+--- a/halyard/swift/Sources/HalyardUI/ApplicationCommands.swift
++++ b/halyard/swift/Sources/HalyardUI/ApplicationCommands.swift
+@@ -256,5 +256,6 @@
+         VStack(spacing: 0) {
+             HStack {
+-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
++                Image(systemName: commandsOnly || text.hasPrefix(">") ? "command" : "magnifyingglass")
++                    .foregroundStyle(.secondary).frame(width: 20)
+                 TextField(commandsOnly ? "Find a command" : "Jump to a page or record", text: $text)
+                     .textFieldStyle(.plain).font(.title3).focused($focused)
+@@ -277,6 +278,8 @@
+                         }
+                     }.contentShape(Rectangle()).onTapGesture { choose(item) }
++                    .listRowSeparator(.hidden)
+                 }
+-                .environment(\.defaultMinListRowHeight, 32)
++                .listStyle(.plain)
++                .environment(\.defaultMinListRowHeight, 36)
+                 .onChange(of: selection) { _, id in if let id { reader.scrollTo(id) } }
+                 .overlay { if rows.isEmpty { ContentUnavailableView.search } }
+@@ -286,5 +289,7 @@
+                 Text(commandsOnly || text.hasPrefix(">") ? "Commands" : "Type > for commands")
+                 Spacer()
+-                Text("↑ ↓  Select     ↩  Open     Esc  Cancel")
++                Text("↑ ↓  Select")
++                Text(commandsOnly || text.hasPrefix(">") ? "↩  Run" : "↩  Open")
++                Text("Esc  Cancel")
+             }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.vertical, 9)
+         }
+--- a/components/Sources/HalyardComponents/Timeline.swift
++++ b/components/Sources/HalyardComponents/Timeline.swift
+@@ -181,4 +181,7 @@
+             KeyText(key: row.key)
+             Text(verbatim: row.label).font(row.block == nil ? .subheadline.weight(.semibold) : .subheadline).lineLimit(1)
++                #if os(macOS)
++                .help(Text(verbatim: row.label))
++                #endif
+             Spacer(minLength: 0)
+             if !actions.isEmpty { ActionMenu(actions: actions, subject: row.id) }
+--- a/components/Sources/HalyardComponents/Calendar.swift
++++ b/components/Sources/HalyardComponents/Calendar.swift
+@@ -254,5 +254,10 @@
+             }
+             ToneIcon(tone: event.decor.tone).font(.caption2)
+-            Text(verbatim: strings.itemName(event.block.name)).font(.caption2).lineLimit(1)
++            Text(verbatim: strings.itemName(event.block.name)).lineLimit(1)
++                #if os(macOS)
++                .font(.callout).help(Text(verbatim: strings.itemName(event.block.name)))
++                #else
++                .font(.caption2)
++                #endif
+         }
+         .padding(.horizontal, 4)
+--- a/components/Sources/HalyardComponents/Board.swift
++++ b/components/Sources/HalyardComponents/Board.swift
+@@ -147,5 +147,5 @@
+                 }
+                 #if os(macOS)
+-                .padding(10)
++                .padding(12)
+                 .containerRelativeFrame(.horizontal) { w, _ in
+                     let count = CGFloat(max(1, item.root.children.filter { $0.markup?.kind == groupType }.count))

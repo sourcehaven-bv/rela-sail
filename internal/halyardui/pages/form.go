@@ -105,6 +105,11 @@ func buildForm(ctx context.Context, in Input) (Built, error) {
 			return Built{}, server.ErrNotFound
 		}
 		if addr != "" {
+			// A create form reused for an existing record needs an edit title.
+			// Keep the author's own title on dedicated edit forms.
+			if !d.edit {
+				d.title = Tf(in.Lang, "Edit %s", labelOfType(schema, d.typ))
+			}
 			d.edit = true
 		} else if d.edit {
 			return Built{}, server.ErrNotFound

@@ -177,6 +177,21 @@ func TestForm_Upload(t *testing.T) {
 	}
 }
 
+func TestForm_ReusedCreateFormTitle(t *testing.T) {
+	ctx := context.Background()
+	f := newFakeAPI()
+	cfg := testConfig()
+	for path, want := range map[string]string{
+		"/form/new_ticket":        "New ticket",
+		"/form/new_ticket/TKT-1":  "Edit Ticket",
+		"/form/edit_ticket/TKT-1": "Edit ticket",
+	} {
+		if page := formBuild(t, f, cfg, ctx, path).Page; page.Title != want {
+			t.Errorf("%s title = %q, want %q", path, page.Title, want)
+		}
+	}
+}
+
 func TestForm_Edit(t *testing.T) {
 	f := newFakeAPI()
 	f.handlers["GET /api/v1/tickets/TKT-1/relations"] = func(url.Values, map[string]any) (any, error) {

@@ -42,8 +42,10 @@ final class DesignConversation {
             begin(draft) { report in
                 try await DesignGuide(report: report).suggest(text, draft: draft, scope: target, selected: selected)
             }
+            return
         }
         #endif
+        issue = "Apple Intelligence requires macOS 26 or iOS 26 or later. You can still edit the app manually."
     }
 
     @discardableResult
@@ -97,17 +99,26 @@ final class DesignConversation {
     }
 }
 
-struct DesignChangeLabel: View {
+struct DesignChangeIcon: View {
     let edit: SchemaChange
+
     var body: some View {
         let removal = edit.kind.hasPrefix("remove") || edit.setting?.operation == "remove"
         let adding = edit.kind.hasPrefix("add") || edit.setting?.operation == "add" || edit.setting?.operation == "append"
+        Image(systemName: removal ? "minus.circle.fill" : adding ? "plus.circle.fill" : "pencil.circle.fill")
+            .foregroundStyle(removal ? Color.red : adding ? Color.green : Color.blue)
+            .accessibilityLabel(removal ? "Removal" : adding ? "Addition" : "Edit")
+    }
+}
+
+struct DesignChangeLabel: View {
+    let edit: SchemaChange
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
-            Image(systemName: removal ? "minus.circle.fill" : adding ? "plus.circle.fill" : "pencil.circle.fill")
-                .foregroundStyle(removal ? Color.red : adding ? Color.green : Color.blue)
+            DesignChangeIcon(edit: edit)
             VStack(alignment: .leading, spacing: 5) {
                 Text(edit.summary).fixedSize(horizontal: false, vertical: true)
-                if let setting = edit.setting, !removal {
+                if let setting = edit.setting, setting.operation != "remove" {
                     Text(setting.value).font(.system(.caption, design: .monospaced))
                         .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     if setting.navigate == true { Text("Also add to navigation").font(.caption) }
@@ -134,8 +145,13 @@ struct DesignPanel: View {
             if chat.history.isEmpty && !chat.pending {
                 VStack(alignment: .leading, spacing: 12) {
                     introduction
-                    if let issue = chat.issue { Label(issue, systemImage: "questionmark.bubble") }
-                }.padding(.horizontal, 16).padding(.top, 24)
+                    if let issue = chat.issue {
+                        Label(issue, systemImage: "exclamationmark.triangle")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.orange.opacity(0.10), in: .rect(cornerRadius: 10))
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 24)
             } else {
                 transcript
                 Divider()
@@ -172,7 +188,7 @@ struct DesignPanel: View {
                                 Text(progress).foregroundStyle(.secondary)
                             }
                         } else {
-                            Label("Ready for review", systemImage: "checkmark.seal")
+                            Label(chat.edits.isEmpty ? "No changes to add" : "Ready for review", systemImage: "checkmark.seal")
                                 .foregroundStyle(.secondary).font(.callout)
                             if chat.edits.contains(where: { $0.kind.hasPrefix("remove") || $0.setting?.operation == "remove" }) {
                                 Text("Removing fields or entities can make data inaccessible in the copy.")
@@ -198,7 +214,7 @@ struct DesignPanel: View {
                 Button(chat.progress == nil ? "Revise" : "Stop") { chat.discard(); composing = true }
                 Spacer()
                 Button(chat.edits.contains { $0.setting?.path.first == "scripts" } ? "Add reviewed script" : "Add to draft", action: accept).buttonStyle(.borderedProminent)
-                    .disabled(chat.progress != nil)
+                    .disabled(chat.progress != nil || chat.edits.isEmpty)
             }.controlSize(.large).padding(16)
         } else {
             composer
@@ -260,6 +276,9 @@ struct DesignPanel: View {
                         Text(draft.schema[key]?.label ?? key).tag(DesignScope.entity(key))
                     }
                 }.pickerStyle(.menu)
+                #if os(macOS)
+                .frame(maxWidth: 320, alignment: .leading)
+                #endif
             }
             TextField(draft.schema.isEmpty ? "Describe your app…" : "Describe a change…",
                       text: $chat.request, axis: .vertical)

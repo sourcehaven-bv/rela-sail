@@ -76,6 +76,9 @@ struct LibraryWindow: View {
     @State private var filename = ""
     @State private var exporting = false
     @State private var copying = false
+    #if os(macOS)
+    @State private var duplicateID: UUID?
+    #endif
     @State private var hiding: LibraryApp?
 
     init(library: AppLibrary, requested: UUID?) {
@@ -157,6 +160,26 @@ struct LibraryWindow: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #if os(macOS)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let duplicateID, let copy = library.apps.first(where: { $0.id == duplicateID }) {
+                HStack(spacing: 12) {
+                    copy.tile(28)
+                    Text("Added **\(copy.name)** to My Apps").lineLimit(2)
+                    Spacer()
+                    Button("Open") { show(copy) }
+                    Button("Dismiss", systemImage: "xmark.circle.fill") { self.duplicateID = nil }
+                        .buttonStyle(.plain).labelStyle(.iconOnly).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 18).padding(.vertical, 10)
+                .background(.bar)
+                .overlay(alignment: .top) { Divider() }
+                .task(id: duplicateID) {
+                    do { try await Task.sleep(for: .seconds(8)) } catch { return }
+                    self.duplicateID = nil
+                }
+            }
+        }
+        .onChange(of: selected) { duplicateID = nil }
         .disabled(copying)
         .environment(\.nativeCommandMenus, true)
         .environment(\.hostCommands, commands)
@@ -176,7 +199,9 @@ struct LibraryWindow: View {
         .fileExporter(isPresented: $exporting, document: export, contentType: .relaDocument,
                       defaultFilename: filename) { result in
             export = nil
-            if case .failure(let error) = result { problem = error.localizedDescription }
+            if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled {
+                problem = error.localizedDescription
+            }
         }
         .onOpenURL { url in
             if url.isFileURL, url.pathExtension.lowercased() == "rela" { setup = .install(url) }
@@ -417,13 +442,13 @@ struct LibraryWindow: View {
 
     @ViewBuilder private func actions(_ app: LibraryApp) -> some View {
         if multipleWindows {
-            Button("Open in new window", systemImage: "macwindow.badge.plus") { openInNewWindow(app) }
+            Button("Open in New Window", systemImage: "macwindow.badge.plus") { openInNewWindow(app) }
         }
-        Button("App settings", systemImage: "gearshape") { setup = .edit(app) }
+        Button("App Settings…", systemImage: "gearshape") { setup = .edit(app) }
         if app.source == .document {
-            Button("Edit structure", systemImage: "square.and.pencil") { design(app) }
-            Button("Duplicate", systemImage: "plus.square.on.square") { copyApp(app, duplicate: true) }
-            Button("Export .rela", systemImage: "square.and.arrow.up") { copyApp(app, duplicate: false) }
+            Button("Edit App Structure…", systemImage: "square.and.pencil") { design(app) }
+            Button("Duplicate App", systemImage: "plus.square.on.square") { copyApp(app, duplicate: true) }
+            Button("Export App…", systemImage: "square.and.arrow.up") { copyApp(app, duplicate: false) }
         }
         Button("Hide app", systemImage: "eye.slash") { hiding = app }
     }
@@ -449,6 +474,9 @@ struct LibraryWindow: View {
                     let copy = LibraryApp(name: library.uniqueName(app.name), icon: app.icon, source: .document,
                                           customSymbol: app.customSymbol, accent: app.accent)
                     try await library.install(copy, from: app.file)
+                    #if os(macOS)
+                    duplicateID = copy.id
+                    #endif
                 } else {
                     let tmp = URL.temporaryDirectory.appending(path: UUID().uuidString + ".rela")
                     defer { try? FileManager.default.removeItem(at: tmp) }

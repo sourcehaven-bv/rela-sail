@@ -154,7 +154,7 @@ struct MacTemplateChoices: View {
     }
 }
 
-private struct ChoiceGroup<Rows: View>: View {
+struct ChoiceGroup<Rows: View>: View {
     let title: String?
     let rows: Rows
 
@@ -174,7 +174,7 @@ private struct ChoiceGroup<Rows: View>: View {
     }
 }
 
-private struct ChoiceDivider: View {
+struct ChoiceDivider: View {
     var tile = false
 
     var body: some View {
@@ -182,7 +182,7 @@ private struct ChoiceDivider: View {
     }
 }
 
-private struct AppChoice: View {
+struct AppChoice: View {
     let title: String
     let detail: String
     let symbol: String

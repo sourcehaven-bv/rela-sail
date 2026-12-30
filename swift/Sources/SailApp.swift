@@ -48,19 +48,26 @@ struct SailApp: App {
             .appending(path: "Sail/Personal/Personal.rela").path(percentEncoded: false)))
 
     var body: some Scene {
-        WindowGroup(for: UUID.self) { $requested in
-            LibraryWindow(library: library, requested: requested)
-                #if SAIL_CLOUD
-                .task { await PersonalWorkspace.shared.restore() }
-                #endif
+        #if os(macOS)
+        WindowGroup(for: LibraryWindowRequest.self) { $requested in
+            libraryWindow(requested?.appID)
         }
         .defaultSize(width: 1280, height: 900)
-        #if os(macOS)
         .commands { SailCommands() }
-        #endif
-        #if os(macOS)
         Settings { SailPreferences() }
+        #else
+        WindowGroup(for: UUID.self) { $requested in
+            libraryWindow(requested)
+        }
+        .defaultSize(width: 1280, height: 900)
         #endif
+    }
+
+    private func libraryWindow(_ requested: UUID?) -> some View {
+        LibraryWindow(library: library, requested: requested)
+            #if SAIL_CLOUD
+            .task { await PersonalWorkspace.shared.restore() }
+            #endif
     }
     #else
     @State private var settings = ServerSettings(

@@ -108,7 +108,7 @@ struct LibraryWindow: View {
             HostCommand("settings", "App Settings…") { setup = .edit(app) }
         ]
         if multipleWindows {
-            result.append(HostCommand("window", "Open in New Window") { openWindow(value: app.id) })
+            result.append(HostCommand("window", "Open in New Window") { openInNewWindow(app) })
         }
         if app.source == .document {
             result += [
@@ -217,12 +217,37 @@ struct LibraryWindow: View {
         }
     }
 
+    private func openInNewWindow(_ app: LibraryApp) {
+        #if os(macOS)
+        openWindow(value: LibraryWindowRequest(appID: app.id))
+        #else
+        openWindow(value: app.id)
+        #endif
+    }
+
     private func switcher(_ app: LibraryApp) -> some View {
         HStack(spacing: 9) {
             #if os(macOS)
             app.tile(30)
             #endif
             Menu {
+                #if os(macOS)
+                let destinations = library.switchDestinations(from: app.id)
+                if !destinations.isEmpty {
+                    ForEach(destinations) { other in
+                        Button { show(other) } label: {
+                            Label { Text(other.name) } icon: { other.menuIcon }
+                        }
+                    }
+                    Divider()
+                }
+                if multipleWindows {
+                    Button("Open \(app.name) in New Window", systemImage: "macwindow.badge.plus") {
+                        openInNewWindow(app)
+                    }
+                }
+                Button("My Apps", systemImage: "square.grid.2x2") { show(nil) }
+                #else
                 if library.apps.count > 1 {
                     ForEach(library.apps) { other in
                         Button { if other.id != selected { show(other) } } label: {
@@ -233,6 +258,7 @@ struct LibraryWindow: View {
                 }
                 Button("My apps", systemImage: "square.grid.2x2") { show(nil) }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
+                #endif
             } label: {
                 HStack(spacing: 9) {
                     #if os(iOS)
@@ -391,7 +417,7 @@ struct LibraryWindow: View {
 
     @ViewBuilder private func actions(_ app: LibraryApp) -> some View {
         if multipleWindows {
-            Button("Open in new window", systemImage: "macwindow.badge.plus") { openWindow(value: app.id) }
+            Button("Open in new window", systemImage: "macwindow.badge.plus") { openInNewWindow(app) }
         }
         Button("App settings", systemImage: "gearshape") { setup = .edit(app) }
         if app.source == .document {

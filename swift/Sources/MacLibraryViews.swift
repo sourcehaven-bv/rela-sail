@@ -1,6 +1,16 @@
 #if PERSONAL && os(macOS)
 import SwiftUI
 
+extension LibraryApp {
+    // Native menus need an image to preserve the tile's original colors.
+    @MainActor var menuIcon: Image {
+        let renderer = ImageRenderer(content: tile(18))
+        renderer.scale = 2
+        guard let image = renderer.nsImage else { return Image(systemName: symbol) }
+        return Image(nsImage: image).renderingMode(.original)
+    }
+}
+
 extension View {
     func libraryBackground() -> some View {
         background(Color.primary.opacity(0.04).background(.background))

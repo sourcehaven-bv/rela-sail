@@ -42,6 +42,16 @@ enum AppAccent: String, Codable, CaseIterable {
     case red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown
 }
 
+#if os(macOS)
+// SwiftUI reuses windows with equal request values. Each explicit open
+// needs its own identity, even when two windows start in the same app.
+struct LibraryWindowRequest: Codable, Hashable {
+    let appID: UUID
+    var windowID = UUID()
+}
+
+#endif
+
 struct LibraryApp: Identifiable, Codable, Equatable {
     enum Source: String, Codable { case document, personal, remote }
     var id = UUID()
@@ -79,6 +89,9 @@ final class AppLibrary {
     private(set) var last: UUID?
     private(set) var loadError: String?
     var apps: [LibraryApp] { entries.filter { !$0.hidden } }
+    func switchDestinations(from current: UUID) -> [LibraryApp] {
+        entries.filter { !$0.hidden && $0.id != current }
+    }
     var hidden: [LibraryApp] { entries.filter(\.hidden) }
     var hasPersonal: Bool { entries.contains { $0.source == .personal } }
 

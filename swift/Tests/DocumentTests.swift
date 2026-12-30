@@ -505,6 +505,24 @@ import Testing
     #expect(reload().last == nil)
 }
 
+@Test @MainActor func libraryWindowDestinations() throws {
+    let defaults = UserDefaults(suiteName: UUID().uuidString)!
+    let library = AppLibrary(defaults: defaults, legacyServer: nil, personalExists: false)
+    let notes = LibraryApp(name: "Notes", icon: .notes, source: .document)
+    let tasks = LibraryApp(name: "Tasks", icon: .tasks, source: .document)
+    library.store(notes)
+    library.store(LibraryApp(name: "Archived", icon: .document, source: .document, hidden: true))
+    #expect(library.switchDestinations(from: notes.id).isEmpty)
+    library.store(tasks)
+    #expect(library.switchDestinations(from: notes.id) == [tasks])
+    #expect(library.switchDestinations(from: tasks.id) == [notes])
+
+    let first = LibraryWindowRequest(appID: notes.id)
+    #expect(first != LibraryWindowRequest(appID: notes.id))
+    let data = try JSONEncoder().encode(first)
+    #expect(try JSONDecoder().decode(LibraryWindowRequest.self, from: data) == first)
+}
+
 @Test @MainActor func librarySymbols() {
     for group in AppearancePicker.groups {
         for symbol in group.1.split(separator: " ") {

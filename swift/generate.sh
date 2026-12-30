@@ -14,7 +14,12 @@ if [[ ! -d "$dir/swift" ]]; then
   git -C "$tmp" checkout --quiet "$revision" -- swift
   mv "$tmp" "$dir"
 fi
-COMPONENTS_PATH="$dir/swift" xcodegen generate
+components="$dir/swift"
+if [[ "${1:-}" == personal.yml || "${1:-}" == cloud.yml ]]; then
+  ./embedded-packages.sh "$dir"
+  components=.build/embedded/components
+fi
+COMPONENTS_PATH="$components" xcodegen generate --spec "${1:-project.yml}"
 pins=Sail.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
 mkdir -p "$pins"
 cp Package.resolved "$pins/"

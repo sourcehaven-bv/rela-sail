@@ -5,6 +5,23 @@ import SwiftUI
 
 @main
 struct SailApp: App {
+    #if PERSONAL
+    @State private var library = AppLibrary(
+        legacyServer: ServerSettings(keychain: KeychainStore(service: "com.sourcehaven.sail.token"),
+                                     endpoint: SailConnection.endpoint).server,
+        personalExists: FileManager.default.fileExists(atPath: URL.applicationSupportDirectory
+            .appending(path: "Sail/Personal/Personal.rela").path(percentEncoded: false)))
+
+    var body: some Scene {
+        WindowGroup(for: UUID.self) { $requested in
+            LibraryWindow(library: library, requested: requested)
+                #if SAIL_CLOUD
+                .task { await PersonalWorkspace.shared.restore() }
+                #endif
+        }
+        .defaultSize(width: 1280, height: 900)
+    }
+    #else
     @State private var settings = ServerSettings(
         keychain: KeychainStore(service: "com.sourcehaven.sail.token"),
         prompt: "https://sail.example.com",
@@ -22,8 +39,10 @@ struct SailApp: App {
         }
         #endif
     }
+    #endif
 }
 
+#if !PERSONAL
 private struct SailWindow: View {
     let settings: ServerSettings
     @State private var editing = false
@@ -33,25 +52,14 @@ private struct SailWindow: View {
 
     var body: some View {
         Group {
-            if let server = settings.server {
-                HalyardApp(server: server, renderers: .components(),
-                           token: tokenProvider(settings.keychain, server: server),
-                           settings: { editing = true }, start: start ?? settings.startPath)
-                    .environment(\.recordKeysVisible, false)
-                    .id(session)
-            } else {
-                NavigationStack {
-                    VStack {
-                        Label("Sail", systemImage: "sailboat.fill").font(.largeTitle.bold())
-                        SettingsView(settings: settings)
-                    }.padding(.top)
-                }
-            }
+            serverView
         }
         .sheet(isPresented: $editing) {
             NavigationStack {
                 SettingsView(settings: settings)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { editing = false } } }
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { editing = false } }
+                    }
             }
             #if os(macOS)
             .frame(minWidth: 480, minHeight: 320)
@@ -69,4 +77,22 @@ private struct SailWindow: View {
             Text("Opening this page on the current server closes this view. Unsaved changes will be lost.")
         }
     }
+
+    @ViewBuilder private var serverView: some View {
+        if let server = settings.server {
+            HalyardApp(server: server, renderers: .components(),
+                       token: tokenProvider(settings.keychain, server: server),
+                       settings: { editing = true }, start: start ?? settings.startPath)
+                .environment(\.recordKeysVisible, false)
+                .id(session)
+        } else {
+            NavigationStack {
+                VStack {
+                    Label("Sail", systemImage: "sailboat.fill").font(.largeTitle.bold())
+                    SettingsView(settings: settings)
+                }.padding(.top)
+            }
+        }
+    }
 }
+#endif

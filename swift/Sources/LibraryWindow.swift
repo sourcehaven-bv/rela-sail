@@ -1,0 +1,337 @@
+#if PERSONAL
+import HalyardComponents
+import HalyardSettings
+import HalyardUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+enum SetupPage: Identifiable {
+    case add, templates, create(AppIcon), install(URL), remote, edit(LibraryApp), hidden
+    var id: String {
+        switch self {
+        case .add: "Add app"
+        case .templates: "Choose a template"
+        case .create: "New app"
+        case .install: "Install app"
+        case .remote: "Connect to a server"
+        case .edit: "App settings"
+        case .hidden: "Hidden apps"
+        }
+    }
+}
+
+struct LibraryWindow: View {
+    let library: AppLibrary
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.supportsMultipleWindows) private var multipleWindows
+    @State private var selected: UUID?
+    @State private var setup: SetupPage?
+    @State private var importing = false
+    @State private var problem: String?
+    @State private var link: String?
+    @State private var start: String?
+    @State private var session = UUID()
+    @State private var export: RelaFile?
+    @State private var filename = ""
+    @State private var exporting = false
+    @State private var copying = false
+    @State private var hiding: LibraryApp?
+
+    init(library: AppLibrary, requested: UUID?) {
+        self.library = library
+        _selected = State(initialValue: requested ?? library.last)
+    }
+
+    private var current: LibraryApp? { library.apps.first { $0.id == selected } }
+
+    private func show(_ app: LibraryApp?, path: String? = nil) {
+        start = path
+        selected = app?.id
+        library.remember(selected)
+        session = UUID()
+    }
+
+    var body: some View {
+        Group {
+            if let error = library.loadError {
+                ContentUnavailableView("Library unavailable", systemImage: "exclamationmark.triangle", description: Text(error))
+            } else if let app = current {
+                VStack(spacing: 0) {
+                    switcher(app)
+                    Divider()
+                    content(app).id(session).tint(app.tint)
+                }
+            } else if library.apps.isEmpty {
+                welcome
+            } else {
+                grid
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(item: $setup) { page in
+            AppSetup(library: library, initial: page) { app in
+                setup = nil
+                if case .edit = page, current?.id != app.id { return }
+                show(app)
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.relaDocument]) { result in
+            do { setup = .install(try result.get()) } catch { problem = error.localizedDescription }
+        }
+        .fileExporter(isPresented: $exporting, document: export, contentType: .relaDocument,
+                      defaultFilename: filename) { result in
+            export = nil
+            if case .failure(let error) = result { problem = error.localizedDescription }
+        }
+        .onOpenURL { url in
+            if url.isFileURL, url.pathExtension.lowercased() == "rela" { setup = .install(url) }
+            else if current?.source == .remote { link = SailConnection.page(url) }
+            else if SailConnection.page(url) != nil { problem = "Open the matching remote app before following this link." }
+        }
+        .alert("Open link in \(current?.name ?? "Sail")?", isPresented: .presenting($link)) {
+            Button("Open") { show(current, path: link) }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Unsaved changes in this window will be lost.") }
+        .alert("Hide \(hiding?.name ?? "app")?", isPresented: .presenting($hiding), presenting: hiding) { app in
+            Button("Hide app") {
+                var hidden = app
+                hidden.hidden = true
+                library.store(hidden)
+                if selected == app.id { show(nil) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("Your data stays in place. Restore the app from Hidden apps in the library.") }
+        .alert("Sail", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
+        .overlay { if copying { ProgressView().padding().background(.regularMaterial, in: .rect(cornerRadius: 16)) } }
+    }
+
+    @ViewBuilder private func content(_ app: LibraryApp) -> some View {
+        switch app.source {
+        case .personal: PersonalView()
+        case .document: DocumentHost(app: app)
+        case .remote:
+            if let server = app.endpoint {
+                HalyardApp(server: server, renderers: .components(), token: tokenProvider(app.keychain, server: server),
+                           start: start)
+                    .environment(\.recordKeysVisible, false)
+            }
+        }
+    }
+
+    private func switcher(_ app: LibraryApp) -> some View {
+        HStack {
+            Menu {
+                if library.apps.count > 1 {
+                    ForEach(library.apps) { other in
+                        Button { if other.id != selected { show(other) } } label: {
+                            Label(other.name, systemImage: other.id == selected ? "checkmark" : other.symbol)
+                        }
+                    }
+                    Divider()
+                }
+                Button("My apps", systemImage: "square.grid.2x2") { show(nil) }
+                    .keyboardShortcut("l", modifiers: [.command, .shift])
+            } label: {
+                HStack(spacing: 9) {
+                    app.tile(27)
+                    Text(app.name).font(.headline).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(.secondary)
+                }.frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize(horizontal: false, vertical: true)
+            .tint(.primary)
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .background(.bar)
+    }
+
+    private var welcome: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Image(systemName: "sailboat.fill")
+                    .font(.system(size: 44)).foregroundStyle(.teal.gradient)
+                    .padding(.bottom, 12)
+                Text("Welcome to Sail").font(.largeTitle.bold())
+                Text("Choose how to add your first app.").foregroundStyle(.secondary).padding(.bottom, 18)
+                choices
+                if !library.hidden.isEmpty { Button("Hidden apps") { setup = .hidden }.padding(.top) }
+            }
+            .frame(maxWidth: 480).padding(.horizontal, 22).padding(.vertical, 64)
+            .frame(maxWidth: .infinity)
+        }
+        .background(LinearGradient(colors: [.teal.opacity(0.10), .clear], startPoint: .topLeading, endPoint: .center))
+    }
+
+    private var choices: some View {
+        Group {
+            ActionRow(title: "Create an app", detail: "Start with a template", symbol: "sparkles", color: .teal) { setup = .templates }
+            ActionRow(title: "Install an app", detail: AppIcon.document.description, symbol: "folder.fill", color: .blue) { importing = true }
+            ActionRow(title: "Connect to a server", detail: AppIcon.remote.description, symbol: "network", color: .indigo) { setup = .remote }
+        }
+    }
+
+    private var grid: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                HStack {
+                    Text("My apps").font(.largeTitle.bold())
+                    Spacer()
+                    Button("Add app", systemImage: "plus") { setup = .add }
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 14)], spacing: 14) {
+                    ForEach(library.apps) { app in
+                        Button { show(app) } label: {
+                            VStack(alignment: .leading, spacing: 9) {
+                                app.tile(46).padding(.bottom, 9)
+                                Text(app.name).font(.headline).lineLimit(2, reservesSpace: true)
+                                sourceLabel(app).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16).panel()
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { actions(app) }
+                        .overlay(alignment: .topTrailing) {
+                            Menu { actions(app) } label: {
+                                Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                            }
+                            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                            .accessibilityLabel("Manage " + app.name).tint(.secondary)
+                        }
+                    }
+                }
+                if !library.hidden.isEmpty { Button("Hidden apps") { setup = .hidden } }
+            }.frame(maxWidth: 1024).padding(20).frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder private func sourceLabel(_ app: LibraryApp) -> some View {
+        switch app.source {
+        case .remote: Label(app.endpoint?.host ?? "Remote", systemImage: "network")
+        case .personal where PersonalWorkspace.shared.connected: Label("iCloud", systemImage: "icloud")
+        default: Label("On device", systemImage: "internaldrive")
+        }
+    }
+
+    @ViewBuilder private func actions(_ app: LibraryApp) -> some View {
+        if multipleWindows {
+            Button("Open in new window", systemImage: "macwindow.badge.plus") { openWindow(value: app.id) }
+        }
+        Button("App settings", systemImage: "gearshape") { setup = .edit(app) }
+        if app.source == .document {
+            Button("Duplicate", systemImage: "plus.square.on.square") { copyApp(app, duplicate: true) }
+            Button("Export .rela", systemImage: "square.and.arrow.up") { copyApp(app, duplicate: false) }
+        }
+        Button("Hide app", systemImage: "eye.slash") { hiding = app }
+    }
+
+    private func copyApp(_ app: LibraryApp, duplicate: Bool) {
+        guard !copying else { return }
+        copying = true
+        Task {
+            defer { copying = false }
+            do {
+                if duplicate {
+                    let copy = LibraryApp(name: library.uniqueName(app.name), icon: app.icon, source: .document,
+                                          customSymbol: app.customSymbol, accent: app.accent)
+                    try await library.install(copy, from: app.file)
+                } else {
+                    let tmp = URL.temporaryDirectory.appending(path: UUID().uuidString + ".rela")
+                    defer { try? FileManager.default.removeItem(at: tmp) }
+                    try await DocumentCommand(op: "copy", path: app.file.path(percentEncoded: false),
+                                              destination: tmp.path(percentEncoded: false)).execute()
+                    export = try RelaFile(data: Data(contentsOf: tmp))
+                    filename = app.name + ".rela"
+                    exporting = true
+                }
+            } catch { problem = error.localizedDescription }
+        }
+    }
+}
+
+extension Binding where Value == Bool {
+    static func presenting<T: Sendable>(_ item: Binding<T?>) -> Binding<Bool> {
+        Binding<Bool>(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
+    }
+}
+
+private struct RelaFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.relaDocument] }
+    let data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        guard let bytes = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        data = bytes
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+}
+
+private struct DocumentHost: View {
+    let app: LibraryApp
+    @State private var base: URL?
+    @State private var problem: String?
+    @State private var retry = UUID()
+
+    var body: some View {
+        Group {
+            if let base {
+                HalyardApp(server: base, renderers: .components())
+                    .environment(\.recordKeysVisible, false)
+            } else if let problem {
+                ContentUnavailableView {
+                    Label("Couldn’t open app", systemImage: "exclamationmark.triangle")
+                } description: { Text(problem) } actions: {
+                    Button("Try again") { retry = UUID() }
+                }
+            } else { ProgressView("Opening \(app.name)…") }
+        }
+        .task(id: retry) {
+            let id = UUID().uuidString.lowercased()
+            problem = nil
+            do {
+                try await DocumentCommand(op: "open", path: app.file.path(percentEncoded: false), session: id).execute()
+                defer { Task.detached { _ = try? DocumentCommand(op: "close", session: id).run() } }
+                try Task.checkCancellation()
+                base = URL(string: "https://\(id).sail.invalid/api/halyard")
+                defer { base = nil }
+                // Keep this window’s handle alive until SwiftUI cancels its task.
+                for await _ in AsyncStream<Void>(bufferingPolicy: .bufferingNewest(1), { _ in }) {}
+            } catch is CancellationError {} catch { problem = error.localizedDescription }
+        }
+    }
+}
+
+extension View {
+    func panel() -> some View {
+        background(.primary.opacity(0.035), in: .rect(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.secondary.opacity(0.18)))
+            .contentShape(.rect(cornerRadius: 18))
+    }
+}
+
+struct ActionRow: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    let color: Color
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.title3.weight(.semibold))
+                    .foregroundStyle(color).frame(width: 44, height: 44)
+                    .background(color.opacity(0.12), in: .rect(cornerRadius: 13))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.headline)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.leading).padding(15).panel()
+        }.buttonStyle(.plain)
+    }
+}
+#endif

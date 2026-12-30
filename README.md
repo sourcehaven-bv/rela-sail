@@ -218,6 +218,10 @@ Older builds predating this check cannot display the upgrade prompt.
 
 ## iPhone, iPad and Mac
 
+The [app library preview](swift/README.md#sail-app-library-preview) adds
+local `.rela` apps, multiple server connections and optional private
+iCloud Notes. Run `just personal-project` for the embedded build.
+
 Install Xcode and XcodeGen, then run `just swift-project` and open
 `swift/Sail.xcodeproj`. Choose Sail-iOS or Sail-macOS. The command-line
 builds are `just build-ios` (simulator) and `just build-macos`. Device and

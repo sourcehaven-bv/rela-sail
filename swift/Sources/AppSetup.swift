@@ -1,0 +1,249 @@
+#if PERSONAL
+import SwiftUI
+import HalyardSettings
+
+struct AppSetup: View {
+    let library: AppLibrary
+    let finish: (LibraryApp) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var page: SetupPage
+    @State private var previous: [SetupPage] = []
+    @State private var name = ""
+    @State private var example = false
+    @State private var customSymbol: String?
+    @State private var accent: AppAccent?
+    @State private var icon: AppIcon = .document
+    @State private var address = ""
+    @State private var token = ""
+    @State private var cloud = false
+    @State private var importing = false
+    @State private var busy = false
+    @State private var problem: String?
+    @State private var trusted = false
+    @State private var clearToken = false
+
+    init(library: AppLibrary, initial: SetupPage, finish: @escaping (LibraryApp) -> Void) {
+        self.library = library
+        self.finish = finish
+        _page = State(initialValue: initial)
+    }
+
+    private func push(_ next: SetupPage) {
+        previous.append(page)
+        page = next
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch page {
+                case .add:
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            ActionRow(title: "Create an app", detail: "Start with a template", symbol: "sparkles", color: .teal) { push(.templates) }
+                            ActionRow(title: "Install an app", detail: AppIcon.document.description, symbol: "folder.fill", color: .blue) { importing = true }
+                            ActionRow(title: "Connect to a server", detail: AppIcon.remote.description, symbol: "network", color: .indigo) { push(.remote) }
+                        }.padding(20)
+                    }
+                case .templates:
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            ForEach(AppIcon.templates, id: \.self) { template in
+                                ActionRow(title: template.rawValue.capitalized, detail: template.description,
+                                          symbol: template.symbol, color: template.tint) { push(.create(template)) }
+                            }
+                        }.padding(20)
+                    }
+                case .hidden:
+                    List(library.hidden) { app in
+                        HStack {
+                            app.tile(34)
+                            Text(app.name)
+                            Spacer()
+                            Button("Restore") {
+                                var restored = app
+                                restored.hidden = false
+                                library.store(restored)
+                                finish(restored)
+                            }
+                        }
+                    }
+                default: form
+                }
+            }
+            .navigationTitle(page.id)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(previous.isEmpty ? "Cancel" : "Back") {
+                        if let prior = previous.popLast() { page = prior } else { dismiss() }
+                    }.disabled(busy)
+                }
+            }
+        }
+        .onChange(of: page.id, initial: true) { _, _ in
+            example = false
+            customSymbol = nil
+            accent = nil
+            trusted = false
+            cloud = false
+            token = ""
+            address = ""
+            switch page {
+            case .create(let template): icon = template; name = library.uniqueName(template.rawValue.capitalized)
+            case .install(let url): icon = .document; name = library.uniqueName(url.deletingPathExtension().lastPathComponent)
+            case .remote: icon = .remote; name = ""
+            case .edit(let app):
+                customSymbol = app.customSymbol
+                accent = app.accent
+                icon = app.icon; name = app.name; address = app.endpoint?.absoluteString ?? ""
+            default: break
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.relaDocument]) { result in
+            do { push(.install(try result.get())) } catch { problem = error.localizedDescription }
+        }
+        .alert("Sail", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
+        .interactiveDismissDisabled(busy)
+        #if os(macOS)
+        .frame(minWidth: 480, idealWidth: 520, minHeight: 540)
+        #endif
+    }
+
+    private var editing: LibraryApp? {
+        if case .edit(let app) = page { return app }
+        return nil
+    }
+    private var remote: Bool {
+        if case .remote = page { return true }
+        return editing?.source == .remote
+    }
+    private var clean: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSave: Bool {
+        if case .install = page, !trusted { return false }
+        return remote ? !address.isEmpty : !clean.isEmpty
+    }
+
+    private var form: some View {
+        Form {
+            Section("Appearance") {
+                TextField(remote ? "App name (optional)" : "App name", text: $name)
+                    .font(.headline)
+                NavigationLink {
+                    AppearancePicker(icon: icon, symbol: $customSymbol, accent: $accent)
+                } label: {
+                    HStack(spacing: 14) {
+                        AppTile(symbol: customSymbol ?? icon.symbol, tint: (accent ?? icon.defaultAccent).color, side: 46)
+                        VStack(alignment: .leading) {
+                            Text("Icon and color")
+                            Text((accent ?? icon.defaultAccent).rawValue.capitalized)
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }.padding(.vertical, 4)
+                }
+            }
+            if remote {
+                Section {
+                    TextField("https://example.com", text: $address)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never).keyboardType(.URL)
+                        #endif
+                        .onChange(of: address) { _, _ in token = "" }
+                        .disabled(editing != nil)
+                    SecureField(editing == nil ? "Token (optional)" : "New token (leave blank to keep)", text: $token)
+                        .disabled(clearToken)
+                    if editing != nil { Toggle("Remove saved token", isOn: $clearToken) }
+                } header: { Text("Server address") } footer: {
+                    Text("Credentials stay in Keychain on this device. This app needs a network connection.")
+                }
+            } else if case .install(let url) = page {
+                Section {
+                    Label(url.lastPathComponent, systemImage: "doc")
+                    Text("Sail installs a separate copy on this device. Apps can run scripts and background jobs with Sail’s permissions.")
+                    Toggle("I trust this app and its source", isOn: $trusted)
+                }
+            } else if editing?.source == .personal {
+                Section {
+                    Label(PersonalWorkspace.shared.connected ? "Connected to iCloud" : "On this device", systemImage: "icloud")
+                    Text("Use the storage menu in Notes to manage sync.")
+                }
+            } else {
+                Section {
+                    if case .create(.tasks) = page {
+                        Toggle("Include example project", isOn: $example)
+                        Text("Explore three linked tasks on the board, calendar and timeline.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    #if SAIL_CLOUD
+                    if case .create(.notes) = page, !library.hasPersonal {
+                        Toggle("Use iCloud Notes", isOn: $cloud)
+                        Text("Open your private Sail notes across devices. One shared notes app is available per iCloud account.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    #endif
+                    if !cloud { Label("Stored on this device", systemImage: "internaldrive") }
+                } header: {
+                    Text("Storage")
+                }
+            }
+            Section {
+                Button { save() } label: {
+                    HStack {
+                        if busy { ProgressView().controlSize(.small) }
+                        Text(buttonTitle).frame(maxWidth: .infinity)
+                    }
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large).disabled(!canSave)
+            }
+        }.formStyle(.grouped).disabled(busy)
+    }
+
+    private var buttonTitle: String {
+        switch page {
+        case .edit: "Save"
+        case .remote: "Connect"
+        case .install: "Install app"
+        default: cloud ? "Open iCloud Notes" : "Create app"
+        }
+    }
+
+    private func save() {
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                var app = editing ?? LibraryApp(name: clean, icon: icon, source: remote ? .remote : cloud ? .personal : .document)
+                app.name = clean
+                app.icon = icon
+                app.customSymbol = customSymbol
+                app.accent = accent
+                if remote {
+                    let url = try LibraryApp.server(address)
+                    app.endpoint = url
+                    if clean.isEmpty { app.name = library.uniqueName(url.host ?? "Remote") }
+                }
+                guard !library.entries.contains(where: { $0.id != app.id && $0.name.localizedCaseInsensitiveCompare(app.name) == .orderedSame }) else {
+                    throw WorkspaceError(message: "An app already uses that name. Choose another name.")
+                }
+                if let url = app.endpoint, clearToken || !token.isEmpty {
+                    guard app.keychain.set(clearToken ? nil : token, for: Origin(url)) else {
+                        throw WorkspaceError(message: "Couldn’t update the token in Keychain.")
+                    }
+                }
+                switch page {
+                case .install(let file): try await library.install(app, from: file)
+                case .create(let template) where !cloud: try await library.install(app, template: template, example: example)
+                default: library.store(app)
+                }
+                #if SAIL_CLOUD
+                if cloud {
+                    await PersonalWorkspace.shared.open()
+                    if !PersonalWorkspace.shared.connected { await PersonalWorkspace.shared.connect() }
+                }
+                #endif
+                finish(app)
+            } catch { problem = error.localizedDescription }
+        }
+    }
+}
+#endif

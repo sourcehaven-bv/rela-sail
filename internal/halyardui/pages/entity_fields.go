@@ -187,6 +187,11 @@ func fieldInput(l Lang, schema *v1.Schema, name string, prop v1.PropertyDef, wid
 		in.Type = "number"
 		if f, ok := v.(float64); ok {
 			in.Value = f
+		} else if raw, ok := v.(string); ok {
+			// Form defaults arrive as strings even for numeric properties.
+			if n, err := strconv.ParseFloat(raw, 64); err == nil && !math.IsNaN(n) && !math.IsInf(n, 0) {
+				in.Value = n
+			}
 		}
 		if prop.Min != nil {
 			m := float64(*prop.Min)

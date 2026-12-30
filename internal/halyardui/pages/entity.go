@@ -31,11 +31,12 @@ const maxPeople = 50
 
 // entityCtx is what one build of an entity page read.
 type entityCtx struct {
-	in     Input
-	schema *v1.Schema
-	typ    string
-	def    v1.EntityType
-	plural string
+	libraryPanel bool
+	in           Input
+	schema       *v1.Schema
+	typ          string
+	def          v1.EntityType
+	plural       string
 	// addr is the entity address from the path, face included.
 	addr string
 	view *v1.ViewResponse
@@ -103,7 +104,8 @@ func loadEntity(ctx context.Context, in Input, typ, addr string) (*entityCtx, er
 		return nil, ReadError(err)
 	}
 	return &entityCtx{
-		in: in, schema: schema, typ: typ, def: def, plural: def.Plural, addr: addr,
+		libraryPanel: ctx.Value(appLibraryKey{}) != nil && in.Target.Query.Get(panelParam) == "1",
+		in:           in, schema: schema, typ: typ, def: def, plural: def.Plural, addr: addr,
 		view: view, e: &view.Entry, past: in.Target.Read.AsOf != "",
 	}, nil
 }
@@ -296,7 +298,9 @@ func (ec *entityCtx) header(pb *pageBuild) halyard.Block {
 		}
 	}
 	// These keys start with _ so they cannot clash with a property's key.
-	h.field("_kind", T(ec.in, "Kind"), ec.typeLabel())
+	if !ec.libraryPanel {
+		h.field("_kind", T(ec.in, "Kind"), ec.typeLabel())
+	}
 	if l := ec.e.Lease; l != nil {
 		h.field("_lease", T(ec.in, "Lease"), leaseText(ec.in.Lang, l))
 		h.Tone = vocab.ToneWaiting
@@ -885,7 +889,7 @@ func (ec *entityCtx) entityRow(prefix string, e v1.ViewEntity) halyard.Block {
 	}
 	r.look(lk)
 	r.Thumb = vals.Thumb(e.Type, def.Plural, e.ID, e.Props)
-	if e.Type != ec.typ {
+	if e.Type != ec.typ && !ec.libraryPanel {
 		r.field("_kind", T(ec.in, "Kind"), labelOfType(ec.schema, e.Type))
 	}
 	r.Tone = ec.statusTone(e.Type, e.Props)

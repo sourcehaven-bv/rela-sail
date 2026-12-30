@@ -1,0 +1,44 @@
+app:
+  name: Contacts
+  language: en
+spaces:
+  - id: main
+    label: Contacts
+    builtins:
+      analysis: {hidden: true}
+    home: {list: contacts}
+    navigation:
+      - {label: Contacts, list: contacts}
+      - {label: Follow-ups, calendar: schedule}
+lists:
+  contacts:
+    title: Contacts
+    entity_type: contact
+    create_form: entry
+    empty_message: Add your first contact.
+    columns:
+      - {property: title, sortable: true}
+      - {property: email, sortable: true}
+      - {property: phone, sortable: true}
+      - {property: organization, sortable: true}
+    sort:
+      - {property: title, direction: asc}
+    filter_controls:
+      - {property: organization, widget: search}
+forms:
+  entry:
+    title: New contact
+    entity_type: contact
+    body: true
+    fields:
+      - {property: title, placeholder: Full name}
+      - {property: email, placeholder: name@example.com}
+      - {property: phone, placeholder: "+31 6 12345678"}
+      - {property: organization}
+      - {property: birthday}
+      - {property: followup}
+calendars:
+  schedule:
+    title: Follow-ups
+    sources:
+      - {entity_type: contact, date: followup, summary: title}

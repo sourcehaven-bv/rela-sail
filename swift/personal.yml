@@ -1,0 +1,46 @@
+include: [project.yml]
+packages:REPLACE:
+  Halyard:
+    path: .build/embedded/halyard
+  HalyardComponents:
+    path: ${COMPONENTS_PATH}
+settings:
+  base:
+    ARCHS: arm64
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) PERSONAL"
+    SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/.build/core/$(PLATFORM_NAME)/libsail.h"
+    OTHER_LDFLAGS: ["$(inherited)", "$(SRCROOT)/.build/core/$(PLATFORM_NAME)/libsail.a", "-framework", "Security", "-framework", "CoreFoundation", "-framework", "Foundation", "-lresolv"]
+targetTemplates:
+  App:
+    info:
+      properties:
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Rela Document
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.sourcehaven.rela.document]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.sourcehaven.rela.document
+            UTTypeDescription: Rela Document
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [rela]
+targets:
+  Sail-iOS:
+    info:
+      properties:
+        LSSupportsOpeningDocumentsInPlace: false
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations: {}
+  SailTests:
+    sources:
+      - Sources/Personal.swift
+      - Sources/NoteRecord.swift
+      - Sources/DocumentTransport.swift
+      - Sources/AppLibrary.swift
+      - Sources/AppAppearance.swift
+      - Sources/ExampleProject.swift
+    dependencies:
+      - package: Halyard
+        product: HalyardSettings

@@ -131,3 +131,15 @@ jobs:
         run: xcodebuild -quiet -onlyUsePackageVersionsFromResolvedFile -project Sail.xcodeproj -scheme Sail-iOS -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/Xcode CODE_SIGNING_ALLOWED=NO build
       - name: Run Swift tests against Sail
         run: ./scripts/check-swift-fixture
+      - name: Test embedded documents and sync
+        run: |
+          go test -tags sailapple,sqlite ./cmd/sail-apple
+          ./swift/build-core.sh macosx
+          ./swift/build-core.sh iphonesimulator
+          ./swift/generate.sh cloud.yml
+          ./scripts/check-swift-fixture
+      - name: Build embedded Apple apps without signing
+        working-directory: swift
+        run: |
+          xcodebuild -quiet -onlyUsePackageVersionsFromResolvedFile -project Sail.xcodeproj -scheme Sail-macOS -destination platform=macOS -derivedDataPath .build/Xcode CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -quiet -onlyUsePackageVersionsFromResolvedFile -project Sail.xcodeproj -scheme Sail-iOS -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/Xcode CODE_SIGNING_ALLOWED=NO build

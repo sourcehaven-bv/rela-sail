@@ -1,0 +1,51 @@
+app:
+  name: Recipes
+  language: en
+spaces:
+  - id: main
+    label: Recipes
+    builtins:
+      analysis: {hidden: true}
+    home: {list: recipes}
+    navigation:
+      - {label: Recipes, list: recipes}
+      - {label: Cookbook, kanban: cookbook}
+lists:
+  recipes:
+    title: Recipes
+    entity_type: recipe
+    create_form: entry
+    empty_message: Add a recipe to your collection.
+    columns:
+      - {property: title, sortable: true}
+      - {property: servings, sortable: true}
+      - {property: minutes, sortable: true}
+    sort:
+      - {property: title, direction: asc}
+forms:
+  entry:
+    title: New recipe
+    entity_type: recipe
+    description: Write the cooking steps in the description below.
+    body: true
+    fields:
+      - {property: title, placeholder: Recipe name}
+      - {property: stage, default: try}
+      - {property: servings}
+      - {property: minutes}
+      - {property: ingredients, widget: textarea, help: Enter one ingredient per line.}
+kanbans:
+  cookbook:
+    title: Cookbook
+    entity_type: recipe
+    create_form: entry
+    column_property: stage
+    columns:
+      - {value: try, label: To try}
+      - {value: cooked, label: Tried}
+      - {value: favorite, label: Favorites}
+    card:
+      title: title
+      fields:
+        - property: minutes
+        - property: servings

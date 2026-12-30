@@ -51,6 +51,23 @@ func (e *Editor) apply(s *h.Submit) (string, error) {
 	const home = "/design"
 	draft := e.current
 	draft.Changes = slices.Clone(draft.Changes)
+	if strings.HasPrefix(s.Path, "/design/config/studio/") {
+		_, path, err := location(s.Path)
+		if err != nil {
+			return "", err
+		}
+		to, edits, err := draft.studioEdit(path, s)
+		if err != nil {
+			return "", err
+		}
+		for _, edit := range edits {
+			draft.Changes = append(draft.Changes, Change{Kind: "configure", Setting: edit})
+		}
+		if len(edits) == 0 {
+			return to, nil
+		}
+		return to, e.commit(draft)
+	}
 	if strings.HasPrefix(s.Path, "/design/config/") {
 		setting, to, err := draft.editSetting(s)
 		if err != nil {

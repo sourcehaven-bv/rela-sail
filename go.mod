@@ -8,7 +8,7 @@ require (
 	github.com/vloothuis-lieuwes/halyard-components/go/tuilens v0.0.0-20261221100915-d915689c1a4c
 	github.com/vloothuis-lieuwes/halyard/go v0.2.1-0.20261221091640-8a6a198181a9
 	github.com/vloothuis-lieuwes/halyard/go/client/tui v0.0.0-20261221091640-8a6a198181a9
-	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261216
+	github.com/wailsapp/wails/v3 v3.3.0-nightly.20261226
 	golang.org/x/text v0.45.0
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -79,7 +79,7 @@ require (
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/dlclark/regexp2/v2 v2.2.1 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
-	github.com/ebitengine/purego v0.11.1 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/emersion/go-ical v0.0.0-20250609112844-439c63cef608 // indirect
 	github.com/emersion/go-webdav v0.8.1 // indirect
 	github.com/emirpasic/gods v1.18.1 // indirect

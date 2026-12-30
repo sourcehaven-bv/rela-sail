@@ -6,8 +6,8 @@ require (
 	github.com/Sourcehaven-BV/rela v0.0.0-20261228173152-88744ef7724a
 	github.com/sourcehaven-bv/halyard-components/go v0.0.0-20261230122203-ee50bd096c0d
 	github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20261230122203-ee50bd096c0d
-	github.com/sourcehaven-bv/halyard/go v0.0.0-20261230135049-be528a9d8c15
-	github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20261230135049-be528a9d8c15
+	github.com/sourcehaven-bv/halyard/go v0.0.0-20261230140341-bd269ebd8840
+	github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20261230140341-bd269ebd8840
 	github.com/wailsapp/wails/v3 v3.3.0-nightly.20261226
 	github.com/yuin/gopher-lua v1.1.2
 	golang.org/x/text v0.45.0

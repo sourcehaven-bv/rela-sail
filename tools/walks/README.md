@@ -5,8 +5,8 @@ Use a fresh output directory. Only synthetic tickets from the Go test fixtures
 are served, on loopback with a temporary home. No web bundle is needed.
 
 ```sh
-git clone https://github.com/vloothuis-lieuwes/halyard ../walk-driver
-git -C ../walk-driver checkout 1c301fcfc731d04e4661d42cf97c4dd7d02d2d88
+git clone https://github.com/sourcehaven-bv/halyard ../walk-driver
+git -C ../walk-driver checkout bd269ebd8840ec5bc8b9835f827afa8b47fe2ff5
 bash tools/walks/check.sh ../walk-driver short pinned ../walk-output
 ```
 

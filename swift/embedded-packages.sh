@@ -60,7 +60,7 @@ PY
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/mac.patch
 # Bring in just the command API while the embedded renderer still uses
 # the HalyardSettings-era package. Keep the server-only project unchanged.
-commandRev=be528a9d8c1574d3437f25a15611956585e2e055
+commandRev=bd269ebd8840ec5bc8b9835f827afa8b47fe2ff5
 commandSource=.build/command-source
 git init -q "$commandSource"
 if ! git -C "$commandSource" cat-file -e "$commandRev^{commit}" 2>/dev/null; then

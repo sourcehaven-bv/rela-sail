@@ -59,3 +59,4 @@ the request and the evidence for its current status.
 - Make flow states, branches and handoffs explorable without running actions.
 - Edit and check Lua in a draft. Keep tests isolated and show what the script would do.
 - Extend the existing on-device wizard with reviewed proposals for these tools.
+- Guide users through tabbed screens and steps, including form destinations. Verified the Intake handoff in Chrome and checked its destination ID after reordering.

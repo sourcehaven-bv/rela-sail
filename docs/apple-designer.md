@@ -104,6 +104,13 @@ change its view or edit the width. The web layout control uses the same
 geometry and source checks as Configure. The preview describes placement,
 without reading records. Open All settings for selection links or tabs.
 
+Choose New tabs or steps to combine a pair of views. For example, start
+with form:entry and use list:tasks as the next step. Enable the handoff
+to open that list on save. Add further tabs from the screen, add
+instructions and change the order without breaking destination IDs.
+The assistant also understands “Create a screen called Intake with steps
+form:entry then list:tasks. Go to the next step after saving.”
+
 Used by lists exact key matches in configuration mappings. A match can be
 a literal and this list cannot discover references computed at runtime.
 Keep record migrations in Configure, where Rela can authorize and retry
@@ -155,7 +162,7 @@ adding it to the draft. The Go builder rejects suggested Lua that differs
 from that template. Edit other source manually and use Run sample to try it.
 
 Run experiments/designer/tool_trials.sh after building the macOS core.
-The trial runs each of four fixed English requests three times on Tasks.
+The trial runs each of five fixed English requests three times on Tasks.
 It checks paths and selected values, saves copies and reopens them. This
 is a narrow smoke test of the production wizard. It does not evaluate
 general language understanding or execution of proposed automations.

@@ -440,25 +440,37 @@ extension DesignGuide {
         var owner = ""
         switch feature.id {
         case "scripts.forms":
-            let entity: String = try await ask("Select the entity for the new Lua capture form. Return only its key.\n" + prompt) { (a: OwnerChoice) in
-                guard feature.templates?[a.key] != nil, intent.mentions(a.key, label: draft.schema[a.key]?.label) else {
-                    throw DesignQuestion(message: "Name the entity to capture.")
+            let named = feature.keys.filter { key in
+                intent.mentions(key, label: draft.schema[key]?.label, plural: draft.schema[key]?.plural)
+            }
+            let entity: String
+            if named.count == 1, let key = named.first {
+                entity = key
+            } else {
+                guard !named.isEmpty else { throw DesignQuestion(message: "Name the entity to capture.") }
+                entity = try await ask("Which named entity does the form create? Choose from \(named).\n" + prompt) { (a: OwnerChoice) in
+                    guard named.contains(a.key) else { throw DesignQuestion(message: "Name a single entity to capture.") }
+                    return a.key
                 }
-                return a.key
+            }
+            guard let source = feature.templates?[entity] else {
+                throw DesignQuestion(message: "Choose an entity with a form template.")
             }
             owner = entity
             edit.path = ["scripts", key + ".lua"]
-            edit.value = feature.templates?[entity] ?? ""
+            edit.value = source
         case "sail.screens", "sail.groups":
             let screen = feature.id == "sail.screens"
+            let steps = intent.words.contains("steps")
+            let tabbed = screen && (steps || !intent.words.isDisjoint(with: ["tabs", "tabbed"]))
             let kinds = ["lists","kanbans","forms","dashboards","calendars","gantts","grids","documents"]
             let sources = draft.features.flatMap { f -> [String] in
-                if screen && f.id == "sail.groups" { return f.keys.map { "group:" + $0 } }
+                if screen && !tabbed && f.id == "sail.groups" { return f.keys.map { "group:" + $0 } }
                 guard let kind = f.path.last, f.path.first == "app", kinds.contains(kind) else { return [] }
                 return f.keys.map { String(kind.dropLast()) + ":" + $0 }
             }
             let views: [String] = try await ask("Choose views for a layout. Available identifiers: \(sources.prefix(80)). Request: \(request)") { (a: ScreenPlan) in
-                guard a.views.allSatisfy(sources.contains) else { throw DesignQuestion(message: "Choose only existing views with their prefixes.") }
+                guard a.views.allSatisfy({ sources.contains($0) && $0.split(separator: ":", maxSplits: 1).count == 2 }) else { throw DesignQuestion(message: "Choose only existing views with their prefixes.") }
                 return a.views
             }
             let layout = views.enumerated().map { index, view -> [String: Any] in
@@ -467,7 +479,19 @@ extension DesignGuide {
                 if views.count > 1 { area["span"] = ["expanded": 6, "wide": 6] }
                 return area
             }
-            if screen {
+            if tabbed {
+                let route = request.localizedCaseInsensitiveContains("after saving") &&
+                    intent.words.isDisjoint(with: ["not","never","without","stay"])
+                let tabs = views.enumerated().map { index, view -> [String: String] in
+                    let pair = view.split(separator: ":", maxSplits: 1)
+                    let kind = String(pair[0])
+                    let source = String(pair[1])
+                    var item = ["id": "tab\(index+1)", "label": source.replacingOccurrences(of: "_", with: " ").capitalized, kind: source]
+                    if route, kind == "form", index + 1 < views.count { item["after_save"] = "tab\(index+2)" }
+                    return item
+                }
+                edit.value = try json(["title":label, "mode":steps ? "steps" : "tabs", "tabs":tabs])
+            } else if screen {
                 edit.value = try json(["title":label, "layout":layout])
             } else {
                 edit.value = String(decoding: try JSONSerialization.data(withJSONObject: layout, options: [.sortedKeys]), as: UTF8.self)
@@ -606,7 +630,7 @@ struct DesignGuide {
         let words = DesignTarget(request).words
         if scope == .automatic, !words.isDisjoint(with: ["create","new","add","build","make"]) {
             let tools = [("lua","scripts.forms"),("workflow","flows.flows"),("trigger","flows.triggers"),
-                         ("screen","sail.screens"),("layout","sail.screens")]
+                         ("screen","sail.screens"),("layout","sail.screens"),("tabs","sail.screens"),("steps","sail.screens")]
             if let id = tools.first(where: { words.contains($0.0) })?.1,
                let feature = draft.features.first(where: { $0.id == id }),
                words.contains("lua") || DesignTarget(request).explicitTitle != nil {

@@ -76,6 +76,8 @@ var widths = []string{"slim", "compact", "medium", "expanded", "wide"}
 func (d Draft) studio(p screen, x []string) (*h.Page, error) {
 	sail := obj(d.result.roots()["sail"])
 	switch x[0] {
+	case "tabs":
+		return d.tabPage(p, x)
 	case "automation":
 		return d.automationPage(p, x)
 	case "references":
@@ -114,6 +116,9 @@ func (d Draft) studio(p screen, x []string) (*h.Page, error) {
 				to := studio(collection, k, "expanded")
 				if collection == "screens" && obj(v)["layout"] == nil {
 					to = route("browse", "sail", collection, k)
+					if len(seq(obj(v)["tabs"])) > 0 && obj(v)["for"] == nil {
+						to = studio("tabs", k)
+					}
 				}
 				name := text(obj(v)["title"])
 				if name == "" {
@@ -122,6 +127,9 @@ func (d Draft) studio(p screen, x []string) (*h.Page, error) {
 				p.row(name, k, to)
 			}
 			p.row("New "+strings.TrimSuffix(collection, "s"), "Choose a starting view", studio(collection, ""))
+			if collection == "screens" {
+				p.row("New tabs or steps", "Combine views and route form submissions", studio("tabs", ""))
+			}
 			p.group(start, title(collection))
 		}
 		start := len(p.Blocks)
@@ -264,6 +272,9 @@ func references(v any, key string) bool {
 }
 
 func (d Draft) studioEdit(x []string, s *h.Submit) (string, []*Setting, error) {
+	if x[0] == "tabs" {
+		return d.tabEdit(x, s)
+	}
 	if x[0] == "automation" {
 		return d.automationEdit(x, s.Values)
 	}

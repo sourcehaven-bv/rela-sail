@@ -14,20 +14,22 @@ The designer targets single-space documents with lists and forms. It does not co
 
 ## Web and terminal
 
-The same Halyard pages run in a local session shared by browser and terminal. From the repository root, build the browser client and choose an unused output path.
+The browser can design a new app from scratch. Build the client, then choose an unused output path in a private folder.
 
 ```sh
 just build-web
-go run -tags sqlite ./cmd/sail-design -output /tmp/Library.rela
+go run -tags sqlite ./cmd/sail-design -output "$HOME/LibraryDemo.rela"
 ```
 
-Add `-source /path/to/closed.rela` to edit an existing document. Open the printed loopback URL in a browser or use it in another terminal, replacing PORT with the printed number.
+Open the printed loopback URL. Use the printed username and random session password. Keep the terminal output private. Stop the command with Ctrl-C when finished and close the tab.
+
+To design a copy of an existing document, close it first. Use the Apple app or run the terminal editor directly. Both keep the document in process without a listener.
 
 ```sh
-go run ./cmd/rela-sail-tui -server http://127.0.0.1:PORT
+go run -tags sqlite ./cmd/rela-sail-tui -project closed.rela -design-output copy.rela
 ```
 
-Reopen the page to see changes made in another client. Review and save the copy, then stop the command with Ctrl-C. The session serves one draft to local clients. The shared Sail server does not expose the designer. Apple Intelligence, starter examples and library appearance are available in the Apple apps.
+Review changes before saving. Choose a new filename for the copy. The shared Sail server does not expose the designer. Apple Intelligence, starter examples and library appearance are available in the Apple apps.
 
 ## Relationships
 

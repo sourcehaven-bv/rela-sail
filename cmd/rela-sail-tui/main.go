@@ -32,6 +32,7 @@ func run(args []string) error {
 	flags := flag.NewFlagSet("rela-sail-tui", flag.ContinueOnError)
 	server := flags.String("server", "", "Sail server URL (optional HALYARD_TOKEN)")
 	project := flags.String("project", "", "local project folder or .rela document (desktop access)")
+	output := flags.String("design-output", "", "edit a local document structure and save a new copy (sqlite build)")
 	start := flags.String("open", "", "page path to open initially")
 	palette := flags.String("palette", "", "recognition colours: standard or safe")
 	images := flags.Bool("images", true, "display images instead of alt text")
@@ -58,6 +59,18 @@ func run(args []string) error {
 	cfg := tui.Config{Start: *start, NoImages: !*images, Renderers: r, HTTP: tui.HTTPClient()}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
+	if *output != "" {
+		if *server != "" {
+			return errors.New("design-output requires a local project")
+		}
+		handler, err := localDesigner(*project, *output)
+		if err != nil {
+			return err
+		}
+		cfg.Server = "http://localhost" + halyardui.Prefix
+		cfg.HTTP.Transport = desktopTransport{handler}
+		return tui.Run(ctx, cfg)
+	}
 	if *project != "" {
 		return withProject(ctx, *project, cfg, tui.Run)
 	}

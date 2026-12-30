@@ -21,6 +21,7 @@ struct MacAppIdentity: View {
     let icon: AppIcon
     @Binding var symbol: String?
     @Binding var accent: AppAccent?
+    var suggestedName: String? = nil
     @State private var choosingAppearance = false
     @FocusState private var nameFocused: Bool
 
@@ -30,13 +31,13 @@ struct MacAppIdentity: View {
         HStack(spacing: 16) {
             AppTile(symbol: symbol ?? icon.symbol, tint: color.color, side: 58)
             VStack(alignment: .leading, spacing: 6) {
-                Text("App name").font(.headline)
-                TextField("App name", text: $name)
+                Text(suggestedName == nil ? "App name" : "App name (optional)").font(.headline)
+                TextField("App name", text: $name, prompt: Text(suggestedName ?? "App name"))
                     .labelsHidden().textFieldStyle(.roundedBorder).controlSize(.large)
                     .focused($nameFocused)
             }
         }
-        .onAppear { nameFocused = true }
+        .onAppear { nameFocused = suggestedName == nil }
         Button { choosingAppearance = true } label: {
             HStack {
                 Text("Icon and color")

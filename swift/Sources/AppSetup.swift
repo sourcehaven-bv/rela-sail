@@ -86,6 +86,13 @@ struct AppSetup: View {
                 MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent)
                 installDetails(file)
             }
+        case .remote:
+            setupSheet("Connect to a Server", detail: "Use an existing online app. You’ll need a network connection.",
+                       saveTitle: "Connect") {
+                serverDetails
+                MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent,
+                               suggestedName: suggestedServerName)
+            }
         default:
             setupNavigation.frame(minWidth: 480, idealWidth: 520, minHeight: 540)
         }
@@ -102,6 +109,32 @@ struct AppSetup: View {
     }
 
     #if os(macOS)
+    @FocusState private var addressFocused: Bool
+
+    private var suggestedServerName: String {
+        guard let host = (try? LibraryApp.server(address))?.host else { return "Use the server name" }
+        return library.uniqueName(host)
+    }
+
+    private var serverDetails: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Server address").font(.headline)
+                addressField.focused($addressFocused).accessibilityLabel("Server address")
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Access token (optional)").font(.headline)
+                SecureField("Enter a token if your server requires one", text: $token)
+                    .accessibilityLabel("Access token (optional)")
+                Label("Saved in Keychain on this Mac.", systemImage: "key")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .textFieldStyle(.roundedBorder).controlSize(.large)
+        .padding(16).libraryPanel()
+        .onAppear { addressFocused = true }
+    }
+
     private func installDetails(_ file: URL) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(file.lastPathComponent, systemImage: "doc")
@@ -132,7 +165,7 @@ struct AppSetup: View {
             }
             content().disabled(busy)
             HStack {
-                if saveTitle != nil {
+                if saveTitle != nil && !remote {
                     Label(cloud ? "iCloud" : "On this Mac", systemImage: cloud ? "icloud" : "internaldrive")
                         .foregroundStyle(.secondary)
                 }
@@ -219,7 +252,17 @@ struct AppSetup: View {
     private var clean: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canSave: Bool {
         if case .install = page, !trusted { return false }
-        return remote ? !address.isEmpty : !clean.isEmpty
+        return remote ? !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : !clean.isEmpty
+    }
+
+    private var addressField: some View {
+        TextField("https://example.com", text: $address)
+            .autocorrectionDisabled()
+            #if os(iOS)
+            .textInputAutocapitalization(.never).keyboardType(.URL)
+            #endif
+            .onChange(of: address) { _, _ in token = "" }
+            .disabled(editing != nil)
     }
 
     @ViewBuilder private var creationOptions: some View {
@@ -274,13 +317,7 @@ struct AppSetup: View {
             }
             if remote {
                 Section {
-                    TextField("https://example.com", text: $address)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never).keyboardType(.URL)
-                        #endif
-                        .onChange(of: address) { _, _ in token = "" }
-                        .disabled(editing != nil)
+                    addressField
                     SecureField(editing == nil ? "Token (optional)" : "New token (leave blank to keep)", text: $token)
                         .disabled(clearToken)
                     if editing != nil { Toggle("Remove saved token", isOn: $clearToken) }

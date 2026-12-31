@@ -30,6 +30,9 @@ func (c Change) section() string {
 	if c.Entity != "" {
 		return title(c.Entity)
 	}
+	if path := c.target(); len(path) > 0 && path[0] == "scripts" {
+		return "Lua scripts"
+	}
 	if f := lookup(c.target()); f != nil {
 		return f.group + " · " + f.title
 	}
@@ -79,7 +82,10 @@ func (e *Editor) review(p screen) (*h.Page, error) {
 	if c.removal() {
 		p.row("Check before saving", "Removal may make existing values inaccessible in the copy.", "")
 	}
-	if c.Kind == "body" {
+	if path[0] == "scripts" {
+		p.row("Original source", text(e.original.scripts[path[1]]), "")
+		p.row("Draft source", text(d.result.scripts[path[1]]), "")
+	} else if c.Kind == "body" {
 		_, before := e.original.form(c.Entity)
 		_, after := d.result.form(c.Entity)
 		p.row("Markdown body", enabled(before)+" → "+enabled(after), "")
@@ -105,7 +111,9 @@ func (e *Editor) review(p screen) (*h.Page, error) {
 			p.row("Preview form", "", "/design/preview/"+c.Entity)
 		}
 	}
-	if c.Setting != nil || c.Relation != nil {
+	if path[0] == "scripts" {
+		p.row("Lua scripts", "Inspect and test", studio("scripts"))
+	} else if c.Setting != nil || c.Relation != nil {
 		for len(path) > 1 {
 			if node, ok := d.result.resolve(path); ok || node != nil {
 				break

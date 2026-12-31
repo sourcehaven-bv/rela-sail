@@ -56,6 +56,9 @@ func (e *Editor) apply(s *h.Submit) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if path[0] == "scripts" {
+			return e.scriptSubmit(draft, path, s)
+		}
 		to, edits, err := draft.studioEdit(path, s)
 		if err != nil {
 			return "", err

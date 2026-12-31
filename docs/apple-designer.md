@@ -124,3 +124,21 @@ A trigger watches a field for a specific value and sets another field.
 Review its event and ordered outputs separately. Rela checks the app
 configuration, roles and permissions. Test real side effects in a separate
 project before deployment.
+
+### Lua scripts
+
+Open Lua scripts to add a file or start with an entity form. The editor
+checks Lua syntax on save and shows both sources in review. Only ordinary
+top-level scripts with simple names up to 32 KiB are editable. Saving a
+script does not attach it to any event.
+
+Run sample opens a fresh VM with no standard libraries and no project.
+The runner accepts locals, conditions, literals, table construction,
+field access, calls and returns. It excludes loops, functions, jumps,
+concatenation and mutation. Use print, rela.get_entity("SAMPLE"),
+rela.create_entity and rela.flow.emit. Each prompt replays earlier answers
+in a new VM. Forms accept text, textarea and select with a submit action.
+Cancel stops the sample. Simulated creates check entity and property names
+and show the intended values. They cannot establish that a real write
+would pass permissions or validation. Inspect scripts before installing
+an app as Rela can run them through configured actions.

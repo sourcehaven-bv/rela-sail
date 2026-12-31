@@ -28,6 +28,7 @@ type Request struct {
 
 type Result struct {
 	Data      []byte
+	scripts   object
 	projected object
 	design
 }
@@ -299,6 +300,10 @@ func Build(c Request) (Result, error) {
 			}
 		}
 	}
+	reply.scripts, err = readScripts(config)
+	if err != nil {
+		return reply, err
+	}
 	var changes []Change
 	if len(c.Body) > 0 {
 		if err = json.Unmarshal(c.Body, &changes); err != nil {
@@ -309,7 +314,12 @@ func Build(c Request) (Result, error) {
 		return reply, errors.New("use at most 64 changes")
 	}
 	for i, x := range changes {
-		if err = d.apply(x); err != nil {
+		if x.Kind == "configure" && x.Setting != nil && len(x.Setting.Path) > 0 && x.Setting.Path[0] == "scripts" {
+			err = writeScript(config, reply.scripts, x.Setting)
+		} else {
+			err = d.apply(x)
+		}
+		if err != nil {
 			return reply, fmt.Errorf("Change %d: %w", i+1, err)
 		}
 	}

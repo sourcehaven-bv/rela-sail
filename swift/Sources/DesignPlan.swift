@@ -58,12 +58,12 @@ struct SchemaChange: Codable, Equatable, Sendable {
             return "Link \(entity) → \(relation.many ? "many" : "one") \(relation.target) · \(label) / \(relation.inverse)"
         }
         return switch kind {
-        case "body": "Markdown body on \(entity) · " + (body == true ? "On" : "Off")
+        case "body": "Notes section on \(entity) · " + (body == true ? "On" : "Off")
         case "addEntity": "Add \(label) (\(entity))"
         case "removeEntity": "Remove \(entity) and its forms and lists"
         case "removeField": "Remove \(entity).\(field)"
         case "labelField": "Relabel \(entity).\(field) to \(label)"
-        default: "Add \(entity).\(field) as \(label) · \(type == "enum" ? options : type)"
+        default: "Add \(entity).\(field) as \(label) · \(type == "enum" ? options : type == "markdown" ? "Formatted text" : type)"
         }
     }
 }

@@ -60,3 +60,6 @@ the request and the evidence for its current status.
 - Edit and check Lua in a draft. Keep tests isolated and show what the script would do.
 - Extend the existing on-device wizard with reviewed proposals for these tools.
 - Guide users through tabbed screens and steps, including form destinations. Verified the Intake handoff in Chrome and checked its destination ID after reordering.
+- Explain Required, Unique values, ranges, precision and relationship options next to the controls. Hide uniqueness for unsupported field types.
+- Use Formatted text and Notes section in the designer, keeping the existing file format.
+- Inspect the macOS demo screens with empty and populated data. The Notes table header is clipped and its empty message sits at the bottom.

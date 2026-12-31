@@ -71,6 +71,14 @@ import Testing
     #expect(prompts.detail("size", in: "Add size (choice: small, large) and color (text)") == "size (choice: small, large)")
 }
 
+@Test func friendlyFieldLanguage() {
+    #expect(DesignTarget("Show the notes section for task").bodyToggle == true)
+    #expect(DesignTarget("Hide notes section for task").bodyToggle == false)
+    #expect(DesignTarget("Remove the notes field from task").bodyToggle == nil)
+    #expect(SchemaChange(kind: "body", entity: "task", body: true).summary.contains("Notes section"))
+    #expect(SchemaChange(kind: "addField", entity: "task", type: "markdown").summary.contains("Formatted text"))
+}
+
 @Test func assistantSeparatesProtectedTargets() throws {
     let a = try DesignTarget("Remove lockers from coach, never from gym.").editRequest()
     #expect(a == "Remove lockers from coach")

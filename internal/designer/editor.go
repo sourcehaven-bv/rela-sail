@@ -206,7 +206,7 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 	}
 	if path == "/design/new" {
 		p.Title = "New entity"
-		fields := []input{nameInput("Book"), keyInput(), {Name: "body", Label: "Markdown body", Type: "boolean", Value: true}}
+		fields := []input{nameInput("Book"), keyInput(), {Name: "body", Label: "Notes section", Help: notesHelp, Type: "boolean", Value: true}}
 		if field := d.result.spacePicker(); field != nil {
 			fields = append(fields, *field)
 		}
@@ -252,7 +252,7 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		}
 		for _, key := range fields {
 			f := obj(props[key])
-			desc := kindLabel(f)
+			desc := d.result.fieldKind(k, key, f)
 			if f["required"] == true {
 				desc += " · Required"
 			}
@@ -277,9 +277,9 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		p.row("Add relationship", "", "/design/link/"+k)
 		p.group(start, "Relationships")
 		if _, on := d.result.form(k); on {
-			p.action("body", "Turn off Markdown body", "")
+			p.action("body", "Hide notes section", "")
 		} else {
-			p.action("body", "Turn on Markdown body", "")
+			p.action("body", "Show notes section", "")
 		}
 		p.row("Entity settings", "Identity, labels and display", route("form", "schema", "entities", k))
 		if form, _ := d.result.form(k); form != "" {
@@ -310,9 +310,9 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		}
 		pages.EditorForm(p.Page, "Add relationship", []input{
 			{Name: "target", Label: "Related entity", Type: "choice", Choices: choices, Required: true},
-			{Name: "many", Label: "Allow multiple records", Type: "boolean"},
+			{Name: "many", Label: "Allow multiple records", Type: "boolean", Help: "Let people link more than one record here, such as several authors for a book."},
 			{Name: "label", Label: "Picker label", Type: "text", Placeholder: "Use related entity name"},
-			{Name: "inverse", Label: "Reverse label", Type: "text", Placeholder: text(m["label_plural"])}, keyInput()})
+			{Name: "inverse", Label: "Reverse label", Type: "text", Help: "What people see on the other side of the link, such as Books on an author’s page.", Placeholder: text(m["label_plural"])}, keyInput()})
 	case "preview":
 		return e.preview(p.Page, k)
 	default:

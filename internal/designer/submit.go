@@ -194,7 +194,7 @@ func (e *Editor) apply(s *h.Submit) (string, error) {
 		if c.Type == "rows" || c.Type == "external_ref" {
 			r.Required = false
 		}
-		if slices.Contains([]string{"file", "image", "rows", "choices", "tags", "external_ref"}, c.Type) {
+		if slices.Contains(nonUniqueKinds, c.Type) || c.Kind == "labelField" && f["list"] == true {
 			r.Unique = false
 		}
 		if numeric(c.Type) {

@@ -128,3 +128,19 @@ print(b.data.choice)`
 	send(test, "save", object{"choice": "yes"})
 	send(f, "remove", nil)
 }
+
+func TestWizardTools(t *testing.T) {
+	e, _ := studioFixture(t)
+	changes := []Change{
+		{Kind: "configure", Setting: &Setting{Suggested: true, Operation: "compose", Path: []string{"flows", "flows", "progress"}, Value: `{"label":"Progress","entity":"task","field":"status","stages":"todo,in_progress,done"}`}},
+		{Kind: "configure", Setting: &Setting{Suggested: true, Operation: "compose", Path: []string{"flows", "triggers", "stamp"}, Value: `{"label":"Stamp","entity":"task","field":"status","becomes":"done","target":"deadline","value":"{{today}}"}`}},
+		{Kind: "configure", Entity: "task", Setting: &Setting{Suggested: true, Operation: "add", Path: []string{"scripts", "capture.lua"}, Value: scriptStarter("task")}},
+	}
+	if err := e.Accept(changes); err != nil {
+		t.Fatal(err)
+	}
+	bad := Change{Kind: "configure", Entity: "task", Setting: &Setting{Suggested: true, Operation: "add", Path: []string{"scripts", "changed.lua"}, Value: scriptStarter("task") + "print('more')"}}
+	if err := e.Accept(append(changes, bad)); err == nil {
+		t.Fatal("accepted changed source")
+	}
+}

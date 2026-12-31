@@ -63,6 +63,24 @@ func (d design) configure(c *Setting) error {
 			return errors.New("invalid key")
 		}
 	}
+	if c.Operation == "compose" {
+		if len(path) != 3 || path[0] != "flows" || path[1] != "flows" && path[1] != "triggers" {
+			return errors.New("choose a workflow or trigger")
+		}
+		var values object
+		if json.Unmarshal([]byte(c.Value), &values) != nil || values == nil {
+			return errors.New("invalid automation options")
+		}
+		values["key"] = path[2]
+		kind := map[string]string{"flows": "flow", "triggers": "trigger"}[path[1]]
+		draft := Draft{result: Result{design: d}}
+		_, edits, err := draft.automationEdit([]string{"automation", kind, text(values["entity"])}, values)
+		if err != nil {
+			return err
+		}
+		edits[0].Suggested = c.Suggested
+		return d.configure(edits[0])
+	}
 	if c.Operation == "view" {
 		if len(path) != 3 || path[0] != "app" {
 			return errors.New("choose a view")

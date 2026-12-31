@@ -169,7 +169,7 @@ var optionFields = []struct {
 func numeric(t string) bool { return t == "integer" || t == "decimal" || t == "currency" }
 func (c Change) summary() string {
 	if s := c.Setting; s != nil {
-		verb := map[string]string{"view": "Add view", "add": "Add", "append": "Add to", "remove": "Remove", "up": "Move up", "down": "Move down", "set": "Edit"}[s.Operation]
+		verb := map[string]string{"compose": "Add automation", "view": "Add view", "add": "Add", "append": "Add to", "remove": "Remove", "up": "Move up", "down": "Move down", "set": "Edit"}[s.Operation]
 		return verb + " · " + title(s.Path[len(s.Path)-1])
 	}
 	switch c.Kind {

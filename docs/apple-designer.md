@@ -142,3 +142,22 @@ Cancel stops the sample. Simulated creates check entity and property names
 and show the intended values. They cannot establish that a real write
 would pass permissions or validation. Inspect scripts before installing
 an app as Rela can run them through configured actions.
+
+### On-device tool requests
+
+Use “called” followed by a short title. For example, try “Create a screen
+called Planning with list:tasks and list:projects in the menu” or “Create
+a workflow called Progress for task using status values todo, in_progress,
+done in that order”. A trigger can watch a single field and set another.
+Select Reusable areas in the assistant to compose a group.
+
+For “Create a Lua form called Capture for task”, the wizard chooses the
+entity. Sail supplies the complete form template. Review the source before
+adding it to the draft. The Go builder rejects suggested Lua that differs
+from that template. Edit other source manually and use Run sample to try it.
+
+Run experiments/designer/tool_trials.sh after building the macOS core.
+The trial runs each of four fixed English requests three times on Tasks.
+It checks paths and selected values, saves copies and reopens them. This
+is a narrow smoke test of the production wizard. It does not evaluate
+general language understanding or execution of proposed automations.

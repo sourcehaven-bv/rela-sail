@@ -191,6 +191,7 @@ struct DesignFeature: Codable, Sendable, Identifiable {
     let path: [String]
     let title, group, shape, fields, example: String
     let keys: [String]
+    var templates: [String: String]? = nil
     var id: String { path.joined(separator: ".") }
 }
 
@@ -389,10 +390,127 @@ extension DesignGuide {
 }
 
 @available(macOS 26, iOS 26, *)
+@Generable private struct ScreenPlan {
+    @Guide(description: "Copy exact view identifiers including kind: prefix, in user order", .count(1...8))
+    var views: [String]
+}
+
+@available(macOS 26, iOS 26, *)
+@Generable private struct WorkflowPlan {
+    var entity: String
+    var field: String
+    @Guide(description: "All stage values in order, copying exact choice keys", .count(2...12))
+    var stages: [String]
+}
+
+@available(macOS 26, iOS 26, *)
+@Generable private struct TriggerPlan {
+    var entity: String
+    var field: String
+    var becomes: String
+    var target: String
+    var value: String
+}
+
+@available(macOS 26, iOS 26, *)
+extension DesignGuide {
+    private func tool(_ feature: DesignFeature, request: String, draft: DesignDraft) async throws -> DesignDraft {
+        let intent = DesignTarget(request)
+        guard let label = intent.explicitTitle, !intent.removing else {
+            throw DesignQuestion(message: "Give the new item a name using “called” followed by its title.")
+        }
+        let key = label.lowercased().replacingOccurrences(of: "[^a-z0-9]+", with: "_", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
+        guard key.range(of: "^[a-z][a-z0-9_]{0,39}$", options: .regularExpression) != nil else {
+            throw DesignQuestion(message: "Use a short name starting with a letter.")
+        }
+        let fields = draft.schema.keys.sorted().map { entity in
+            let props = draft.schema[entity]?.properties ?? [:]
+            return entity + ": " + props.keys.sorted().map { key in
+                key + (props[key]?.values.map { " [" + $0.joined(separator: ", ") + "]" } ?? "")
+            }.joined(separator: ", ")
+        }.joined(separator: "\n")
+        let prompt = "Use existing keys only. Definitions:\n\(fields.prefix(1800))\nRequest: \(request)"
+        report("Designing \(label)…", draft)
+        func json(_ data: [String: Any]) throws -> String {
+            String(decoding: try JSONSerialization.data(withJSONObject: data, options: [.sortedKeys]), as: UTF8.self)
+        }
+        var result = draft
+        var edit = SchemaChange.Setting(path: feature.path + [key], operation: "add", value: "", suggested: true)
+        var owner = ""
+        switch feature.id {
+        case "scripts.forms":
+            let entity: String = try await ask("Select the entity for the new Lua capture form. Return only its key.\n" + prompt) { (a: OwnerChoice) in
+                guard feature.templates?[a.key] != nil, intent.mentions(a.key, label: draft.schema[a.key]?.label) else {
+                    throw DesignQuestion(message: "Name the entity to capture.")
+                }
+                return a.key
+            }
+            owner = entity
+            edit.path = ["scripts", key + ".lua"]
+            edit.value = feature.templates?[entity] ?? ""
+        case "sail.screens", "sail.groups":
+            let screen = feature.id == "sail.screens"
+            let kinds = ["lists","kanbans","forms","dashboards","calendars","gantts","grids","documents"]
+            let sources = draft.features.flatMap { f -> [String] in
+                if screen && f.id == "sail.groups" { return f.keys.map { "group:" + $0 } }
+                guard let kind = f.path.last, f.path.first == "app", kinds.contains(kind) else { return [] }
+                return f.keys.map { String(kind.dropLast()) + ":" + $0 }
+            }
+            let views: [String] = try await ask("Choose views for a layout. Available identifiers: \(sources.prefix(80)). Request: \(request)") { (a: ScreenPlan) in
+                guard a.views.allSatisfy(sources.contains) else { throw DesignQuestion(message: "Choose only existing views with their prefixes.") }
+                return a.views
+            }
+            let layout = views.enumerated().map { index, view -> [String: Any] in
+                var area: [String: Any] = ["id": "area\(index+1)"]
+                if view.hasPrefix("group:") { area["use"] = String(view.dropFirst(6)) } else { area["view"] = view }
+                if views.count > 1 { area["span"] = ["expanded": 6, "wide": 6] }
+                return area
+            }
+            if screen {
+                edit.value = try json(["title":label, "layout":layout])
+            } else {
+                edit.value = String(decoding: try JSONSerialization.data(withJSONObject: layout, options: [.sortedKeys]), as: UTF8.self)
+            }
+        case "flows.flows":
+            edit.operation = "compose"
+            edit.value = try await ask("Select the subject, watched field and ordered values. Include the starting value.\n" + prompt) { (a: WorkflowPlan) in
+                guard let f = draft.schema[a.entity]?.properties?[a.field],
+                      a.stages.allSatisfy({ (f.values?.contains($0) ?? true) && intent.mentions($0, label: f.labels?[$0]) })
+                else { throw DesignQuestion(message: "Use a real field and only the stated choice keys.") }
+                return try json(["entity":a.entity, "label":label, "field":a.field, "stages":a.stages.joined(separator:",")])
+            }
+        case "flows.triggers":
+            edit.operation = "compose"
+            edit.value = try await ask("When field becomes a value, set target to value. Copy both literal values exactly.\n" + prompt) { (a: TriggerPlan) in
+                guard let props = draft.schema[a.entity]?.properties, props[a.field] != nil, props[a.target] != nil,
+                      a.field != a.target, request.contains(a.value), request.contains(a.becomes) else {
+                    throw DesignQuestion(message: "Specify two different fields and both exact values.")
+                }
+                return try json(["entity":a.entity,"label":label,"field":a.field,"becomes":a.becomes,"target":a.target,"value":a.value])
+            }
+        default: throw DesignQuestion(message: "Choose a design tool.")
+        }
+        try await result.append(SchemaChange(kind: "configure", entity: owner, setting: edit), request: request)
+        if feature.id == "sail.screens", intent.words.contains("menu"), intent.words.isDisjoint(with: ["no","without","hidden","not"]) {
+            let item = SchemaChange.Setting(path: ["sail","menu"], operation: "append",
+                value: try json(["screen": key, "label": label, "weight": "main"]), suggested: true)
+            try await result.append(SchemaChange(kind: "configure", entity: "", setting: item), request: request)
+        }
+        return result
+    }
+}
+
+@available(macOS 26, iOS 26, *)
 extension DesignGuide {
     private func configure(_ path: [String], request: String, draft: DesignDraft) async throws -> DesignDraft {
         guard let feature = draft.features.first(where: { path.starts(with: $0.path) }) else {
             throw DesignQuestion(message: "Choose a configuration section.")
+        }
+        if path == feature.path, feature.id == "scripts.forms" ||
+            (["sail.screens", "sail.groups", "flows.flows", "flows.triggers"].contains(feature.id)
+                && DesignTarget(request).explicitTitle != nil && !DesignTarget(request).removing) {
+            return try await tool(feature, request: request, draft: draft)
         }
         let names = draft.schema.keys.sorted().map { key in
             let props = draft.schema[key]?.properties ?? [:]
@@ -484,6 +602,16 @@ struct DesignGuide {
         try DesignAssistant.checkAvailability()
         if case .configuration(let path) = scope {
             return try await configure(path, request: request, draft: draft)
+        }
+        let words = DesignTarget(request).words
+        if scope == .automatic, !words.isDisjoint(with: ["create","new","add","build","make"]) {
+            let tools = [("lua","scripts.forms"),("workflow","flows.flows"),("trigger","flows.triggers"),
+                         ("screen","sail.screens"),("layout","sail.screens")]
+            if let id = tools.first(where: { words.contains($0.0) })?.1,
+               let feature = draft.features.first(where: { $0.id == id }),
+               words.contains("lua") || DesignTarget(request).explicitTitle != nil {
+                return try await tool(feature, request: request, draft: draft)
+            }
         }
         let request = try DesignTarget(request).editRequest(schema: draft.schema, scope: scope)
         let intent = DesignTarget(request)

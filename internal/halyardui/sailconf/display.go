@@ -10,6 +10,8 @@ import (
 )
 
 type TaskSection struct {
+	Complete   string   `yaml:"complete"`
+	Reopen     string   `yaml:"reopen"`
 	Status     string   `yaml:"status"`
 	Done       []string `yaml:"done"`
 	Date       string   `yaml:"date"`
@@ -82,7 +84,10 @@ func (c *Config) validateDisplay(raw map[string]any, cfg *uiconf.Config) []strin
 		path := "types." + typ + ".task_sections"
 		sections := asMap(asMap(asMap(raw["types"])[typ])["task_sections"])
 		for source, t := range style.TaskSections {
-			errs = append(errs, uiconf.UnknownKeysIn(path+"."+source, asMap(sections[source]), []string{"status", "done", "date", "person", "add_label", "add_own_type"})...)
+			errs = append(errs, uiconf.UnknownKeysIn(path+"."+source, asMap(sections[source]), []string{"status", "done", "complete", "reopen", "date", "person", "add_label", "add_own_type"})...)
+			if (t.Complete != "" || t.Reopen != "") && (t.Complete == "" || !slices.Contains(t.Done, t.Complete) || t.Reopen == "" || slices.Contains(t.Done, t.Reopen)) {
+				errs = append(errs, path+"."+source+": choose a done value for complete and an unfinished value for reopen")
+			}
 			if source == "" || source == "entry" || t.Status == "" || len(t.Done) == 0 || slices.Contains(t.Done, "") {
 				errs = append(errs, path+"."+source+": expected a related source, status and done values")
 			}

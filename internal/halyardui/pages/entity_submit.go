@@ -19,6 +19,7 @@ import (
 // entitySubmit performs the actions of one built entity page with what the
 // build read.
 type entitySubmit struct {
+	toggles map[string]linkedToggle
 	ordered map[string]sectionPosition
 	ec      *entityCtx
 	fields  map[string]fieldRef
@@ -36,6 +37,28 @@ func (es *entitySubmit) submit(ctx context.Context, a *halyard.Action, s *halyar
 			Detail: T(ctx, "An earlier state cannot be changed.")}), nil
 	}
 	id := a.ID
+	if id == completeLinked || id == reopenLinked {
+		toggle, ok := es.toggles[s.Subject]
+		if !ok || toggle.action != id {
+			return unknownSubject(langOf(ctx), s.Subject), nil
+		}
+		return toggle.apply(ctx, ec.in, s)
+	}
+	if strings.HasPrefix(id, sectionDrop+":") {
+		pos, ok := es.ordered[s.Subject]
+		before, valid := s.Values["before"].(string)
+		if !ok || !valid || pos.target == "" || s.Target != pos.target || id != sectionDrop+":"+pos.target || before == s.Subject {
+			return invalidPosition(ctx, s.Subject), nil
+		}
+		if before == "" && pos.id != pos.last {
+			return pos.order.move(ctx, ec.in.API, pos.id, "", pos.last)
+		}
+		next, ok := es.ordered[before]
+		if !ok || next.order != pos.order {
+			return invalidPosition(ctx, s.Subject), nil
+		}
+		return pos.order.move(ctx, ec.in.API, pos.id, next.id, "")
+	}
 	if id == cardEarlier || id == cardLater {
 		pos, ok := es.ordered[s.Subject]
 		if !ok {

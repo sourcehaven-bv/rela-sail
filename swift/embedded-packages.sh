@@ -83,6 +83,8 @@ cp patches/ReadingList.swift "$tmp/components/Sources/HalyardComponents/"
 cp patches/ReadingTitle.swift "$tmp/components/Sources/HalyardComponents/"
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/composer.patch
 cp patches/Composer.swift "$tmp/halyard/swift/Sources/HalyardUI/"
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/relations.patch
+cp patches/LinkedRows.swift "$tmp/components/Sources/HalyardComponents/"
 for package in halyard components; do
     rm -rf "$dest/$package"
     mv "$tmp/$package" "$dest/"

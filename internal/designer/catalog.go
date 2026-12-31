@@ -24,7 +24,7 @@ var catalog = []feature{
 
 	{"Model", "schema", "entities", "Entity types", "map", "label label_plural description display_property id_type id_prefix id_caps notice color border_color abstract? extends aliases+ properties+ faces+ query_scopes+", "{label: Book, properties: {title: {type: string}}}"},
 	{"Model", "schema", "types", "Reusable types and transitions", "map", "description values+ labels+ descriptions+ default initial transitions+ validations+", "{values: [todo, done]}"},
-	{"Model", "schema", "relations", "Relationships", "map", "label description from+ to+ inverse+ min_outgoing# max_outgoing# min_incoming# max_incoming# symmetric? orderable? owning? within+ scope+ properties+ content+ on_change+", "{from: [book], to: [writer], label: Author}"},
+	{"Model", "schema", "relations", "Relationships", "map", "label description from+ to+ inverse+ min_outgoing# max_outgoing# min_incoming# max_incoming# symmetric? orderable owning? within+ scope+ properties+ content+ on_change+", "{from: [book], to: [writer], label: Author}"},
 	{"Model", "schema", "validations", "Validation rules", "list", "name description entity_type@entity severity enforce when+ then+ when_condition then_condition faces+ per content+ relations+", "{name: required_title, entity_type: book, then: ['title!=']}"},
 	{"Model", "schema", "worlds", "Worlds and visibility", "map", "label hidden? select+ overrides+ otherwise+ edits+ create+ primary_for+ banner+ messages+ on_absent+", ""},
 	{"Model", "schema", "copies", "Copy rules", "map", "from to fields+ relations+ guard+ on_success+", ""},

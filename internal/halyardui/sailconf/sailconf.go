@@ -100,7 +100,7 @@ type Config struct {
 	Boards      map[string]BoardStyle `yaml:"boards"`
 	Lists       map[string]ListStyle  `yaml:"lists"`
 	Forms       map[string]FormStyle  `yaml:"forms"`
-	HideChanges bool                  `yaml:"hide_changes"`
+	HideChanges *bool                 `yaml:"hide_changes"`
 	Agendas     map[string]Agenda     `yaml:"agendas"`
 	Groups      map[string][]Area     `yaml:"groups"`
 	Requires    string                `yaml:"requires"`

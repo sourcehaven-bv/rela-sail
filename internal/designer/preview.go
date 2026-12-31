@@ -4,6 +4,7 @@ package designer
 
 import (
 	"encoding/json"
+	"maps"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/pages"
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
@@ -28,7 +29,21 @@ func (e *Editor) preview(p *h.Page, key string) (*h.Page, error) {
 	if err = yaml.Unmarshal(raw, &cfg.Forms); err != nil {
 		return nil, err
 	}
-	raw, err = json.Marshal(e.current.result.schema)
+	// The schema declares order as a direction string, while the API
+	// represents it with per-side flags. Form previews have no ordering
+	// controls. Leave it out without modifying the editable definition.
+	model := maps.Clone(e.current.result.schema)
+	if relations := maps.Clone(obj(model["relations"])); relations != nil {
+		for id, raw := range relations {
+			if rel := obj(raw); rel["orderable"] != nil {
+				preview := maps.Clone(rel)
+				delete(preview, "orderable")
+				relations[id] = preview
+			}
+		}
+		model["relations"] = relations
+	}
+	raw, err = json.Marshal(model)
 	if err != nil {
 		return nil, err
 	}

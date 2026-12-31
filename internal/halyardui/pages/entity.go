@@ -31,6 +31,7 @@ const maxPeople = 50
 
 // entityCtx is what one build of an entity page read.
 type entityCtx struct {
+	libraryApp   bool
 	libraryPanel bool
 	in           Input
 	schema       *v1.Schema
@@ -104,6 +105,7 @@ func loadEntity(ctx context.Context, in Input, typ, addr string) (*entityCtx, er
 		return nil, ReadError(err)
 	}
 	return &entityCtx{
+		libraryApp:   ctx.Value(appLibraryKey{}) != nil,
 		libraryPanel: ctx.Value(appLibraryKey{}) != nil && in.Target.Query.Get(panelParam) == "1",
 		in:           in, schema: schema, typ: typ, def: def, plural: def.Plural, addr: addr,
 		view: view, e: &view.Entry, past: in.Target.Read.AsOf != "",
@@ -131,7 +133,7 @@ func buildEntity(ctx context.Context, in Input) (Built, error) {
 	pg := ec.page(ctx)
 	pg.page.Facts = itemFacts(in, ec.schema, ec.typ, ec.e, in.Sail.Facts(ec.typ, ""))
 	b := Built{Page: pg.page, Submit: (&entitySubmit{ec: ec, fields: pg.fields, edges: pg.edges, links: pg.links, files: pg.files,
-		ordered: pg.ordered, autos: pg.autos}).submit}
+		toggles: pg.toggles, ordered: pg.ordered, autos: pg.autos}).submit}
 	if !ec.past {
 		b.Live = []uihost.LiveSub{
 			{Key: "view", Path: entityViewPath(ec.typ, ec.addr, in.Target.Read)},
@@ -152,6 +154,7 @@ type fieldRef struct {
 
 // pageBuild collects the parts of an entity page.
 type pageBuild struct {
+	toggles map[string]linkedToggle
 	ordered map[string]sectionPosition
 	page    *halyard.Page
 	fields  map[string]fieldRef
@@ -251,7 +254,7 @@ func (ec *entityCtx) page(ctx context.Context) *pageBuild {
 	panelHistory := ec.in.Target.Query.Get(panelParam) == "1" && slices.ContainsFunc(pb.page.Actions, func(a halyard.Action) bool {
 		return a.ID == "history" && a.To != ""
 	})
-	if !panelHistory && (ec.in.Sail == nil || !ec.in.Sail.HideChanges) {
+	if !panelHistory && ec.in.Sail != nil && ec.in.Sail.HideChanges != nil && !*ec.in.Sail.HideChanges {
 		ec.changesSection(ctx, pb)
 	}
 	if commentable && !ec.in.separateComments {
@@ -298,7 +301,7 @@ func (ec *entityCtx) header(pb *pageBuild) halyard.Block {
 		}
 	}
 	// These keys start with _ so they cannot clash with a property's key.
-	if !ec.libraryPanel {
+	if !ec.libraryApp {
 		h.field("_kind", T(ec.in, "Kind"), ec.typeLabel())
 	}
 	if l := ec.e.Lease; l != nil {
@@ -398,6 +401,7 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 			}
 			ec.relationActions(pb, i, section, blocks)
 			ec.sectionOrder(pb, i, s, blocks)
+			ec.linkedActions(pb, s, blocks)
 		}
 		if s.Heading == "" {
 			props.blocks = append(props.blocks, blocks...)
@@ -760,10 +764,35 @@ func leadHeading(content string) (string, string) {
 // of t selects it.
 func rowClass(t string) string { return "t:" + t }
 
+// A type label distinguishes neighbours only in mixed collections. Count
+// visible entities across groups and tree levels, never inaccessible targets.
+func mixedLinks(s v1.ViewSection) bool {
+	types := map[string]bool{}
+	for _, e := range s.Entities {
+		types[e.Type] = true
+	}
+	for _, g := range s.Groups {
+		for _, e := range g.Entities {
+			types[e.Type] = true
+		}
+	}
+	var visit func([]v1.ViewTreeNode)
+	visit = func(nodes []v1.ViewTreeNode) {
+		for _, n := range nodes {
+			types[n.Entity.Type] = true
+			visit(n.Children)
+		}
+	}
+	visit(s.Tree)
+	delete(types, "")
+	return len(types) > 1 && !slices.Contains(s.Hide, v1.SectionHideType)
+}
+
 // rowBlocks are the related rows of a relation section, as record@1 blocks, and
 // group@1 markup for a grouped section.
 func (ec *entityCtx) rowBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyard.Block, []halyard.Markup) {
 	prefix := "r:" + ec.sectionKey(i) + ":"
+	showType := mixedLinks(s)
 	var blocks []halyard.Block
 	seen := map[string]bool{}
 	add := func(b halyard.Block, typ string) {
@@ -782,7 +811,7 @@ func (ec *entityCtx) rowBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyar
 	}
 	addEntities := func(es []v1.ViewEntity) {
 		for _, e := range es {
-			b := ec.entityRow(prefix, e)
+			b := ec.entityRow(prefix, e, showType)
 			if s.Display == "content" && e.Content != "" {
 				b.Props["text"] = e.Content
 			}
@@ -809,7 +838,7 @@ func (ec *entityCtx) rowBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyar
 	walk = func(nodes []v1.ViewTreeNode, parent string, depth int) {
 		for _, n := range nodes {
 			start := len(blocks)
-			add(ec.entityRow(prefix, n.Entity), n.Entity.Type)
+			add(ec.entityRow(prefix, n.Entity, showType), n.Entity.Type)
 			if len(blocks) == start {
 				continue
 			}
@@ -860,7 +889,7 @@ func (ec *entityCtx) rowBlocks(pb *pageBuild, i int, s v1.ViewSection) ([]halyar
 }
 
 // entityRow is a related entity of a cards or list section as record@1.
-func (ec *entityCtx) entityRow(prefix string, e v1.ViewEntity) halyard.Block {
+func (ec *entityCtx) entityRow(prefix string, e v1.ViewEntity, showType bool) halyard.Block {
 	r := rec{Key: e.ID, Fields: []baseline.Field{}}
 	def := ec.schema.Entities[e.Type]
 	vals := newValuesIn(ec.schema, ec.in)
@@ -892,7 +921,7 @@ func (ec *entityCtx) entityRow(prefix string, e v1.ViewEntity) halyard.Block {
 	}
 	r.look(lk)
 	r.Thumb = vals.Thumb(e.Type, def.Plural, e.ID, e.Props)
-	if e.Type != ec.typ && !ec.libraryPanel {
+	if showType {
 		r.field("_kind", T(ec.in, "Kind"), labelOfType(ec.schema, e.Type))
 	}
 	r.Tone = ec.statusTone(e.Type, e.Props)

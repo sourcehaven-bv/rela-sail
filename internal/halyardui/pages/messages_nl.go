@@ -273,6 +273,8 @@ var nl = map[string]string{
 	"A value is required.":               "Een waarde is verplicht.",
 	"The change has no value.":           "De wijziging bevat geen waarde.",
 	"This form has no such input.":       "Dit formulier heeft dit veld niet.",
+	"Mark complete":                      "Afronden",
+	"Reload the page and try again.":     "Laad de pagina opnieuw en probeer het nog eens.",
 	"The submit lacks the version you saw. Reload the page and try again.": "De versie die je zag ontbreekt. Laad de pagina opnieuw en probeer het nog eens.",
 	"That row is not in this list.":                                        "Die rij staat niet in deze lijst.",
 	"You're all caught up":                                                 "Je bent helemaal bij",

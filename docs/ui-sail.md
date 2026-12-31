@@ -391,7 +391,9 @@ For team priority, define an orderable relation on the parent and scope
 the list and board tabs to that same parent and relation. Leave the sort
 unset for relation order. A sort can replace priority in a view. Only
 edges that rela marks movable have order controls. Ordered detail sections
-offer **Move earlier** and **Move later**. The list also offers the start
+offer **Move earlier** and **Move later**. On Mac, drag a row onto another
+row to take its position in a complete, ungrouped section with a heading.
+The list also offers the start
 of the previous page and the end of the next page when applicable.
 
 Manual order on a standalone list belongs to that reader and list.
@@ -477,6 +479,8 @@ ui:
           subtasks:
             status: status
             done: [done, cancelled]
+            complete: done
+            reopen: todo
             date: due
             person: assigned
             add_label: Add subtask
@@ -498,9 +502,9 @@ ui:
 - **Forms.** Use `template_select: false` instead of `template_label` to
   leave out the chooser while keeping the initial template. Set
   `add_another: false` to offer only the normal save.
-- **Items.** `single_column` ignores field spans. `hide_changes` omits
-  the recent changes section and leaves the History action available
-  when enabled. `parent_line` names a headed cards section by source.
+- **Items.** `single_column` ignores field spans. Record pages omit the recent changes
+  section by default. History remains available when enabled. Set
+  `hide_changes: false` to opt back in. `parent_line` names a headed cards section by source.
   A complete, flat section with parents appears before the subject as
   inline links. Existing link and unlink actions stay with the section.
 - **Tasks.** Name a table section by source. The first column other than
@@ -510,6 +514,12 @@ ui:
   unfinished task gives it a danger tone. The add action uses the section's
   existing create offers. `add_own_type` restricts those offers to the
   current type, including the corresponding header menu.
+- **Completion.** To enable a checkbox on Mac, set `render: input` on
+  the table's status column and configure both `complete` and `reopen`
+  with values from that property. For example, checking an open task
+  sets `done`, and unchecking it sets `todo`. Other terminal states such
+  as `cancelled` have no checkbox. The action requires an editable row
+  and a permitted transition. The client never chooses the value to write.
 
 The Atlas web theme uses the Harbor component styles. Build with
 `VITE_SAIL_THEME=atlas just build` for the compact inspector, the shared

@@ -234,7 +234,15 @@
 
 --- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
 +++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
-@@ -216,7 +216,7 @@
+@@ -69,4 +69,7 @@
+                     .foregroundStyle(.secondary)
+                     .fixedSize(horizontal: false, vertical: true)
++                    #if os(iOS)
++                    .padding(.top, input.type == "boolean" && !readonly ? 6 : 0)
++                    #endif
+             }
+             ForEach(Array(problems(autosave).enumerated()), id: \.offset) { _, p in
+@@ -216,7 +219,7 @@
      private func lineField(_ label: Text, @ViewBuilder field: () -> some View) -> some View {
          #if os(iOS)
 -        if !labelHidden && (!input.props.placeholder.isEmpty || context.session.page?.subject == "entity") {
@@ -244,7 +252,15 @@
 +                label.font(.subheadline.weight(.medium)).accessibilityHidden(true)
                  field()
              }
-@@ -367,4 +367,10 @@
+@@ -362,4 +365,7 @@
+                         })
+                     ) { Text(verbatim: c.label) }
++                    #if os(iOS)
++                    .frame(minHeight: 44)
++                    #endif
+                 }
+             }
+@@ -367,4 +373,10 @@
              Toggle(isOn: Binding(get: { value.boolValue ?? false }, set: { pick(.bool($0)) })) { label }
          case "date":
 +            #if os(iOS)
@@ -255,13 +271,13 @@
 +            #else
              if let chosen = value.stringValue, !chosen.isEmpty {
                  HStack {
-@@ -386,4 +392,5 @@
+@@ -386,4 +398,5 @@
                  }
              }
 +            #endif
          case "number":
              // Number values are strings as the user entered them (spec 6.5.1).
-@@ -634,4 +641,61 @@
+@@ -634,4 +647,61 @@
  }
 
 +#if os(iOS)

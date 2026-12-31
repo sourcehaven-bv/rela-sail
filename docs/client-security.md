@@ -107,7 +107,7 @@ license. Review the local source and its session routing in Sail. No
 additional upstream checkout or prior approval is assumed.
 
 The library build also trusts `swift/embedded-packages.sh` and
-`swift/patches/library.patch`. They rewrite temporary copies of the pinned
+the patches in `swift/patches/`. They rewrite temporary copies of the pinned
 packages to install the local transport and change SwiftUI rendering and
 actions. A malicious adapter could intercept data or misrepresent an
 action. Review the generated differences and test local and remote routing

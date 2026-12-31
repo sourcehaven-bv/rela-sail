@@ -63,3 +63,8 @@ the request and the evidence for its current status.
 - Explain Required, Unique values, ranges, precision and relationship options next to the controls. Hide uniqueness for unsupported field types.
 - Use Formatted text and Notes section in the designer, keeping the existing file format.
 - Inspect the macOS demo screens with empty and populated data. The Notes table header is clipped and its empty message sits at the bottom.
+- Move the Mac app switcher into the sidebar to stop the window toolbar from overlapping the app and the column headings. Keep switching available in Personal Notes and when a local document cannot open.
+- Give empty lists, Search and Timeline centered guidance. Keep filters at the top and remove alternating stripes from unused table space.
+- Keep field labels visible while typing. Group Create and add another, Cancel and Create in the Mac sheet footer. Keep keyboard shortcuts, discard confirmation and validation.
+- Give the designer an actionable starting screen, distinct sidebar icons, selected rows, visible inputs and a direct Save copy action. Keep the existing Halyard forms and validation.
+- Check every starter in the native Mac app. Inspected empty and populated Notes, Pinned, Tasks, Projects, Recipes, Contacts and Inventory lists, both boards, all three calendars, Timeline, Search and all six creation forms. Also checked onboarding, app setup, library, Personal Notes, note and task details, designer navigation, fields, preview, settings, appearance, assistant, configuration, scripts, screens, automations and a draft review. Used separate local documents. Live servers and iCloud account states were outside this visual pass.

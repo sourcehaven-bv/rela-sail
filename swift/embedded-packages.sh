@@ -49,6 +49,7 @@ PY
 # Scope Apple presentation changes to the library builds. Fail on pin drift.
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/library.patch
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/phone.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/mac.patch
 for package in halyard components; do
     rm -rf "$dest/$package"
     mv "$tmp/$package" "$dest/"

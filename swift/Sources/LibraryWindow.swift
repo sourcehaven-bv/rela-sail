@@ -77,6 +77,10 @@ struct LibraryWindow: View {
                     show(app)
                 }
             } else if let app = current {
+                #if os(macOS)
+                content(app).id(session).tint(app.tint)
+                    .environment(\.libraryTab, (app.name, app.symbol, AnyView(switcher(app))))
+                #else
                 VStack(spacing: 0) {
                     if !tabSwitcher {
                         switcher(app)
@@ -86,6 +90,7 @@ struct LibraryWindow: View {
                         .environment(\.libraryTab, (app.name, app.symbol, AnyView(switcher(app))))
                         .onPreferenceChange(LibraryTabsVisible.self) { tabSwitcher = $0 }
                 }
+                #endif
             } else if library.apps.isEmpty {
                 welcome
             } else {
@@ -132,7 +137,11 @@ struct LibraryWindow: View {
 
     @ViewBuilder private func content(_ app: LibraryApp) -> some View {
         switch app.source {
-        case .personal: PersonalView()
+        case .personal:
+            PersonalView()
+                #if os(macOS)
+                .toolbar { ToolbarItem(placement: .navigation) { switcher(app).fixedSize() } }
+                #endif
         case .document: DocumentHost(app: app)
         case .remote:
             if let server = app.endpoint {
@@ -144,7 +153,10 @@ struct LibraryWindow: View {
     }
 
     private func switcher(_ app: LibraryApp) -> some View {
-        HStack {
+        HStack(spacing: 9) {
+            #if os(macOS)
+            app.tile(30)
+            #endif
             Menu {
                 if library.apps.count > 1 {
                     ForEach(library.apps) { other in
@@ -158,17 +170,30 @@ struct LibraryWindow: View {
                     .keyboardShortcut("l", modifiers: [.command, .shift])
             } label: {
                 HStack(spacing: 9) {
+                    #if os(iOS)
                     app.tile(27)
+                    #endif
                     Text(app.name).font(.headline).lineLimit(1)
+                    #if os(iOS)
                     Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(.secondary)
+                    #endif
                 }.frame(minHeight: 44).contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize(horizontal: false, vertical: true)
+            .menuStyle(.borderlessButton)
+            #if os(iOS)
+            .menuIndicator(.hidden)
+            #endif
+            .fixedSize(horizontal: false, vertical: true)
             .tint(.primary)
             Spacer()
         }
+        #if os(macOS)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        #else
         .padding(.horizontal, 16)
         .background(.bar)
+        #endif
     }
 
     private var welcome: some View {
@@ -224,12 +249,21 @@ struct LibraryWindow: View {
                                 Image(systemName: "ellipsis").frame(width: 44, height: 44)
                             }
                             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                            #if os(macOS)
+                            .padding(12)
+                            #endif
                             .accessibilityLabel("Manage " + app.name).tint(.secondary)
                         }
                     }
                 }
                 if !library.hidden.isEmpty { Button("Hidden apps") { setup = .hidden } }
-            }.frame(maxWidth: 1024).padding(20).frame(maxWidth: .infinity)
+            }
+            #if os(macOS)
+            .frame(maxWidth: 920).padding(40)
+            #else
+            .frame(maxWidth: 1024).padding(20)
+            #endif
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -296,6 +330,7 @@ private struct RelaFile: FileDocument {
 }
 
 private struct DocumentHost: View {
+    @Environment(\.libraryTab) private var library
     let app: LibraryApp
     @State private var base: URL?
     @State private var problem: String?
@@ -311,6 +346,9 @@ private struct DocumentHost: View {
                     Label("Couldn’t open app", systemImage: "exclamationmark.triangle")
                 } description: { Text(problem) } actions: {
                     Button("Try again") { retry = UUID() }
+                    #if os(macOS)
+                    library?.menu.fixedSize()
+                    #endif
                 }
             } else { ProgressView("Opening \(app.name)…") }
         }
@@ -339,6 +377,7 @@ extension View {
 }
 
 struct ActionRow: View {
+    @State private var hovered = false
     let title: String
     let detail: String
     let symbol: String
@@ -358,6 +397,13 @@ struct ActionRow: View {
                 Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.leading).padding(15).panel()
+            #if os(macOS)
+            .overlay {
+                RoundedRectangle(cornerRadius: 18)
+                    .strokeBorder(color.opacity(hovered ? 0.6 : 0), lineWidth: 1.5)
+            }
+            .onHover { hovered = $0 }
+            #endif
         }.buttonStyle(.plain)
     }
 }

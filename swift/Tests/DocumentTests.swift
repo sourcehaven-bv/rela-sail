@@ -208,6 +208,7 @@ import Testing
     #expect(DesignTarget("Create a calendar called Schedule for task using deadline.").explicitTitle == "Schedule")
     #expect(!DesignTarget("Add a required file field called receipt").namesField("file"))
     let review = try await editor.page("/design/review")
+    #expect((review.actions ?? []).contains { $0.id == "install" && $0.weight == "main" })
     #expect((review.actions ?? []).contains { $0.to == "/design/review/1" })
     let detail = try await editor.page("/design/review/1")
     #expect((detail.actions ?? []).contains { $0.to == "/design/field/book/cover" })
@@ -337,6 +338,8 @@ import Testing
             projectID = try #require(projects.blocks.first { $0.label == "Spring launch" }?.id.string)
         }
         let form = try await client.page("/s/main/form/entry")
+        #expect((form.actions ?? []).contains { $0.id == "save" && $0.weight == "main" && $0.form == "form:save" })
+        #expect((form.actions ?? []).contains { $0.id == "save_another" && $0.form == "form:save" })
         let inputs = form.blocks.filter { $0.type == Baseline.InputV1.typeName }.compactMap { Baseline.InputV1.decode($0.props) }
         let body = try #require(inputs.first { $0.name == "content" })
         #expect(body.input == "longtext" && body.format == "markdown")

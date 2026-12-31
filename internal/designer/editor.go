@@ -168,6 +168,7 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		start := len(p.Blocks)
 		if len(keys) > 0 {
 			p.row("Add a view", "Lists, boards, calendars and timelines", "/design/view")
+			p.row("Screens and navigation", "Combine views and arrange the menu", route("studio", "screens"))
 			p.row("Configuration", "Model, views, navigation and automation", "/design/config")
 		}
 		p.row("App settings", d.Name, "/design/settings")
@@ -212,6 +213,13 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 	if path == "/design/view" || strings.HasPrefix(path, "/design/view/") {
 		return d.viewPage(p)
 	}
+	if strings.HasPrefix(path, "/design/config/studio/") {
+		_, path, err := location(path)
+		if err != nil {
+			return nil, err
+		}
+		return d.studio(p, path)
+	}
 	if strings.HasPrefix(path, "/design/config") {
 		return d.configPage(p, e.apple)
 	}
@@ -246,6 +254,7 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		}
 		p.row("Add field", "", "/design/field/"+k)
 		p.group(0, "Fields")
+		p.row("Used by", "Inspect configuration references", route("studio", "references", k))
 		start := len(p.Blocks)
 		for _, link := range seq(obj(d.result.projected[k])["designer_relations"]) {
 			l := obj(link)

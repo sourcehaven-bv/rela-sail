@@ -52,3 +52,10 @@ the request and the evidence for its current status.
 | 45 | Make change review structured and actionable. | Grouped changes, linked comparisons to editors and preview, and added validated discard. Exercised field links in Chrome and the terminal. |
 | 46 | Test English-only tuning after the editor PR. | Compared two training sets, three checkpoints and agreement on 72 requests. See [English findings](apple-designer-english.md). |
 | 47 | Improve the existing Apple Intelligence wizard incrementally. | Isolate exclusions before resolving targets, recognize more field and relationship requests, and recover an omitted named field through the existing wizard. |
+
+## Programmable apps
+
+- Bring screen design to local documents. Share the Configure layout control, keep a portable area editor, show how widths affect wrapping and link to navigation.
+- Make flow states, branches and handoffs explorable without running actions.
+- Edit and check Lua in a draft. Keep tests isolated and show what the script would do.
+- Extend the existing on-device wizard with reviewed proposals for these tools.

@@ -96,3 +96,17 @@ The [focused prompt comparison](apple-designer-prompts.md) reruns the three wiza
 The [mixed-edit experiment](apple-designer-mixed.md) compares relabeling and adding fields in one request.
 
 See the [local fine-tuning pilot](apple-designer-tuning.md) for a comparison of direct schema edits in compact JSON and one operation per line, alongside the Apple assistant.
+
+### Screens and navigation
+
+Create a screen from a configured view or reusable group. Add areas and
+choose their widths in a twelve-column row. Switch between Slim, Compact,
+Medium, Expanded and Wide to inspect wrapping. Open an area to move it,
+change its view or edit the width. The web layout control uses the same
+geometry and source checks as Configure. The preview describes placement,
+without reading records. Open All settings for selection links or tabs.
+
+Used by lists exact key matches in configuration mappings. A match can be
+a literal and this list cannot discover references computed at runtime.
+Keep record migrations in Configure, where Rela can authorize and retry
+them. The document designer continues to save a separate copy.

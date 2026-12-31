@@ -25,7 +25,10 @@ func layoutLocation(keys []string) bool {
 	return false
 }
 
-type layoutCell struct {
+type layoutCell = LayoutCell
+
+// LayoutCell is the geometry sent to the Halyard layout control.
+type LayoutCell struct {
 	ID           string            `json:"id"`
 	Span         map[string]int    `json:"span,omitempty"`
 	Presentation map[string]string `json:"presentation,omitempty"`
@@ -75,8 +78,7 @@ func designLayout(in Input, tree any, ref configChild, loc url.Values, version s
 	create := len(keys) == 3
 	screen := keys[2] == "screens"
 	var cells []layoutCell
-	choices := []choice{}
-	sources := map[string]string{}
+	var views []string
 	if !create {
 		for _, c := range configChildren(ref.value()) {
 			id, _ := configGet(c.value(), "id").(string)
@@ -88,8 +90,7 @@ func designLayout(in Input, tree any, ref configChild, loc url.Values, version s
 				item.Presentation[mode.key] = fmt.Sprint(mode.value())
 			}
 			cells = append(cells, item)
-			choices = append(choices, choice{Value: id, Label: id})
-			sources[id] = ""
+
 		}
 	}
 	for _, kind := range []string{"list", "kanban", "form", "dashboard", "calendar", "gantt", "grid", "document", "group"} {
@@ -101,22 +102,11 @@ func designLayout(in Input, tree any, ref configChild, loc url.Values, version s
 			collection = configGet(configGet(configGet(tree, "ui"), "sail"), "groups")
 		}
 		for _, c := range configChildren(collection) {
-			id := fmt.Sprintf("area%d", len(choices)+1)
-			for n := 1; ; n++ {
-				if _, found := sources[id]; !found {
-					break
-				}
-				id = fmt.Sprintf("area%d", len(choices)+1+n)
-			}
-			sources[id] = kind + ":" + c.key
-			choices = append(choices, choice{Value: id, Label: sources[id]})
+			views = append(views, kind+":"+c.key)
 		}
 	}
-	if cells == nil {
-		cells = []layoutCell{}
-	}
-	raw, _ := json.Marshal(cells)
-	inputs := []formInput{{Name: "layout", Label: T(in, "Layout"), Type: vocab.InputLayout, Choices: choices, Value: string(raw), Required: true}}
+	field, sources := LayoutInput(T(in, "Layout"), cells, views)
+	inputs := []formInput{field}
 	if create {
 		inputs = append([]formInput{{Name: "key", Label: T(in, "Key"), Type: "text", Required: true}}, inputs...)
 	}
@@ -171,4 +161,41 @@ func layoutChange(raw string, sources map[string]string) (configEdit, bool) {
 	}
 	b, _ := json.MarshalIndent(rows, "", "  ")
 	return configEdit{Op: "Layout", Raw: string(b)}, true
+}
+
+// LayoutInput binds new IDs to server-supplied views. Existing IDs retain their sources.
+func LayoutInput(label string, cells []LayoutCell, views []string) (EditorInput, map[string]string) {
+	choices := []choice{}
+	sources := map[string]string{}
+	for _, cell := range cells {
+		choices = append(choices, choice{Value: cell.ID, Label: cell.ID})
+		sources[cell.ID] = ""
+	}
+	for _, view := range views {
+		id := fmt.Sprintf("area%d", len(choices)+1)
+		for n := 1; ; n++ {
+			if _, found := sources[id]; !found {
+				break
+			}
+			id = fmt.Sprintf("area%d", len(choices)+1+n)
+		}
+		sources[id] = view
+		choices = append(choices, choice{Value: id, Label: sources[id]})
+	}
+	if cells == nil {
+		cells = []layoutCell{}
+	}
+	raw, _ := json.Marshal(cells)
+	return EditorInput{Name: "layout", Label: label, Type: vocab.InputLayout, Choices: choices, Value: string(raw), Required: true}, sources
+
+}
+
+// LayoutRows checks the submission against the choices from this revision.
+func LayoutRows(raw string, sources map[string]string) ([]map[string]any, bool) {
+	edit, ok := layoutChange(raw, sources)
+	var rows []map[string]any
+	if !ok || json.Unmarshal([]byte(edit.Raw), &rows) != nil {
+		return nil, false
+	}
+	return rows, true
 }

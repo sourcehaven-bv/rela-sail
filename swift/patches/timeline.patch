@@ -1,0 +1,9 @@
+--- a/components/Sources/HalyardComponents/Register.swift
++++ b/components/Sources/HalyardComponents/Register.swift
+@@ -76,5 +76,5 @@
+                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                     } else {
+-                        ViewText(footer: item.props.footer) { Tabbed(item: item) { TimelineLens(item: $0) } }
++                        Tabbed(item: item) { MacTimeline(item: $0) }
+                     }
+                     #else

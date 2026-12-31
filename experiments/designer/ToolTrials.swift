@@ -24,6 +24,8 @@ struct ToolTrials {
         let cases = [
             ("Create a screen called Planning with list:tasks and list:projects in the menu.",
              [["sail","screens","planning"], ["sail","menu"]], ["list:tasks","list:projects"]),
+            ("Create a screen called Intake with steps form:entry then list:tasks. Go to the next step after saving.",
+             [["sail","screens","intake"]], ["steps","after_save","tab2","entry","tasks"]),
             ("Create a workflow called Progress for task using status values todo, in_progress, done in that order.",
              [["flows","flows","progress"]], ["todo,in_progress,done","status"]),
             ("Add a trigger called Stamp for task. When status becomes done set title to Finished.",

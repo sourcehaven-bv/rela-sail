@@ -144,3 +144,17 @@ func TestWizardTools(t *testing.T) {
 		t.Fatal("accepted changed source")
 	}
 }
+
+func TestScreenSteps(t *testing.T) {
+	e, send := studioFixture(t)
+	home := send(studio("tabs", ""), "save", object{"label": "Intake", "first": "form:entry", "second": "list:tasks", "mode": "steps", "handoff": true, "menu": true})
+	send(home, "", nil)
+	send(studio("tabs", "intake", "0"), "save", object{"label": "Collect", "prompt": "Describe the task", "after": "second"})
+	send(studio("tabs", "intake", "2"), "save", object{"label": "Plan", "source": "kanban:board"})
+	send(studio("tabs", "intake", "2"), "up", nil)
+	value, _ := e.current.result.resolve([]string{"sail", "screens", "intake", "tabs"})
+	tabs := seq(value)
+	if len(tabs) != 3 || obj(tabs[0])["form"] != "entry" || obj(tabs[0])["after_save"] != "second" || obj(tabs[2])["id"] != "second" {
+		t.Fatal(tabs)
+	}
+}

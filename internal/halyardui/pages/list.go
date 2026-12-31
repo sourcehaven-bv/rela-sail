@@ -59,12 +59,13 @@ var listQueryKeys = []string{"q", "sort", "page", "deleted"}
 
 // listDef is the config list with what the page needs of the schema.
 type listDef struct {
-	id     string
-	cfg    v1.List
-	typ    string
-	plural string
-	def    v1.EntityType
-	schema *v1.Schema
+	excerpt bool
+	id      string
+	cfg     v1.List
+	typ     string
+	plural  string
+	def     v1.EntityType
+	schema  *v1.Schema
 	// static are the view's configured `filters:`; scope is its
 	// `query_scope`. Both go on every read of its rows.
 	static []staticFilter
@@ -172,7 +173,7 @@ func configuredList(ctx context.Context, in Input) (*listDef, error) {
 	for _, f := range l.Filters {
 		static = append(static, staticFilter(f))
 	}
-	return &listDef{id: id, cfg: l, typ: l.EntityType, plural: def.Plural, def: def, schema: schema,
+	return &listDef{excerpt: in.Sail.List(id).Preview == "body", id: id, cfg: l, typ: l.EntityType, plural: def.Plural, def: def, schema: schema,
 		static: static, scope: l.QueryScope}, nil
 }
 
@@ -299,6 +300,9 @@ func (l *listDef) restQuery(q url.Values, world string) url.Values {
 		size = groupReadSize
 	} else if p := atoiOr(q.Get("page"), 1); p > 1 {
 		rq.Set("page", strconv.Itoa(p))
+	}
+	if l.excerpt {
+		rq.Set("include_content", "true")
 	}
 	rq.Set("per_page", strconv.Itoa(min(size, maxListPageSize)))
 	if slices.ContainsFunc(l.cfg.Columns, func(c v1ListColumn) bool { return c.Relation != "" }) ||
@@ -552,11 +556,58 @@ type listBuild struct {
 	pileIn *formInput
 }
 
+func (lb *listBuild) createPath(q url.Values) string {
+	if lb.in.Sail.List(lb.l.id).AfterCreate == "open" {
+		q.Set("after_create", "open")
+	}
+	return queryWith(inSpace(lb.in.Target.Space, EntryPath("form", lb.l.cfg.CreateForm)), q)
+}
+
 func (lb *listBuild) here() string { return lb.in.Target.Query.Get("deleted") }
 
 // selfPath is the page's own path with q.
 func (lb *listBuild) selfPath(q url.Values) string {
 	return queryWith(inSpace(lb.in.Target.Space, lb.l.entry("list", lb.l.id)), q)
+}
+
+// Inline choices need the same recognition colors as named types. Keep
+// explicitly configured looks and use the schema order for other choices.
+func (lb *listBuild) propertyCell(e *v1.Entity, c listColumn, lk *FieldLook) baseline.Field {
+	before := len(lk.Looks)
+	f := lb.vals.Field(lb.l.typ, c.Property, lb.l.label(c), e.Properties[c.Property], lk)
+	if len(lk.Looks) == before && f.Value != "" {
+		prop := lb.l.def.Properties[c.Property]
+		values := propValues(lb.l.schema, prop)
+		if !prop.List && len(values) > 0 {
+			val := scalarText(e.Properties[c.Property])
+			look := vocab.ColorLook(f.Field, vocab.SlotOf(values, val))
+			look.Tone = lb.vals.Tone(lb.l.typ, c.Property, val)
+			lk.Looks = append(lk.Looks, look)
+		}
+	}
+	return f
+}
+
+// Work only with the values in the authorized list response.
+func (lb *listBuild) decorateRow(row *rec, e *v1.Entity) {
+	l := lb.l
+	style := lb.in.Sail.List(l.id)
+	row.Thumb = lb.vals.Thumb(l.typ, l.plural, e.ID, e.Properties)
+	if style.Preview == "body" {
+		body := []rune(strings.Join(strings.Fields(e.Content), " "))
+		if len(body) > 180 {
+			body = append(body[:179], '…')
+		}
+		row.Text = string(body)
+	}
+	if key := style.Thumbnail; key != "" {
+		row.Thumb = ""
+		if prop := l.def.Properties[key]; prop.Type == "file" && prop.Display != nil && prop.Display.Image {
+			if name := firstFileName(e.Properties[key]); name != "" {
+				row.Thumb = AttachmentDownloadPath(l.plural, e.ID, key, name)
+			}
+		}
+	}
 }
 
 func (lb *listBuild) build() {
@@ -577,7 +628,26 @@ func (lb *listBuild) build() {
 	for _, c := range cols {
 		props.Columns = append(props.Columns, vocab.Column{Field: colKey(c), Label: l.label(c)})
 	}
+	if len(lb.res.Data) == 0 {
+		// An empty list has no rows, not a fake one: the message goes under
+		// the table, and the page's New action creates the first row.
+		msg := orStr(l.cfg.EmptyMessage, Tf(lb.in, "No %s match.", pluralCaption(l.def.LabelPlural, l.plural)))
+		props.Footer = joinMarkdown(msg, props.Footer)
+	}
 	lb.page.Props = props.Encode()
+	style := lb.in.Sail.List(l.id)
+	if l.named == nil && l.id != "" {
+		if lb.page.Props == nil {
+			lb.page.Props = halyard.Props{}
+		}
+		lb.page.Props["presentation"] = halyard.Props{
+			"creation": style.Creation, "primary": style.Primary, "notes": style.Notes, "quick": style.Quick, "after": style.AfterCreate,
+			"form": inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)),
+			"id":   l.id, "layout": style.Layout, "heading": style.Heading,
+			"subtitle": style.Subtitle, "trailing": style.Trailing, "badges": style.Badges,
+			"preview": style.Preview, "thumbnail": style.Thumbnail,
+		}
+	}
 	lb.page.Blocks = []halyard.Block{}
 	lb.sub = &listSubmit{
 		lang: lb.in.Lang, api: lb.in.API, l: l, rows: map[string]*rowEntity{}, restQuery: l.restQuery(t.Query, t.Read.World),
@@ -629,7 +699,7 @@ func (lb *listBuild) build() {
 				}
 				f.Value = strings.Join(names, ", ")
 			} else if c.Relation == "" && !l.isToggle(c) && c.Property != "" {
-				f = lb.vals.Field(l.typ, c.Property, l.label(c), e.Properties[c.Property], &lk)
+				f = lb.propertyCell(e, c, &lk)
 			}
 			if l.isToggle(c) && toggleWritable(e, c) {
 				edit = append(edit, c.Property)
@@ -637,7 +707,7 @@ func (lb *listBuild) build() {
 			row.Fields = append(row.Fields, f)
 		}
 		row.look(lk)
-		row.Thumb = lb.vals.Thumb(l.typ, l.plural, e.ID, e.Properties)
+		lb.decorateRow(&row, e)
 		block.Props, block.Decor = row.props(), row.decor()
 		if e.Versions != nil {
 			block.V = e.Versions.Properties
@@ -649,13 +719,6 @@ func (lb *listBuild) build() {
 	}
 	if len(classes) > 0 {
 		lb.page.Classes = classes
-	}
-	if len(lb.res.Data) == 0 {
-		// An empty list has no rows, not a fake one: the message goes under
-		// the table, and the page's New action creates the first row.
-		msg := orStr(l.cfg.EmptyMessage, Tf(lb.in, "No %s match.", pluralCaption(l.def.LabelPlural, l.plural)))
-		props.Footer = joinMarkdown(msg, props.Footer)
-		lb.page.Props = props.Encode()
 	}
 	if l.grouped() {
 		lb.groupMarkup(secs)
@@ -843,7 +906,7 @@ func (lb *listBuild) groupAdd(s listSection) {
 	}
 	lb.page.Actions = append(lb.page.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new:" + s.id, Label: orStr(lb.in.Sail.List(l.id).AddLabel, T(lb.in, "Add")),
 		Help: T(lb.in, "Create an item in this group"), Intent: "task",
-		To:    queryWith(inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)), q),
+		To:    lb.createPath(q),
 		Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: s.id}}})
 }
 
@@ -852,15 +915,23 @@ func (lb *listBuild) groupAdd(s listSection) {
 func (lb *listBuild) actions(cols []listColumn, manual bool) {
 	l, t := lb.l, lb.in.Target
 	p := lb.page
+	to := viewEntityPattern(t, l.typ)
+	if detail := lb.in.Sail.List(l.id).Detail; detail != "" {
+		path, q, _ := strings.Cut(viewPath(t, nil, "screen", detail), "?")
+		to = path + "/{id}"
+		if q != "" {
+			to += "?" + q
+		}
+	}
 	rowSel := &halyard.Target{Selector: map[string]string{"type": vocab.TypeRecordV1}}
 	p.Actions = append(p.Actions, inPanelOf(t, halyard.Action{Kind: halyard.KindOpen,
 		ID: "open", Label: T(lb.in, "Open"), Scope: halyard.Scope{Level: halyard.LevelBlock, Target: rowSel},
-		To: viewEntityPattern(t, l.typ),
+		To: to,
 	}))
 	if l.cfg.CreateForm != "" {
 		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new", Label: orStr(lb.in.Sail.List(l.id).AddLabel, T(lb.in, "New")), Weight: "main", Key: "n",
 			Scope: halyard.Scope{Level: halyard.LevelPage},
-			To:    inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)), Intent: "task"})
+			To:    lb.createPath(url.Values{}), Intent: "task"})
 		describeCreate(&p.Actions[len(p.Actions)-1], lb.in, l.cfg.CreateForm, "")
 	}
 	for _, a := range l.cfg.ToolbarActions {

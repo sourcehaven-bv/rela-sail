@@ -61,7 +61,7 @@ func buildSearch(ctx context.Context, in Input) (Built, error) {
 	p.Actions = append(p.Actions, queryFormAction("search", T(ctx, "Search"), self(worldOnly(t.Read.World)), form))
 	p.Actions[0].Key = "/"
 	if q == "" && typ == "" {
-		p.Blocks = append(p.Blocks, noteBlock("hint", T(ctx, "Type to search. Use type:<name> or <property>:<value> to filter.")))
+		p.Blocks = append(p.Blocks, noteBlock("hint", T(ctx, "Search by name or text. Narrow results by record type.")))
 		return Built{Page: withSide(p, t)}, nil
 	}
 	path := searchPath(q, typ, t.Read.World, limit, page)

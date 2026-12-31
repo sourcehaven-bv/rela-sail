@@ -34,7 +34,9 @@ struct PersonalView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(note.fields["title"] ?? "").font(.headline)
-                                    Text(note.fields["text"] ?? "").foregroundStyle(.secondary).lineLimit(2)
+                                    if let body = note.fields["text"], !body.isEmpty {
+                                        Text(body).foregroundStyle(.secondary).lineLimit(2)
+                                    }
                                 }
                                 Spacer()
                                 if note.state.conflicts != nil {
@@ -42,7 +44,9 @@ struct PersonalView: View {
                                 } else if note.pending && workspace.connected {
                                     Image(systemName: "icloud.and.arrow.up").accessibilityLabel("Waiting to upload")
                                 }
-                            }.contentShape(Rectangle())
+                            }
+                            .padding(.vertical, 5)
+                            .contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
                 } header: {
@@ -84,7 +88,12 @@ struct PersonalView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button("New note", systemImage: "square.and.pencil") {
                         draft = PersonalNote()
-                    }.disabled(!workspace.ready).keyboardShortcut("n")
+                    }
+                    #if os(macOS)
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.borderedProminent)
+                    #endif
+                    .disabled(!workspace.ready).keyboardShortcut("n")
                 }
             }
             .sheet(item: $draft) { note in NoteEditor(note: note) }
@@ -164,20 +173,33 @@ private struct NoteEditor: View {
                     .navigationBarTitleDisplayMode(.inline)
                     #endif
                 } else {
+                    #if os(macOS)
+                    VStack(alignment: .leading, spacing: 14) {
+                        TextField("Note title", text: $title)
+                            .textFieldStyle(.plain).font(.title2.bold())
+                        Divider()
+                        TextEditor(text: $text)
+                            .font(.body).scrollContentBackground(.hidden)
+                            .accessibilityLabel("Note text")
+                            .frame(minHeight: 180)
+                        Divider()
+                        Toggle("Archived", isOn: $archived).toggleStyle(.checkbox)
+                        recovery
+                    }
+                    .padding(22)
+                    #else
                     Form {
                         TextField("Title", text: $title)
                         TextEditor(text: $text).frame(minHeight: 180)
                         Toggle("Archived", isOn: $archived)
-                        if let failure {
-                            Text(failure).foregroundStyle(.orange)
-                            Button("Save as new note") { save(copy: true) }
-                        }
+                        recovery
                     }
                     .formStyle(.grouped)
+                    #endif
                 }
             }
             .disabled(saving)
-            .navigationTitle(note.state.conflicts == nil ? "Note" : "Resolve changes")
+            .navigationTitle(note.state.conflicts == nil ? (note.fields["title"]?.isEmpty == false ? "Edit Note" : "New Note") : "Resolve Changes")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
@@ -188,8 +210,15 @@ private struct NoteEditor: View {
         }
         .interactiveDismissDisabled()
         #if os(macOS)
-        .frame(minWidth: 480, minHeight: 400)
+        .frame(minWidth: 480, idealWidth: 560, minHeight: 400, idealHeight: note.state.conflicts == nil ? 440 : 540)
         #endif
+    }
+
+    @ViewBuilder private var recovery: some View {
+        if let failure {
+            Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            Button("Save as new note") { save(copy: true) }
+        }
     }
 
     private var deviceIcon: String {

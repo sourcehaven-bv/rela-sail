@@ -155,6 +155,14 @@ func TestOrderedDetailSection(t *testing.T) {
 	if out.Outcome != halyard.Stored || json0(f.last("PATCH", "/api/v1/tickets/TKT-1/relations").body) != `{"position":{"before":"c1"}}` {
 		t.Fatal(out)
 	}
+	drop := halyard.Submit{Action: sectionDrop + ":tab:affects", Subject: "r:affects:c2", Target: "tab:affects", Values: map[string]any{"before": "r:affects:c1"}}
+	if out := submit(t, t.Context(), b, drop); out.Outcome != halyard.Stored {
+		t.Fatal(out)
+	}
+	drop.Values["before"] = "r:unrelated:c1"
+	if out := submit(t, t.Context(), b, drop); out.Outcome == halyard.Stored {
+		t.Fatal("cross-section move accepted")
+	}
 	meta.Movable = false
 	if actionByID(open().Page, cardEarlier) != nil {
 		t.Fatal("reader offered a move")

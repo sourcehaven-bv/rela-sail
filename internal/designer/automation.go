@@ -55,7 +55,15 @@ func (d Draft) automationPage(p screen, x []string) (*h.Page, error) {
 		if props == nil || len(x) != 3 {
 			return nil, server.ErrNotFound
 		}
-		fields := []input{nameInput("Review"), keyInput(), selectInput("field", "Watch field", sortedKeys(props), "")}
+		// Prefer a field with a finite set of values for the first step.
+		preferred := ""
+		for _, name := range sortedKeys(props) {
+			if field := obj(props[name]); field["list"] != true && len(d.result.values(field)) > 0 {
+				preferred = name
+				break
+			}
+		}
+		fields := []input{nameInput("Review"), selectInput("field", "Watch field", sortedKeys(props), preferred)}
 		if x[1] == "flow" {
 			p.Title = "New workflow"
 			var options []string
@@ -77,14 +85,23 @@ func (d Draft) automationPage(p screen, x []string) (*h.Page, error) {
 				p.row("Add a choice field", "", "/design/field/"+x[2])
 				return p.Page, nil
 			}
-			fields[2] = selectInput("field", "Watch field", options, "")
-			fields[2].Help = strings.Join(hints, " · ")
+			fields[1] = selectInput("field", "Watch field", options, preferred)
+			if !p.apple {
+				fields[1].Help = strings.Join(hints, " · ")
+			}
 			fields = append(fields, input{Name: "stages", Label: "Values in order", Type: "text", Help: "Start when a record is created. Each edit to the next value advances one step. The last value finishes the workflow.", Placeholder: "todo, in_progress, done", Required: true})
 		} else {
 			p.Title = "New trigger"
-			fields = append(fields, input{Name: "becomes", Label: "When it becomes", Type: "text", Required: true}, selectInput("target", "Set field", sortedKeys(props), ""), input{Name: "value", Label: "To value", Type: "text", Required: true})
+			target := ""
+			for _, prop := range sortedKeys(props) {
+				if prop != text(fields[1].Value) {
+					target = prop
+					break
+				}
+			}
+			fields = append(fields, input{Name: "becomes", Label: "When it becomes", Type: "text", Required: true}, selectInput("target", "Set field", sortedKeys(props), target), input{Name: "value", Label: "To value", Type: "text", Required: true})
 		}
-		pages.EditorForm(p.Page, "Create", fields)
+		pages.EditorForm(p.Page, "Create", append(fields, keyInput()))
 		return p.Page, nil
 	}
 	if len(x) < 3 {
@@ -247,6 +264,11 @@ func (d Draft) automationEdit(x []string, v object) (string, []*Setting, error) 
 		target := text(v["target"])
 		if target == field || props[target] == nil || text(v["becomes"]) == "" || text(v["value"]) == "" {
 			return "", nil, errors.New("choose another field and fill in both values")
+		}
+		for _, pair := range [][2]string{{field, "becomes"}, {target, "value"}} {
+			if allowed := d.result.values(obj(props[pair[0]])); len(allowed) > 0 && !hasValue(allowed, text(v[pair[1]])) {
+				return "", nil, fmt.Errorf("choose a valid value for %s", pair[0])
+			}
 		}
 		t := object{"description": name, "on": object{"entity": entity, "property": field, "becomes": text(v["becomes"])}, "outputs": []any{object{"set": object{"properties": object{target: text(v["value"])}}}}}
 		return studio("automation", "rule", k), []*Setting{setting("add", t, "flows", "triggers", k)}, nil

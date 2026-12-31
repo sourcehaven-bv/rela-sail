@@ -42,13 +42,35 @@ func (c Change) removal() bool {
 	return strings.HasPrefix(c.Kind, "remove") || c.Setting != nil && c.Setting.Operation == "remove"
 }
 
+func (c Change) reviewLabel() string {
+	switch c.Kind {
+	case "addRelation":
+		return c.summary() + " · Added"
+	case "addField", "addEntity":
+		return c.Label + " · Added"
+	case "labelField":
+		return c.Label + " · Edited"
+	case "removeEntity":
+		return title(c.Entity) + " · Removed"
+	case "removeField":
+		return title(c.Field) + " · Removed"
+	}
+	return c.summary()
+}
+
 func (e *Editor) review(p screen) (*h.Page, error) {
 	d := e.current
 	p.Title = "Review changes"
 	if p.Path == "/design/review" {
-		if len(d.Changes) == 0 && d.Name == e.source.AppName {
+		// An Apple document copy can change only its local icon and accent.
+		if len(d.Changes) == 0 && d.Name == e.source.AppName && !(e.apple && e.source.Path != "") {
 			return nil, server.ErrNotFound
 		}
+		destination := d.Name
+		if e.source.Path != "" || len(e.source.Body) != 0 {
+			destination += " · The original stays unchanged."
+		}
+		p.row("Save as a new app", destination, "")
 		if d.Name != e.source.AppName {
 			p.row("App name", e.source.AppName+" → "+d.Name, "/design/settings")
 		}
@@ -64,7 +86,7 @@ func (e *Editor) review(p screen) (*h.Page, error) {
 				if c.removal() {
 					description = "Removal · Check stored values before saving"
 				}
-				p.row(c.summary(), description, "/design/review/"+strconv.Itoa(i))
+				p.row(c.reviewLabel(), description, "/design/review/"+strconv.Itoa(i))
 			}
 			p.group(first, key)
 		}

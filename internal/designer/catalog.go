@@ -24,7 +24,7 @@ var catalog = []feature{
 
 	{"Model", "schema", "entities", "Entity types", "map", "label label_plural description display_property id_type id_prefix id_caps notice color border_color abstract? extends aliases+ properties+ faces+ query_scopes+", "{label: Book, properties: {title: {type: string}}}"},
 	{"Model", "schema", "types", "Reusable types and transitions", "map", "description values+ labels+ descriptions+ default initial transitions+ validations+", "{values: [todo, done]}"},
-	{"Model", "schema", "relations", "Relationships", "map", "label description from+ to+ inverse+ min_outgoing# max_outgoing# min_incoming# max_incoming# symmetric? orderable? owning? within+ scope+ properties+ content+ on_change+", "{from: [book], to: [writer], label: Author}"},
+	{"Model", "schema", "relations", "Relationships", "map", "label description from+ to+ inverse+ min_outgoing# max_outgoing# min_incoming# max_incoming# symmetric? orderable owning? within+ scope+ properties+ content+ on_change+", "{from: [book], to: [writer], label: Author}"},
 	{"Model", "schema", "validations", "Validation rules", "list", "name description entity_type@entity severity enforce when+ then+ when_condition then_condition faces+ per content+ relations+", "{name: required_title, entity_type: book, then: ['title!=']}"},
 	{"Model", "schema", "worlds", "Worlds and visibility", "map", "label hidden? select+ overrides+ otherwise+ edits+ create+ primary_for+ banner+ messages+ on_absent+", ""},
 	{"Model", "schema", "copies", "Copy rules", "map", "from to fields+ relations+ guard+ on_success+", ""},
@@ -65,6 +65,9 @@ var catalog = []feature{
 	{"Appearance", "app", "account", "Account", "object", "sign_out account switch_org contact contact_email suspended_text archived_text read_only_text admin+ avatar_property", ""},
 	{"Appearance", "app", "piles", "Pile behavior", "object", "actions+ export+ toggles+", ""},
 	{"Appearance", "app", "relation_toggles", "Relationship toggles", "map", "relation label label_active icon icon_active entity_types+", ""},
+	{"Sail", "sail", "creation", "Default creation style", "scalar", "", ""},
+	{"Sail", "sail", "list_layout", "Default list layout", "scalar", "", ""},
+	{"Sail", "sail", "lists", "List presentation", "map", "creation primary notes quick+ after_create layout heading subtitle badges+ trailing preview thumbnail detail add_label listed_groups_only hide_checkboxes", ""},
 	{"Sail", "sail", "requires", "Required Sail version", "scalar", "", ""},
 	{"Sail", "sail", "types", "Icons, tones and facts", "map", "icon tones+ relations+ facts+", "{icon: book, facts: [title]}"},
 	{"Sail", "sail", "screens", "Screens and layouts", "map", "title for mode header layout+ tabs+ details+ show+ open facts+ badge replaces", ""},

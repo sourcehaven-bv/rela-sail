@@ -37,21 +37,197 @@ struct AppSetup: View {
     }
 
     var body: some View {
+        setupContent
+        .onChange(of: page.id, initial: true) { _, _ in
+            example = false
+            customSymbol = nil
+            accent = nil
+            trusted = false
+            clearToken = false
+            cloud = false
+            token = ""
+            address = ""
+            switch page {
+            case .create(let template): icon = template; name = library.uniqueName(template.rawValue.capitalized)
+            case .install(let url): icon = .document; name = library.uniqueName(url.deletingPathExtension().lastPathComponent)
+            case .remote: icon = .remote; name = ""
+            case .edit(let app):
+                customSymbol = app.customSymbol
+                accent = app.accent
+                icon = app.icon; name = app.name; address = app.endpoint?.absoluteString ?? ""
+            default: break
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.relaDocument]) { result in
+            do { push(.install(try result.get())) } catch { problem = error.localizedDescription }
+        }
+        .alert("Sail", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
+        .interactiveDismissDisabled(busy)
+    }
+
+    @ViewBuilder private var setupContent: some View {
+        #if os(macOS)
+        switch page {
+        case .add:
+            setupSheet("Add App") {
+                MacAppChoices(templates: { push(.templates) }, design: { design(nil) },
+                              install: { importing = true }, connect: { push(.remote) })
+            }
+        case .templates:
+            setupSheet("Choose a Template", detail: "You can change the name, icon and fields later.") {
+                MacTemplateChoices { push(.create($0)) }
+            }
+        case .create:
+            setupSheet("New App", saveTitle: cloud ? "Open iCloud Notes" : "Create App") {
+                MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent)
+                creationOptions
+            }
+        case .install(let file):
+            setupSheet("Install App", saveTitle: "Install App") {
+                MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent)
+                installDetails(file)
+            }
+        case .remote:
+            setupSheet("Connect to a Server", detail: "Use an existing online app. You’ll need a network connection.",
+                       saveTitle: "Connect") {
+                serverDetails
+                MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent,
+                               suggestedName: suggestedServerName, focusName: false)
+            }
+        case .edit(let app):
+            setupSheet("App Settings", saveTitle: "Save") {
+                MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent,
+                               suggestedName: remote ? suggestedServerName : nil, focusName: true)
+                if remote {
+                    serverDetails
+                } else if app.source == .personal {
+                    Text("Use the storage menu in Notes to manage sync.").foregroundStyle(.secondary)
+                }
+            }
+        case .hidden:
+            setupSheet("Hidden Apps", detail: library.hidden.isEmpty ? nil : "Restore an app to show it in My Apps again.") {
+                MacHiddenApps(library: library)
+            }
+        case .design:
+            setupNavigation.frame(minWidth: 480, idealWidth: 520, minHeight: 540)
+        }
+        #else
+        setupNavigation
+        #endif
+    }
+
+    private var cancelButton: some View {
+        Button(previous.isEmpty ? "Cancel" : "Back") {
+            if let prior = previous.popLast() { page = prior } else { dismiss() }
+        }
+        .disabled(busy)
+    }
+
+    #if os(macOS)
+    @FocusState private var addressFocused: Bool
+
+    private var suggestedServerName: String {
+        guard let host = (try? LibraryApp.server(address))?.host else { return "Use the server name" }
+        return library.uniqueName(host, excluding: editing?.id)
+    }
+
+    private var serverDetails: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Server address").font(.headline)
+                if editing != nil {
+                    Text(address).textSelection(.enabled).lineLimit(2).truncationMode(.middle).help(address)
+                } else {
+                    addressField.focused($addressFocused).accessibilityLabel("Server address")
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Access token (optional)").font(.headline)
+                SecureField(editing == nil ? "Enter a token if your server requires one" : "Leave blank to keep the current token", text: $token)
+                    .accessibilityLabel("Access token (optional)")
+                    .disabled(clearToken)
+                Label("Saved in Keychain on this Mac.", systemImage: "key")
+                    .font(.callout).foregroundStyle(.secondary)
+                if editing != nil {
+                    Toggle("Remove saved token", isOn: $clearToken).toggleStyle(.checkbox).controlSize(.regular)
+                }
+            }
+        }
+        .textFieldStyle(.roundedBorder).controlSize(.large)
+        .padding(16).libraryPanel()
+        .onAppear { addressFocused = editing == nil }
+    }
+
+    private func installDetails(_ file: URL) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(file.lastPathComponent, systemImage: "doc")
+                .font(.headline)
+                .lineLimit(2).truncationMode(.middle)
+                .help(file.lastPathComponent)
+            Text("Sail will install a separate copy on this Mac. The original file stays unchanged.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange).accessibilityLabel("Warning")
+                Text("This app can run scripts and background jobs with Sail’s permissions. Only install it if you trust its source.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Toggle("I trust this app and its source", isOn: $trusted).toggleStyle(.checkbox)
+        }
+        .padding(16).libraryPanel()
+    }
+
+    private func setupSheet(_ title: String, detail: String? = nil, saveTitle: String? = nil,
+                            @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                if let detail { Text(detail).foregroundStyle(.secondary) }
+            }
+            content().disabled(busy)
+            HStack {
+                if saveTitle != nil && !remote {
+                    let inCloud = cloud || (editing?.source == .personal && PersonalWorkspace.shared.connected)
+                    Label(inCloud ? "iCloud" : "On this Mac", systemImage: inCloud ? "icloud" : "internaldrive")
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if busy { DelayedProgress { ProgressView().controlSize(.small) } }
+                if case .hidden = page {
+                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                } else {
+                    cancelButton.keyboardShortcut(.cancelAction)
+                }
+                if let saveTitle {
+                    Button(saveTitle, action: save)
+                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(busy || !canSave)
+                }
+            }
+        }
+        .padding(24)
+        .frame(width: 520)
+        .fixedSize(horizontal: false, vertical: true)
+        .libraryBackground()
+    }
+    #endif
+
+    private var setupNavigation: some View {
         NavigationStack {
             Group {
                 switch page {
                 case .design(let original):
                     AppDesigner(library: library, original: original, busy: $busy, finish: finish)
+                #if !os(macOS)
                 case .add:
                     ScrollView {
                         VStack(spacing: 12) {
                             ActionRow(title: "Create an app", detail: "Start with a template", symbol: "sparkles", color: .teal) { push(.templates) }
                             ActionRow(title: "Design an app", detail: "Start from scratch", symbol: "square.and.pencil", color: .orange) {
-                                #if os(macOS)
-                                design(nil)
-                                #else
                                 push(.design(nil))
-                                #endif
                             }
                             ActionRow(title: "Install an app", detail: AppIcon.document.description, symbol: "folder.fill", color: .blue) { importing = true }
                             ActionRow(title: "Connect to a server", detail: AppIcon.remote.description, symbol: "network", color: .indigo) { push(.remote) }
@@ -81,44 +257,18 @@ struct AppSetup: View {
                         }
                     }
                 default: form
+                #else
+                default: EmptyView()
+                #endif
                 }
             }
             .navigationTitle(page.id)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(previous.isEmpty ? "Cancel" : "Back") {
-                        if let prior = previous.popLast() { page = prior } else { dismiss() }
-                    }.disabled(busy)
+                    cancelButton
                 }
             }
         }
-        .onChange(of: page.id, initial: true) { _, _ in
-            example = false
-            customSymbol = nil
-            accent = nil
-            trusted = false
-            cloud = false
-            token = ""
-            address = ""
-            switch page {
-            case .create(let template): icon = template; name = library.uniqueName(template.rawValue.capitalized)
-            case .install(let url): icon = .document; name = library.uniqueName(url.deletingPathExtension().lastPathComponent)
-            case .remote: icon = .remote; name = ""
-            case .edit(let app):
-                customSymbol = app.customSymbol
-                accent = app.accent
-                icon = app.icon; name = app.name; address = app.endpoint?.absoluteString ?? ""
-            default: break
-            }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.relaDocument]) { result in
-            do { push(.install(try result.get())) } catch { problem = error.localizedDescription }
-        }
-        .alert("Sail", isPresented: .presenting($problem)) { Button("OK") {} } message: { Text(problem ?? "") }
-        .interactiveDismissDisabled(busy)
-        #if os(macOS)
-        .frame(minWidth: 480, idealWidth: 520, minHeight: 540)
-        #endif
     }
 
     private var editing: LibraryApp? {
@@ -132,9 +282,52 @@ struct AppSetup: View {
     private var clean: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canSave: Bool {
         if case .install = page, !trusted { return false }
-        return remote ? !address.isEmpty : !clean.isEmpty
+        return remote ? !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : !clean.isEmpty
     }
 
+    private var addressField: some View {
+        TextField("https://example.com", text: $address)
+            .autocorrectionDisabled()
+            #if os(iOS)
+            .textInputAutocapitalization(.never).keyboardType(.URL)
+            #endif
+            .onChange(of: address) { _, _ in token = "" }
+            .disabled(editing != nil)
+    }
+
+    @ViewBuilder private var creationOptions: some View {
+        if case .create(.tasks) = page {
+            setupOption("Include an example project", isOn: $example,
+                        detail: "Explore three linked tasks on the board, calendar and timeline.")
+        }
+        #if SAIL_CLOUD
+        if case .create(.notes) = page, !library.hasPersonal {
+            setupOption("Use iCloud Notes", isOn: $cloud,
+                        detail: "Open your private Sail notes across devices. One shared notes app is available per iCloud account.")
+        }
+        #endif
+    }
+
+    @ViewBuilder private func setupOption(_ title: String, isOn: Binding<Bool>, detail: String) -> some View {
+        #if os(macOS)
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .toggleStyle(.switch)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
+        .padding(16).libraryPanel()
+        #else
+        Toggle(title, isOn: isOn)
+        Text(detail).font(.footnote).foregroundStyle(.secondary)
+        #endif
+    }
+
+    #if os(iOS)
     private var form: some View {
         Form {
             Section("Appearance") {
@@ -142,6 +335,7 @@ struct AppSetup: View {
                     .font(.headline)
                 NavigationLink {
                     AppearancePicker(icon: icon, symbol: $customSymbol, accent: $accent)
+                        .navigationTitle("Icon and color")
                 } label: {
                     HStack(spacing: 14) {
                         AppTile(symbol: customSymbol ?? icon.symbol, tint: (accent ?? icon.defaultAccent).color, side: 46)
@@ -155,13 +349,7 @@ struct AppSetup: View {
             }
             if remote {
                 Section {
-                    TextField("https://example.com", text: $address)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never).keyboardType(.URL)
-                        #endif
-                        .onChange(of: address) { _, _ in token = "" }
-                        .disabled(editing != nil)
+                    addressField
                     SecureField(editing == nil ? "Token (optional)" : "New token (leave blank to keep)", text: $token)
                         .disabled(clearToken)
                     if editing != nil { Toggle("Remove saved token", isOn: $clearToken) }
@@ -181,24 +369,12 @@ struct AppSetup: View {
                 }
             } else {
                 Section {
-                    if case .create(.tasks) = page {
-                        Toggle("Include example project", isOn: $example)
-                        Text("Explore three linked tasks on the board, calendar and timeline.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    #if SAIL_CLOUD
-                    if case .create(.notes) = page, !library.hasPersonal {
-                        Toggle("Use iCloud Notes", isOn: $cloud)
-                        Text("Open your private Sail notes across devices. One shared notes app is available per iCloud account.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    #endif
+                    creationOptions
                     if !cloud { Label("Stored on this device", systemImage: "internaldrive") }
                 } header: {
                     Text("Storage")
                 }
             }
-            #if os(iOS)
             Section {
                 Button { save() } label: {
                     HStack {
@@ -208,15 +384,7 @@ struct AppSetup: View {
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(!canSave)
             }
-            #endif
         }.formStyle(.grouped).disabled(busy)
-        #if os(macOS)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(buttonTitle, action: save).disabled(busy || !canSave)
-            }
-        }
-        #endif
     }
 
     private var buttonTitle: String {
@@ -228,7 +396,10 @@ struct AppSetup: View {
         }
     }
 
+    #endif
+
     private func save() {
+        guard canSave, !busy else { return }
         busy = true
         Task {
             defer { busy = false }
@@ -241,7 +412,7 @@ struct AppSetup: View {
                 if remote {
                     let url = try LibraryApp.server(address)
                     app.endpoint = url
-                    if clean.isEmpty { app.name = library.uniqueName(url.host ?? "Remote") }
+                    if clean.isEmpty { app.name = library.uniqueName(url.host ?? "Remote", excluding: editing?.id) }
                 }
                 guard !library.entries.contains(where: { $0.id != app.id && $0.name.localizedCaseInsensitiveCompare(app.name) == .orderedSame }) else {
                     throw WorkspaceError(message: "An app already uses that name. Choose another name.")

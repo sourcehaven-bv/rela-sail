@@ -21,6 +21,7 @@ entities:
       deadline: {type: date, label: Target date}
 relations:
   contains:
+    orderable: outgoing
     label: Tasks
     inverse: {id: part_of, label: Project}
     from: [project]

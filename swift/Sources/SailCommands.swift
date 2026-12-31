@@ -17,6 +17,7 @@ extension FocusedValues {
 
 /// Read both sets from the foreground scene. Only the host assigns shortcuts.
 struct SailCommands: Commands {
+    @FocusedValue(\.collectionLayout) private var layout
     @FocusedValue(\.libraryCommands) private var scene
     @FocusedValue(\.halyardCommands) private var page
 
@@ -54,7 +55,8 @@ struct SailCommands: Commands {
             local("connect")
         }
         CommandGroup(after: .toolbar) {
-            Button("Find in App…") { page?.find(false) }.keyboardShortcut("k").disabled(page == nil || library?.isEmpty != false)
+            if let layout { CollectionPicker(layout).pickerStyle(.inline) }
+            Button("Jump to…") { page?.find(false) }.keyboardShortcut("k").disabled(page == nil || library?.isEmpty != false)
             Button("Show Commands…") { page?.find(true) }
                 .keyboardShortcut("p", modifiers: [.command, .shift]).disabled(page == nil || library?.isEmpty != false)
         }

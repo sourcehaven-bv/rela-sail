@@ -68,7 +68,7 @@ func nameInput(example string) input {
 }
 
 func keyInput() input {
-	return input{Name: "key", Label: "Key", Type: "text", Placeholder: "Generated from label", Help: "Lowercase letters, digits and underscores."}
+	return input{Name: "key", Label: "Key", Type: "text", Placeholder: "Generated from label", Help: "Leave blank to generate an internal name, or use lowercase letters, digits and underscores."}
 }
 
 func (d Draft) index(k, field string) int {
@@ -110,7 +110,7 @@ func (d Draft) field(p screen, k, key string, f object) {
 	kind := text(f["type"])
 	if key == "" {
 		p.Title = "New field"
-		fields = append(fields, keyInput())
+
 		kind = "string"
 	} else {
 		p.Title = "Edit " + label(f, key)
@@ -155,6 +155,9 @@ func (d Draft) field(p screen, k, key string, f object) {
 			}
 			fields = append(fields, input{Name: key, Label: map[string]string{"min": "Minimum", "max": "Maximum", "scale": "Decimal places"}[key], Type: "number", Help: fieldHelp[key], Value: f[key]})
 		}
+	}
+	if key == "" {
+		fields = append(fields, keyInput())
 	}
 	pages.EditorForm(p.Page, "Done", fields)
 	if selectable {

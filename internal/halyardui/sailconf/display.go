@@ -10,6 +10,8 @@ import (
 )
 
 type TaskSection struct {
+	Complete   string   `yaml:"complete"`
+	Reopen     string   `yaml:"reopen"`
 	Status     string   `yaml:"status"`
 	Done       []string `yaml:"done"`
 	Date       string   `yaml:"date"`
@@ -25,9 +27,22 @@ type BoardStyle struct {
 	CardAvatar  string   `yaml:"card_avatar"`
 }
 type ListStyle struct {
-	AddLabel         string `yaml:"add_label"`
-	ListedGroupsOnly bool   `yaml:"listed_groups_only"`
-	HideCheckboxes   bool   `yaml:"hide_checkboxes"`
+	Creation         string   `yaml:"creation"`
+	Primary          string   `yaml:"primary"`
+	Notes            string   `yaml:"notes"`
+	Quick            []string `yaml:"quick"`
+	AfterCreate      string   `yaml:"after_create"`
+	Layout           string   `yaml:"layout"`
+	Heading          string   `yaml:"heading"`
+	Subtitle         string   `yaml:"subtitle"`
+	Trailing         string   `yaml:"trailing"`
+	Badges           []string `yaml:"badges"`
+	Preview          string   `yaml:"preview"`
+	Thumbnail        string   `yaml:"thumbnail"`
+	Detail           string   `yaml:"detail"`
+	AddLabel         string   `yaml:"add_label"`
+	ListedGroupsOnly bool     `yaml:"listed_groups_only"`
+	HideCheckboxes   bool     `yaml:"hide_checkboxes"`
 }
 type FormStyle struct {
 	TemplateLabel  string `yaml:"template_label"`
@@ -45,7 +60,14 @@ func (c *Config) List(id string) ListStyle {
 	if c == nil {
 		return ListStyle{}
 	}
-	return c.Lists[id]
+	s := c.Lists[id]
+	if s.Creation == "" {
+		s.Creation = c.Creation
+	}
+	if s.Layout == "" {
+		s.Layout = c.ListLayout
+	}
+	return s
 }
 func (c *Config) Form(id string) FormStyle {
 	if c == nil {
@@ -56,13 +78,16 @@ func (c *Config) Form(id string) FormStyle {
 
 func (c *Config) validateDisplay(raw map[string]any, cfg *uiconf.Config) []string {
 	errs := unknownIn(raw, "boards", []string{"add_label", "hide_card_ids", "card_footer", "card_avatar"})
-	errs = append(errs, unknownIn(raw, "lists", []string{"add_label", "listed_groups_only", "hide_checkboxes"})...)
+	errs = append(errs, unknownIn(raw, "lists", []string{"add_label", "listed_groups_only", "hide_checkboxes", "creation", "primary", "notes", "quick", "after_create", "layout", "heading", "subtitle", "trailing", "badges", "preview", "thumbnail", "detail"})...)
 	errs = append(errs, unknownIn(raw, "forms", []string{"template_label", "template_select", "add_another"})...)
 	for typ, style := range c.Types {
 		path := "types." + typ + ".task_sections"
 		sections := asMap(asMap(asMap(raw["types"])[typ])["task_sections"])
 		for source, t := range style.TaskSections {
-			errs = append(errs, uiconf.UnknownKeysIn(path+"."+source, asMap(sections[source]), []string{"status", "done", "date", "person", "add_label", "add_own_type"})...)
+			errs = append(errs, uiconf.UnknownKeysIn(path+"."+source, asMap(sections[source]), []string{"status", "done", "complete", "reopen", "date", "person", "add_label", "add_own_type"})...)
+			if (t.Complete != "" || t.Reopen != "") && (t.Complete == "" || !slices.Contains(t.Done, t.Complete) || t.Reopen == "" || slices.Contains(t.Done, t.Reopen)) {
+				errs = append(errs, path+"."+source+": choose a done value for complete and an unfinished value for reopen")
+			}
 			if source == "" || source == "entry" || t.Status == "" || len(t.Done) == 0 || slices.Contains(t.Done, "") {
 				errs = append(errs, path+"."+source+": expected a related source, status and done values")
 			}
@@ -86,7 +111,30 @@ func (c *Config) validateDisplay(raw map[string]any, cfg *uiconf.Config) []strin
 			}
 		}
 	}
+	validLayout := func(layout string) bool {
+		return slices.Contains([]string{"", "automatic", "table", "split", "comparison"}, layout)
+	}
+	validCreation := func(mode string) bool { return slices.Contains([]string{"", "automatic", "inline", "form"}, mode) }
+	if !validCreation(c.Creation) {
+		errs = append(errs, "creation: choose automatic, inline or form")
+	}
+	if !validLayout(c.ListLayout) {
+		errs = append(errs, "list_layout: unknown presentation")
+	}
 	for _, id := range slices.Sorted(maps.Keys(c.Lists)) {
+		style := c.Lists[id]
+		if !validCreation(style.Creation) || !slices.Contains([]string{"", "stay", "open", "another"}, style.AfterCreate) {
+			errs = append(errs, "lists."+id+": unknown creation setting")
+		}
+		if len(style.Quick) > 3 || slices.Contains(style.Quick, "") || len(slices.Compact(slices.Sorted(slices.Values(style.Quick)))) != len(style.Quick) {
+			errs = append(errs, "lists."+id+": choose up to three distinct quick actions")
+		}
+		if !validLayout(style.Layout) {
+			errs = append(errs, "lists."+id+": unknown presentation")
+		}
+		if typ, ok := cfg.ViewEntityType("list", id); ok && style.Detail != "" && (typ == "" || c.Screens[style.Detail].For != typ) {
+			errs = append(errs, "lists."+id+": choose an item screen for this record type")
+		}
 		if _, ok := cfg.ViewEntityType("list", id); !ok {
 			errs = append(errs, "lists."+id+": unknown list")
 		}

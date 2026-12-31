@@ -76,6 +76,8 @@ var widths = []string{"slim", "compact", "medium", "expanded", "wide"}
 func (d Draft) studio(p screen, x []string) (*h.Page, error) {
 	sail := obj(d.result.roots()["sail"])
 	switch x[0] {
+	case "presentation":
+		return d.presentationPage(p, x)
 	case "tabs":
 		return d.tabPage(p, x)
 	case "automation":
@@ -109,6 +111,7 @@ func (d Draft) studio(p screen, x []string) (*h.Page, error) {
 	screenMode := kind == "screens"
 	p.Title = "Screens and navigation"
 	if len(x) == 1 {
+		p.row("List presentation", "Choose the app default and customize each list", studio("presentation"))
 		for _, collection := range []string{"screens", "groups"} {
 			start := len(p.Blocks)
 			for _, k := range studioKeys(sail[collection]) {
@@ -272,6 +275,9 @@ func references(v any, key string) bool {
 }
 
 func (d Draft) studioEdit(x []string, s *h.Submit) (string, []*Setting, error) {
+	if x[0] == "presentation" {
+		return d.presentationEdit(x, s.Values)
+	}
 	if x[0] == "tabs" {
 		return d.tabEdit(x, s)
 	}

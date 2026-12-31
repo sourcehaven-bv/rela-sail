@@ -37,6 +37,30 @@ lists:
     columns:
       - {property: title, sortable: true}
       - {property: deadline, sortable: true}
+views:
+  project:
+    title: Project
+    entry: {type: project}
+    traverse:
+      - {from: entry, follow: contains, collect_as: tasks}
+    sections:
+      - {source: entry, display: content}
+      - heading: Tasks
+        source: tasks
+        display: table
+        columns:
+          - {property: title, link: detail}
+          - {property: status, render: input}
+          - {property: deadline}
+        create: {in: [section]}
+        empty_message: No tasks yet.
+      - heading: Schedule
+        source: entry
+        display: properties
+        render: input
+        fields:
+          - {property: start}
+          - {property: deadline}
 forms:
   project:
     title: New project
@@ -86,6 +110,12 @@ gantts:
 ui:
   sail:
     version: 1
+    lists:
+      tasks: {creation: inline, quick: [status, deadline, part_of], layout: split, badges: [status], trailing: deadline}
+      projects: {creation: inline, layout: table}
     types:
+      project:
+        task_sections:
+          tasks: {status: status, done: [done], complete: done, reopen: todo, date: deadline, add_label: Add task}
       task:
         tones: {status: {todo: neutral, in_progress: active, done: success}}

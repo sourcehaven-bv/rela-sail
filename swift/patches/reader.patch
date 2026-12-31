@@ -1,0 +1,276 @@
+--- a/halyard/swift/Sources/HalyardUI/Navigator.swift
++++ b/halyard/swift/Sources/HalyardUI/Navigator.swift
+@@ -9,4 +9,23 @@
+ @MainActor @Observable
+ public final class Navigator {
++    // A reader retains its list at the bottom of the same navigation stack.
++    // Only the visible list can replace an adjacent detail. A late submission
++    // from a covered screen still goes through apply's ordinary top check.
++    var collection: (path: String, id: String, layout: String)?
++    var reading = false
++
++    func selectDetail(_ to: String) {
++        guard reading, stack.count > 0, !stack.dropFirst().contains(where: { $0.intent == "task" }),
++              stack[safe: 1]?.path != to || stack.count > 2 else { return }
++        guard !dirty.contains(where: { $0 > 0 }) else { pending = .detail(to); return }
++        guard validPath(to) else { return }
++        if stack.count == 2 {
++            apply(Nav(to: to, intent: "replace"), from: 1, path: stack[1].path, gone: false)
++        } else {
++            truncate(to: 1)
++            open(to)
++        }
++    }
++
+     public private(set) var stack: [Screen] = [] {
+         didSet {
+@@ -301,4 +320,8 @@
+             let extra = pendingRegion
+             setStacks(s, openers: extra?.openers, focus: extra?.focus, force: true)
++        case .detail(let to)?:
++            pending = nil
++            truncate(to: 1)
++            selectDetail(to)
+         case .root?:
+             pending = nil
+@@ -730,4 +753,9 @@
+     func shown(_ page: Page, at index: Int, path: String? = nil) {
+         guard index < stack.count, path == nil || stack[index].path == path else { return }
++        if index == 0 {
++            if let style = page.props?["presentation"]?.objectValue, let id = style["id"]?.stringValue {
++                collection = (stack[0].path, id, style["layout"]?.stringValue ?? "")
++            } else if collection != nil { collection = nil }
++        }
+         let next = regionsOf(page, shell)
+         if next.count < (page.regions ?? shell?.regions ?? []).count { log.error("region entries dropped") }
+@@ -944,8 +972,9 @@
+     let start: Int
+     var root: AnyView?
++    var master = false
+
+     var body: some View {
+         let nav = host.navigator
+-        let end = nav.sheetStart(after: start)
++        let end = master ? min(1, nav.sheetStart(after: start)) : nav.sheetStart(after: start)
+         let first = root == nil ? start + 1 : start
+         // The stack on view, which keeps its screens while the next page loads.
+@@ -954,5 +983,5 @@
+             get: { (first..<max(first, end)).filter { $0 < shown.count }.map { ScreenRef(index: $0, path: shown[$0].path) } },
+             // Only a change by the user, such as back, cuts the stack: a push on hold is not undone.
+-            set: { if first + $0.count < min(end, nav.onView.count) { nav.truncate(to: first + $0.count) } }
++            set: { if !master && first + $0.count < min(end, nav.onView.count) { nav.truncate(to: first + $0.count) } }
+         )) {
+             Group {
+@@ -973,5 +1002,5 @@
+             ScreenPage(host: host, index: index, path: path)
+                 .id(ScreenKey(ref: ScreenRef(index: index, path: path), renewal: nav.renewal(index)))
+-                .modifier(TaskSheet(host: host, end: end, on: index == ScreenStack.top(start: start, end: end)))
++                .modifier(TaskSheet(host: host, end: end, on: (!master || nav.onView[safe: 1]?.intent == "task") && index == ScreenStack.top(start: start, end: end)))
+                 // A phone's tab adds its chrome to the bottom screen of a stack without a root view.
+                 .modifier(BottomChrome(on: index == 0 && root == nil))
+@@ -1027,5 +1056,10 @@
+             cancelTask: index > 0 && nav.onView[safe: index]?.intent == "task" ? { nav.truncate(to: index) } : nil,
+             stack: { Array(nav.stack.prefix(index + 1)) },
+-            navigate: { n, gone in nav.apply(n, from: index, path: path, gone: gone) },
++            navigate: { n, gone in
++                if index == 0, nav.reading, nav.stack.first?.path == path, nav.stack.count > 1 {
++                    nav.popToRoot()
++                }
++                nav.apply(n, from: index, path: path, gone: gone)
++            },
+             navigateChoice: { n, gone, c in nav.apply(n, from: index, path: path, gone: gone, choice: c) },
+             openCreate: { id, to in nav.openCreate(to, input: id, from: index, path: path) },
+@@ -1056,4 +1090,5 @@
+ /// A change of the screen or the regions that waits for the user to confirm.
+ enum PendingChange: Equatable {
++    case detail(String)
+     case reset(String)
+     case regions(RegionStacks)
+--- a/halyard/swift/Sources/HalyardUI/HalyardApp.swift
++++ b/halyard/swift/Sources/HalyardUI/HalyardApp.swift
+@@ -234,5 +234,5 @@
+         } detail: {
+             if !navigator.stack.isEmpty {
+-                ScreenStack(host: host, start: 0)
++                CollectionStack(host: host)
+                     .overlay(alignment: .leading) { overlay(host) }
+                     .inspector(isPresented: trailingShown(navigator)) { trailing(host) }
+--- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
++++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
+@@ -38,5 +38,5 @@
+         let readonly = input.readonly || form == nil || context.held
+         let autosave = !readonly && form.map { context.autosaveAction($0) != nil } == true
+-        let custom = !readonly && (input.type == "text" || input.type == "longtext")
++        let custom = !readonly && (input.type == "text" || input.type == "longtext" || input.type == "choice")
+             ? context.renderers.formControls[input.name]?(control(form, autosave: autosave)) : nil
+         VStack(alignment: .leading, spacing: 4) {
+@@ -433,5 +433,11 @@
+             guard let form, let other = context.resolver?.form(form)?.first(where: { $0.name == name }),
+                   context.presentation(form)[name] != .hidden else { return nil }
+-            return other.value(context.typed[other.id]).stringValue
++            let value = other.value(context.typed[other.id])
++            if let array = value.arrayValue {
++                return array.compactMap { choice in
++                    other.props.choices.first { $0.value == choice.stringValue }?.label
++                }.joined(separator: ", ")
++            }
++            return value.stringValue
+         },
+         value: Binding(get: { ((readonly ? nil : context.typed[id]) ?? input.initial).stringValue ?? "" }, set: { v in
+--- a/components/Sources/HalyardComponents/Item.swift
++++ b/components/Sources/HalyardComponents/Item.swift
+@@ -60,4 +60,5 @@
+ struct ItemLens: View {
+     @Environment(\.halyardStrings) private var strings
++    @Environment(\.isReadingDetail) private var readingDetail
+     let item: LensItem<Components.ItemV1>
+     @State private var folds: [ID: Fold] = [:]
+@@ -94,4 +95,8 @@
+             ScrollView {
+                 VStack(alignment: .leading, spacing: 18) {
++                    if readingDetail {
++                        Text(verbatim: item.page.title).font(.title.bold()).textSelection(.enabled)
++                            .frame(maxWidth: 900, alignment: .leading)
++                    }
+                     // Notices are read first, then the side column, then the body.
+                     Notices(problems: item.problems, warnings: item.warnings)
+--- a/components/Sources/HalyardComponents/MarkdownEditor.swift
++++ b/components/Sources/HalyardComponents/MarkdownEditor.swift
+@@ -354,5 +354,5 @@
+ #endif
+
+-/// A Markdown input: its label, the Preview toggle, and the editor with its suggestion list.
++/// A Markdown input: its label and the editor with its suggestion list.
+ struct MarkdownEditorControl: View {
+     let c: InputControl
+@@ -403,35 +403,26 @@
+                 Spacer()
+                 #if os(macOS)
+-                if c.preview?.wrappedValue != true {
+-                    let nl = strings.lang == "nl"
+-                    let title = expanded ? (nl ? "Verklein editor" : "Shrink editor") : (nl ? "Vergroot editor" : "Expand editor")
+-                    Button(title, systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
+-                        expanded.toggle()
+-                    }.labelStyle(.iconOnly).buttonStyle(.borderless).help(title)
+-                }
++                let nl = strings.lang == "nl"
++                let title = expanded ? (nl ? "Verklein editor" : "Shrink editor") : (nl ? "Vergroot editor" : "Expand editor")
++                Button(title, systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
++                    expanded.toggle()
++                }.labelStyle(.iconOnly).buttonStyle(.borderless).help(title)
+                 #endif
+-                if let preview = c.preview {
+-                    Toggle(strings(.preview), isOn: preview).toggleStyle(.button).controlSize(.small)
+-                }
+-            }
+-            if c.preview?.wrappedValue == true {
+-                MarkdownView(c.value.wrappedValue)
+-            } else {
+-                if !c.readonly { formatting }
+-                MarkdownTextEditor(model: model, c: c)
+-                    #if os(macOS)
+-                    .frame(height: expanded ? 280 : (c.value.wrappedValue.isEmpty ? 88 : 144))
+-                    #else
+-                    .frame(minHeight: 120, maxHeight: 320)
+-                    #endif
+-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
+-                if let q = model.query, let s = c.suggest {
+-                    SuggestionList(model: model)
+-                        .task(id: q) {
+-                            guard let got = await s.choices(q), model.query == q else { return }
+-                            model.choices = got
+-                            model.at = 0
+-                        }
+-                }
++            }
++            if !c.readonly { formatting }
++            MarkdownTextEditor(model: model, c: c)
++                #if os(macOS)
++                .frame(height: expanded ? 280 : (c.value.wrappedValue.isEmpty ? 88 : 144))
++                #else
++                .frame(minHeight: 120, maxHeight: 320)
++                #endif
++                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
++            if let q = model.query, let s = c.suggest {
++                SuggestionList(model: model)
++                    .task(id: q) {
++                        guard let got = await s.choices(q), model.query == q else { return }
++                        model.choices = got
++                        model.at = 0
++                    }
+             }
+         }
+--- a/components/Sources/HalyardComponents/Palette.swift
++++ b/components/Sources/HalyardComponents/Palette.swift
+@@ -383,4 +383,6 @@
+                 Text(verbatim: text).lineLimit(1).foregroundStyle(palette.tone(t).text)
+             }
++            .padding(.horizontal, 7).padding(.vertical, 2)
++            .background(palette.tone(t).background, in: Capsule())
+         case .scale(let s):
+             let e = palette.scale(s)
+--- a/components/Sources/HalyardComponents/Table.swift
++++ b/components/Sources/HalyardComponents/Table.swift
+@@ -47,4 +47,5 @@
+ struct TableLens: View {
+     let item: LensItem<Components.TableV1>
++    @Environment(\.collectionReader) private var reader
+     @Environment(\.horizontalSizeClass) private var size
+
+@@ -53,4 +54,7 @@
+         let columns = item.props.columns
+         Group {
++            if (reader?.layout ?? item.page.props?["presentation"]?.objectValue?["layout"]?.stringValue) == "split", !item.isSelecting {
++                ReadingList(item: item, groups: groups)
++            } else {
+             #if os(macOS)
+             if #available(macOS 14.4, *) {
+@@ -62,4 +66,5 @@
+             CondensedTable(item: item, groups: groups, columns: columns)
+             #endif
++            }
+         }
+         .safeAreaInset(edge: .top) { Notices(problems: item.problems, warnings: item.warnings) }
+@@ -75,8 +80,13 @@
+     let columns: [Components.Column]
+     @AppStorage("compactTables") private var compact = false
++    @Environment(\.collectionReader) private var reader
+     @State private var picked: Set<ID> = []
+
+     var body: some View {
+-        let selection = item.isSelecting ? item.selection : $picked
++        let selection = item.isSelecting ? item.selection : Binding<Set<ID>>(get: { picked }, set: { ids in
++            picked = ids
++            if let reader, reader.wide, ids.count == 1, let id = ids.first,
++               let a = item.primaryAction(id), let path = item.path(of: a, subject: id) { reader.select(path) }
++        })
+         Table(of: TableRowModel.self, selection: selection) {
+             TableColumn(strings(.name)) { (row: TableRowModel) in
+@@ -89,5 +99,5 @@
+                 .reviewTarget(row.id)
+             }
+-            .width(min: 220, ideal: 360)
++            .width(min: reader?.wide == true ? 115 : 220, ideal: reader?.wide == true ? 175 : 360)
+             TableColumnForEach(Array(columns.enumerated()), id: \.offset) { _, col in
+                 TableColumn(Text(verbatim: col.label.isEmpty ? col.field : col.label)) { (row: TableRowModel) in
+@@ -111,4 +121,10 @@
+         .tableStyle(.inset(alternatesRowBackgrounds: false))
+         .environment(\.defaultMinListRowHeight, compact ? 24 : 34)
++        .onChange(of: reader?.selected, initial: true) { _, path in
++            guard reader?.wide == true, let path else { return }
++            if let row = groups.lazy.flatMap(\.rows).first(where: { row in
++                item.primaryAction(row.id).flatMap { item.path(of: $0, subject: row.id) } == path
++            }) { picked = [row.id] }
++        }
+         .onChange(of: picked, initial: true) { _, ids in item.commandSelection(ids) }
+         .onDisappear { item.commandSelection([]) }
+@@ -118,5 +134,8 @@
+             }
+         } primaryAction: { ids in
+-            if ids.count == 1, let id = ids.first, let a = item.primaryAction(id) { item.perform(a, subject: id) }
++            if ids.count == 1, let id = ids.first, let a = item.primaryAction(id) {
++                if let reader, reader.wide, let to = item.path(of: a, subject: id) { reader.select(to) }
++                else { item.perform(a, subject: id) }
++            }
+         }
+     }

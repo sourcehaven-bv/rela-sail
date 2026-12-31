@@ -35,6 +35,7 @@ forms:
       - {property: title, placeholder: Item name}
       - {property: quantity, default: "1"}
       - {property: location, placeholder: Garage}
+      - {property: photo}
       - {property: serial}
       - {property: purchased}
       - {property: warranty}
@@ -43,3 +44,9 @@ calendars:
     title: Warranties
     sources:
       - {entity_type: item, date: warranty, summary: title}
+
+ui:
+  sail:
+    version: 1
+    lists:
+      inventory: {layout: table, subtitle: location, trailing: quantity, thumbnail: photo}

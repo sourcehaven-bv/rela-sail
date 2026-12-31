@@ -42,8 +42,10 @@ final class DesignConversation {
             begin(draft) { report in
                 try await DesignGuide(report: report).suggest(text, draft: draft, scope: target, selected: selected)
             }
+            return
         }
         #endif
+        issue = "Apple Intelligence requires macOS 26 or iOS 26 or later. You can still edit the app manually."
     }
 
     @discardableResult
@@ -97,17 +99,26 @@ final class DesignConversation {
     }
 }
 
-struct DesignChangeLabel: View {
+struct DesignChangeIcon: View {
     let edit: SchemaChange
+
     var body: some View {
         let removal = edit.kind.hasPrefix("remove") || edit.setting?.operation == "remove"
         let adding = edit.kind.hasPrefix("add") || edit.setting?.operation == "add" || edit.setting?.operation == "append"
+        Image(systemName: removal ? "minus.circle.fill" : adding ? "plus.circle.fill" : "pencil.circle.fill")
+            .foregroundStyle(removal ? Color.red : adding ? Color.green : Color.blue)
+            .accessibilityLabel(removal ? "Removal" : adding ? "Addition" : "Edit")
+    }
+}
+
+struct DesignChangeLabel: View {
+    let edit: SchemaChange
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
-            Image(systemName: removal ? "minus.circle.fill" : adding ? "plus.circle.fill" : "pencil.circle.fill")
-                .foregroundStyle(removal ? Color.red : adding ? Color.green : Color.blue)
+            DesignChangeIcon(edit: edit)
             VStack(alignment: .leading, spacing: 5) {
                 Text(edit.summary).fixedSize(horizontal: false, vertical: true)
-                if let setting = edit.setting, !removal {
+                if let setting = edit.setting, setting.operation != "remove" {
                     Text(setting.value).font(.system(.caption, design: .monospaced))
                         .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     if setting.navigate == true { Text("Also add to navigation").font(.caption) }
@@ -131,67 +142,82 @@ struct DesignPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             #if os(macOS)
-            HStack {
-                Label("Apple Intelligence", systemImage: "sparkles").font(.headline)
-                Spacer()
-                Button("Close assistant", systemImage: "xmark.circle.fill") { chat.visible = false }
-                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
-                    .disabled(chat.pending)
-            }.padding(18)
+            if chat.history.isEmpty && !chat.pending {
+                VStack(alignment: .leading, spacing: 12) {
+                    introduction
+                    if let issue = chat.issue {
+                        Label(issue, systemImage: "exclamationmark.triangle")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.orange.opacity(0.10), in: .rect(cornerRadius: 10))
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 24)
+            } else {
+                transcript
+                Divider()
+            }
+            #else
+            transcript
             Divider()
             #endif
-            ScrollViewReader { reader in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        if chat.history.isEmpty && !chat.pending { introduction }
-                        ForEach(chat.history) { turn in
-                            bubble(turn.request)
-                            DisclosureGroup("Accepted · \(turn.edits.count)") {
-                                changes(turn.edits)
-                            }.font(.callout)
-                        }
-                        if chat.pending {
-                            bubble(chat.request)
-                            changes(chat.edits)
-                            if let progress = chat.progress {
-                                HStack {
-                                    ProgressView().controlSize(.small)
-                                    Text(progress).foregroundStyle(.secondary)
-                                }
-                            } else {
-                                Label("Ready for review", systemImage: "checkmark.seal")
-                                    .foregroundStyle(.secondary).font(.callout)
-                                if chat.edits.contains(where: { $0.kind.hasPrefix("remove") || $0.setting?.operation == "remove" }) {
-                                    Text("Removing fields or entities can make data inaccessible in the copy.")
-                                        .foregroundStyle(.red).font(.callout)
-                                }
-                            }
-                        }
-                        if let issue = chat.issue {
-                            Label(issue, systemImage: "questionmark.bubble")
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Color.clear.frame(height: 1).id("end")
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
-                }.onChange(of: chat.progress) { _, _ in reader.scrollTo("end", anchor: .bottom) }
-                    .onChange(of: chat.edits) { _, _ in reader.scrollTo("end", anchor: .bottom) }
-                    .onChange(of: chat.issue) { _, _ in reader.scrollTo("end", anchor: .bottom) }
-            }
-            Divider()
-            if chat.pending {
-                HStack {
-                    Button(chat.progress == nil ? "Revise" : "Stop") { chat.discard(); composing = true }
-                    Spacer()
-                    Button(chat.edits.contains { $0.setting?.path.first == "scripts" } ? "Add reviewed script" : "Add to draft", action: accept).buttonStyle(.borderedProminent)
-                        .disabled(chat.progress != nil)
-                }.controlSize(.large).padding(16)
-            } else {
-                composer
-            }
+            controls
         }
         .onAppear { composing = !chat.pending }
         .onChange(of: draft.schema.keys.sorted(), initial: true) { _, keys in
             if case .entity(let key) = chat.scope, !keys.contains(key) { chat.scope = .automatic }
+        }
+    }
+
+    private var transcript: some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if chat.history.isEmpty && !chat.pending { introduction }
+                    ForEach(chat.history) { turn in
+                        bubble(turn.request)
+                        DisclosureGroup("Accepted · \(turn.edits.count)") {
+                            changes(turn.edits)
+                        }.font(.callout)
+                    }
+                    if chat.pending {
+                        bubble(chat.request)
+                        changes(chat.edits)
+                        if let progress = chat.progress {
+                            HStack {
+                                ProgressView().controlSize(.small)
+                                Text(progress).foregroundStyle(.secondary)
+                            }
+                        } else {
+                            Label(chat.edits.isEmpty ? "No changes to add" : "Ready for review", systemImage: "checkmark.seal")
+                                .foregroundStyle(.secondary).font(.callout)
+                            if chat.edits.contains(where: { $0.kind.hasPrefix("remove") || $0.setting?.operation == "remove" }) {
+                                Text("Removing fields or entities can make data inaccessible in the copy.")
+                                    .foregroundStyle(.red).font(.callout)
+                            }
+                        }
+                    }
+                    if let issue = chat.issue {
+                        Label(issue, systemImage: "questionmark.bubble")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Color.clear.frame(height: 1).id("end")
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
+            }.onChange(of: chat.progress) { _, _ in reader.scrollTo("end", anchor: .bottom) }
+                .onChange(of: chat.edits) { _, _ in reader.scrollTo("end", anchor: .bottom) }
+                .onChange(of: chat.issue) { _, _ in reader.scrollTo("end", anchor: .bottom) }
+        }
+    }
+
+    @ViewBuilder private var controls: some View {
+        if chat.pending {
+            HStack {
+                Button(chat.progress == nil ? "Revise" : "Stop") { chat.discard(); composing = true }
+                Spacer()
+                Button(chat.edits.contains { $0.setting?.path.first == "scripts" } ? "Add reviewed script" : "Add to draft", action: accept).buttonStyle(.borderedProminent)
+                    .disabled(chat.progress != nil || chat.edits.isEmpty)
+            }.controlSize(.large).padding(16)
+        } else {
+            composer
         }
     }
 
@@ -207,17 +233,23 @@ struct DesignPanel: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var scripting: Bool { chat.scope == .configuration(["scripts", "forms"]) }
+
     private var introduction: some View {
         let empty = draft.schema.isEmpty
         return VStack(alignment: .leading, spacing: 12) {
             Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(.indigo.gradient)
                 .accessibilityHidden(true)
-            Text(empty ? "Describe your app" : "Refine your app").font(.title2.bold())
-            Text(empty ? "What would you like to keep track of?" :
+            Text(scripting ? "Create a form script" : empty ? "Describe your app" : "Refine your app").font(.title2.bold())
+            Text(scripting ? "Name the record type and give the script a title. Review the generated Lua before adding it to your draft." :
+                    empty ? "What would you like to keep track of?" :
                     "Choose a target to design a view, refine a field or change how your app works.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button {
-                if empty {
+                if scripting {
+                    let entity = draft.schema.keys.sorted().first ?? "record"
+                    chat.request = "Create a Lua form for \(entity) called Quick Entry"
+                } else if empty {
                     chat.request = "Create a Book entity (book). Add author (text), published (date) and status (choice: unread, reading, read)."
                 } else {
                     if let selected { chat.scope = .entity(selected) }
@@ -225,7 +257,7 @@ struct DesignPanel: View {
                 }
                 composing = true
             } label: {
-                Label(empty ? "Try a reading list" : "Try adding a date", systemImage: "arrow.down.left")
+                Label(scripting ? "Try a quick entry form" : empty ? "Try a reading list" : "Try adding a date", systemImage: "arrow.down.left")
             }.buttonStyle(.borderless)
         }
     }
@@ -250,6 +282,9 @@ struct DesignPanel: View {
                         Text(draft.schema[key]?.label ?? key).tag(DesignScope.entity(key))
                     }
                 }.pickerStyle(.menu)
+                #if os(macOS)
+                .frame(maxWidth: 320, alignment: .leading)
+                #endif
             }
             TextField(draft.schema.isEmpty ? "Describe your app…" : "Describe a change…",
                       text: $chat.request, axis: .vertical)

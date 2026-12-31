@@ -65,6 +65,20 @@ done
 # The legacy PagePane backport is specific to Sail's embedded designer.
 cp patches/PaneLoading.swift "$tmp/halyard/swift/Sources/HalyardUI/"
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/navigation.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/editor.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/patterns.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/mac-review.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/form-controls.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/reader.patch
+cp patches/CollectionStack.swift "$tmp/halyard/swift/Sources/HalyardUI/"
+cp patches/ReadingList.swift "$tmp/components/Sources/HalyardComponents/"
+cp patches/ReadingTitle.swift "$tmp/components/Sources/HalyardComponents/"
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/composer.patch
+cp patches/Composer.swift "$tmp/halyard/swift/Sources/HalyardUI/"
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/relations.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/timeline.patch
+cp patches/MacTimeline.swift "$tmp/components/Sources/HalyardComponents/"
+cp patches/LinkedRows.swift "$tmp/components/Sources/HalyardComponents/"
 for package in halyard components; do
     rm -rf "$dest/$package"
     mv "$tmp/$package" "$dest/"

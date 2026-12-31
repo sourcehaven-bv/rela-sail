@@ -21,6 +21,20 @@ enum SetupPage: Identifiable {
     }
 }
 
+extension LibraryApp {
+    @MainActor @ViewBuilder var sourceLabel: some View {
+        switch source {
+        case .remote: Label(endpoint?.host ?? "Remote", systemImage: "network")
+        case .personal where PersonalWorkspace.shared.connected: Label("iCloud", systemImage: "icloud")
+        #if os(macOS)
+        default: Text("On this Mac")
+        #else
+        default: Label("On device", systemImage: "internaldrive")
+        #endif
+        }
+    }
+}
+
 struct LibraryWindow: View {
     let library: AppLibrary
     @Environment(\.openWindow) private var openWindow
@@ -62,6 +76,9 @@ struct LibraryWindow: View {
     @State private var filename = ""
     @State private var exporting = false
     @State private var copying = false
+    #if os(macOS)
+    @State private var duplicateID: UUID?
+    #endif
     @State private var hiding: LibraryApp?
 
     init(library: AppLibrary, requested: UUID?) {
@@ -94,7 +111,7 @@ struct LibraryWindow: View {
             HostCommand("settings", "App Settings…") { setup = .edit(app) }
         ]
         if multipleWindows {
-            result.append(HostCommand("window", "Open in New Window") { openWindow(value: app.id) })
+            result.append(HostCommand("window", "Open in New Window") { openInNewWindow(app) })
         }
         if app.source == .document {
             result += [
@@ -143,6 +160,26 @@ struct LibraryWindow: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #if os(macOS)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let duplicateID, let copy = library.apps.first(where: { $0.id == duplicateID }) {
+                HStack(spacing: 12) {
+                    copy.tile(28)
+                    Text("Added **\(copy.name)** to My Apps").lineLimit(2)
+                    Spacer()
+                    Button("Open") { show(copy) }
+                    Button("Dismiss", systemImage: "xmark.circle.fill") { self.duplicateID = nil }
+                        .buttonStyle(.plain).labelStyle(.iconOnly).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 18).padding(.vertical, 10)
+                .background(.bar)
+                .overlay(alignment: .top) { Divider() }
+                .task(id: duplicateID) {
+                    do { try await Task.sleep(for: .seconds(8)) } catch { return }
+                    self.duplicateID = nil
+                }
+            }
+        }
+        .onChange(of: selected) { duplicateID = nil }
         .disabled(copying)
         .environment(\.nativeCommandMenus, true)
         .environment(\.hostCommands, commands)
@@ -162,7 +199,9 @@ struct LibraryWindow: View {
         .fileExporter(isPresented: $exporting, document: export, contentType: .relaDocument,
                       defaultFilename: filename) { result in
             export = nil
-            if case .failure(let error) = result { problem = error.localizedDescription }
+            if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled {
+                problem = error.localizedDescription
+            }
         }
         .onOpenURL { url in
             if url.isFileURL, url.pathExtension.lowercased() == "rela" { setup = .install(url) }
@@ -198,9 +237,18 @@ struct LibraryWindow: View {
             if let server = app.endpoint {
                 HalyardApp(server: server, renderers: .components(), token: tokenProvider(app.keychain, server: server),
                            start: start)
+                    .environment(\.collectionScope, app.id.uuidString)
                     .environment(\.recordKeysVisible, false)
             }
         }
+    }
+
+    private func openInNewWindow(_ app: LibraryApp) {
+        #if os(macOS)
+        openWindow(value: LibraryWindowRequest(appID: app.id))
+        #else
+        openWindow(value: app.id)
+        #endif
     }
 
     private func switcher(_ app: LibraryApp) -> some View {
@@ -209,6 +257,23 @@ struct LibraryWindow: View {
             app.tile(30)
             #endif
             Menu {
+                #if os(macOS)
+                let destinations = library.switchDestinations(from: app.id)
+                if !destinations.isEmpty {
+                    ForEach(destinations) { other in
+                        Button { show(other) } label: {
+                            Label { Text(other.name) } icon: { other.menuIcon }
+                        }
+                    }
+                    Divider()
+                }
+                if multipleWindows {
+                    Button("Open \(app.name) in New Window", systemImage: "macwindow.badge.plus") {
+                        openInNewWindow(app)
+                    }
+                }
+                Button("My Apps", systemImage: "square.grid.2x2") { show(nil) }
+                #else
                 if library.apps.count > 1 {
                     ForEach(library.apps) { other in
                         Button { if other.id != selected { show(other) } } label: {
@@ -219,6 +284,7 @@ struct LibraryWindow: View {
                 }
                 Button("My apps", systemImage: "square.grid.2x2") { show(nil) }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
+                #endif
             } label: {
                 HStack(spacing: 9) {
                     #if os(iOS)
@@ -247,6 +313,34 @@ struct LibraryWindow: View {
         #endif
     }
 
+    #if os(macOS)
+    private var welcome: some View {
+        GeometryReader { window in
+            ScrollView {
+                VStack(spacing: 0) {
+                    Image(systemName: "sailboat.fill")
+                        .font(.system(size: 49)).foregroundStyle(.teal.gradient)
+                        .accessibilityHidden(true)
+                    Text("Welcome to Sail").font(.system(size: 28, weight: .bold)).padding(.top, 12)
+                    Text("Create an app on this Mac or use one you already have.")
+                        .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.top, 6)
+
+                    MacAppChoices(templates: { setup = .templates }, design: { design(nil) },
+                                  install: { importing = true }, connect: { setup = .remote })
+                    .padding(.top, 30)
+                    if !library.hidden.isEmpty {
+                        Button("Hidden apps") { setup = .hidden }.padding(.top)
+                    }
+                }
+                .frame(maxWidth: 460)
+                .padding(24)
+                .frame(maxWidth: .infinity, minHeight: window.size.height)
+            }
+        }
+        .libraryBackground()
+    }
+
+    #else
     private var welcome: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -273,22 +367,33 @@ struct LibraryWindow: View {
         }
     }
 
+    #endif
+
     private var grid: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                #if !os(macOS)
                 HStack {
                     Text("My apps").font(.largeTitle.bold())
                     Spacer()
                     Button("Add app", systemImage: "plus") { setup = .add }
                         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 14)], spacing: 14) {
+                #endif
+                LazyVGrid(columns: [GridItem(tileSize, spacing: 14)], spacing: 14) {
                     ForEach(library.apps) { app in
+                        #if os(macOS)
+                        MacAppTile(app: app, open: { show(app) }) {
+                            app.sourceLabel
+                        } actions: {
+                            actions(app)
+                        }
+                        #else
                         Button { show(app) } label: {
                             VStack(alignment: .leading, spacing: 9) {
                                 app.tile(46).padding(.bottom, 9)
                                 Text(app.name).font(.headline).lineLimit(2, reservesSpace: true)
-                                sourceLabel(app).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                app.sourceLabel.font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(16).panel()
@@ -300,41 +405,51 @@ struct LibraryWindow: View {
                                 Image(systemName: "ellipsis").frame(width: 44, height: 44)
                             }
                             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                            #if os(macOS)
-                            .padding(12)
-                            #endif
                             .accessibilityLabel("Manage " + app.name).tint(.secondary)
                         }
+                        #endif
                     }
                 }
                 if !library.hidden.isEmpty { Button("Hidden apps") { setup = .hidden } }
             }
             #if os(macOS)
-            .frame(maxWidth: 920).padding(40)
+            .frame(maxWidth: 1040).padding(28)
             #else
             .frame(maxWidth: 1024).padding(20)
             #endif
             .frame(maxWidth: .infinity)
         }
+        #if os(macOS)
+        .libraryBackground()
+        .navigationTitle("My Apps")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Add App", systemImage: "plus") { setup = .add }
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.accentColor)
+            }
+        }
+        #endif
     }
 
-    @ViewBuilder private func sourceLabel(_ app: LibraryApp) -> some View {
-        switch app.source {
-        case .remote: Label(app.endpoint?.host ?? "Remote", systemImage: "network")
-        case .personal where PersonalWorkspace.shared.connected: Label("iCloud", systemImage: "icloud")
-        default: Label("On device", systemImage: "internaldrive")
-        }
+    private var tileSize: GridItem.Size {
+        #if os(macOS)
+        .adaptive(minimum: 244)
+        #else
+        .adaptive(minimum: 150, maximum: 260)
+        #endif
     }
 
     @ViewBuilder private func actions(_ app: LibraryApp) -> some View {
         if multipleWindows {
-            Button("Open in new window", systemImage: "macwindow.badge.plus") { openWindow(value: app.id) }
+            Button("Open in New Window", systemImage: "macwindow.badge.plus") { openInNewWindow(app) }
         }
-        Button("App settings", systemImage: "gearshape") { setup = .edit(app) }
+        Button("App Settings…", systemImage: "gearshape") { setup = .edit(app) }
         if app.source == .document {
-            Button("Edit structure", systemImage: "square.and.pencil") { design(app) }
-            Button("Duplicate", systemImage: "plus.square.on.square") { copyApp(app, duplicate: true) }
-            Button("Export .rela", systemImage: "square.and.arrow.up") { copyApp(app, duplicate: false) }
+            Button("Edit App Structure…", systemImage: "square.and.pencil") { design(app) }
+            Button("Duplicate App", systemImage: "plus.square.on.square") { copyApp(app, duplicate: true) }
+            Button("Export App…", systemImage: "square.and.arrow.up") { copyApp(app, duplicate: false) }
         }
         Button("Hide app", systemImage: "eye.slash") { hiding = app }
     }
@@ -360,6 +475,9 @@ struct LibraryWindow: View {
                     let copy = LibraryApp(name: library.uniqueName(app.name), icon: app.icon, source: .document,
                                           customSymbol: app.customSymbol, accent: app.accent)
                     try await library.install(copy, from: app.file)
+                    #if os(macOS)
+                    duplicateID = copy.id
+                    #endif
                 } else {
                     let tmp = URL.temporaryDirectory.appending(path: UUID().uuidString + ".rela")
                     defer { try? FileManager.default.removeItem(at: tmp) }
@@ -403,6 +521,7 @@ private struct DocumentHost: View {
         Group {
             if let base {
                 HalyardApp(server: base, renderers: .components())
+                    .environment(\.collectionScope, app.id.uuidString)
                     .environment(\.recordKeysVisible, false)
             } else if let problem {
                 ContentUnavailableView {
@@ -442,6 +561,47 @@ extension View {
             .contentShape(.rect(cornerRadius: 18))
     }
 }
+
+#if os(macOS)
+private struct MacAppTile<Source: View, Actions: View>: View {
+    let app: LibraryApp
+    let open: () -> Void
+    @ViewBuilder let source: () -> Source
+    @ViewBuilder let actions: () -> Actions
+    @State private var hovered = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: open) {
+                HStack(spacing: 12) {
+                    app.tile(44)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(app.name).font(.headline).lineLimit(2)
+                        source().font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 4)
+                }
+                .padding(.leading, 16).padding(.vertical, 16)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(app.name)
+            Menu { actions() } label: {
+                Label("Manage " + app.name, systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly).font(.title3)
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .padding(.trailing, 14)
+            .help("Manage " + app.name)
+        }
+        .libraryPanel(radius: 14, highlighted: hovered)
+        .onHover { hovered = $0 }
+        .contextMenu { actions() }
+    }
+}
+
+#endif
 
 struct ActionRow: View {
     @State private var hovered = false

@@ -221,7 +221,10 @@ func (bs *boardSubmit) dropAt(ctx context.Context, s *halyard.Submit, before str
 	return out, nil
 }
 
+const sectionDrop = "order:drop"
+
 type sectionPosition struct {
+	target, last   string
 	order          *relationOrder
 	id, prev, next string
 }
@@ -247,9 +250,15 @@ func (ec *entityCtx) sectionOrder(pb *pageBuild, index int, section v1.ViewSecti
 			pb.page.Actions = append(pb.page.Actions, halyard.Action{ID: a.id, Label: T(ec.in, a.label), Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock}})
 		}
 	}
+	target := ""
+	if section.Heading != "" {
+		target = "tab:" + ec.sectionKey(index)
+		pb.page.Actions = append(pb.page.Actions, halyard.Action{ID: sectionDrop + ":" + target, Label: T(ec.in, "Move"), Kind: halyard.KindSubmit,
+			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop, Target: &halyard.Target{ID: target}}, Props: halyard.Props{"order": "manual"}})
+	}
 	for i := range blocks {
 		b := &blocks[i]
-		pos := sectionPosition{order: order, id: ids[i]}
+		pos := sectionPosition{order: order, id: ids[i], target: target, last: ids[len(ids)-1]}
 		cls := pb.page.Classes[b.Class]
 		cls.Actions = slices.Clone(cls.Actions)
 		if i > 0 {
@@ -261,6 +270,10 @@ func (ec *entityCtx) sectionOrder(pb *pageBuild, index int, section v1.ViewSecti
 			pos.next = ids[i+1]
 			b.Class += ":next"
 			cls.Actions = append(cls.Actions, cardLater)
+		}
+		if target != "" {
+			b.Class += ":section" + strconv.Itoa(index)
+			cls.Drop = []string{target}
 		}
 		pb.page.Classes[b.Class] = cls
 		pb.ordered[b.ID] = pos

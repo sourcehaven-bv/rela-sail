@@ -25,11 +25,11 @@ enum AppIcon: String, Codable, CaseIterable {
 
     var description: String {
         switch self {
-        case .notes: "Capture ideas and observations"
-        case .tasks: "Plan projects, tasks and deadlines"
-        case .recipes: "Collect ingredients and instructions"
-        case .contacts: "Keep in touch and plan follow-ups"
-        case .inventory: "Track belongings and warranties"
+        case .notes: "Write notes, group them by topic and pin favorites."
+        case .tasks: "Plan projects with a board, calendar and timeline."
+        case .recipes: "Save ingredients and instructions in a cookbook."
+        case .contacts: "Keep contact details and schedule follow-ups."
+        case .inventory: "Track quantities, locations and warranty dates."
         case .document: "Install a copy of a .rela file"
         case .remote: "Use an existing online app"
         }
@@ -41,6 +41,16 @@ enum AppIcon: String, Codable, CaseIterable {
 enum AppAccent: String, Codable, CaseIterable {
     case red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown
 }
+
+#if os(macOS)
+// SwiftUI reuses windows with equal request values. Each explicit open
+// needs its own identity, even when two windows start in the same app.
+struct LibraryWindowRequest: Codable, Hashable {
+    let appID: UUID
+    var windowID = UUID()
+}
+
+#endif
 
 struct LibraryApp: Identifiable, Codable, Equatable {
     enum Source: String, Codable { case document, personal, remote }
@@ -79,6 +89,9 @@ final class AppLibrary {
     private(set) var last: UUID?
     private(set) var loadError: String?
     var apps: [LibraryApp] { entries.filter { !$0.hidden } }
+    func switchDestinations(from current: UUID) -> [LibraryApp] {
+        entries.filter { !$0.hidden && $0.id != current }
+    }
     var hidden: [LibraryApp] { entries.filter(\.hidden) }
     var hasPersonal: Bool { entries.contains { $0.source == .personal } }
 
@@ -122,10 +135,10 @@ final class AppLibrary {
         persist()
     }
 
-    func uniqueName(_ base: String) -> String {
+    func uniqueName(_ base: String, excluding id: UUID? = nil) -> String {
         var name = base
         var n = 2
-        while entries.contains(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) {
+        while entries.contains(where: { $0.id != id && $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) {
             name = "\(base) \(n)"
             n += 1
         }

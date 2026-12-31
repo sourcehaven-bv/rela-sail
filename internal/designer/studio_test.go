@@ -158,3 +158,80 @@ func TestScreenSteps(t *testing.T) {
 		t.Fatal(tabs)
 	}
 }
+
+func TestAppleDesignerSettingsAndScripts(t *testing.T) {
+	e, send := studioFixture(t)
+	ctx := context.Background()
+	page := func(path string) *h.Page {
+		t.Helper()
+		p, err := e.Page(ctx, path, manifest.Caps{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	const assistant = "/design/assistant/script"
+	if _, err := e.Page(ctx, assistant, manifest.Caps{}); err == nil {
+		t.Fatal("script assistant offered outside Apple")
+	}
+	e.apple = true
+	for _, a := range page("/design").Actions {
+		if a.To == "/design/appearance" {
+			t.Fatal("standalone appearance in sidebar")
+		}
+	}
+	found := false
+	for _, a := range page(studio("scripts")).Actions {
+		if a.To == assistant {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("missing script assistant")
+	}
+	page(assistant)
+	settings := page(route("form", "schema", "entities", "task"))
+	for _, block := range settings.Blocks {
+		if block.Props["name"] != nil && (block.Props["help"] == nil || block.Props["help"] == "") {
+			t.Errorf("missing help for %s", block.ID)
+		}
+	}
+	if len(settings.Blocks) < 10 {
+		t.Fatal("missing entity settings")
+	}
+	// An icon-only edit leaves the name and model intact.
+	send("/design/settings", "save", object{"name": e.current.Name})
+	send("/design/review", "install", nil)
+}
+
+func TestWorkflowStageOrderAndTriggerValues(t *testing.T) {
+	e, send := studioFixture(t)
+	send(studio("automation", "flow", "task"), "save", object{"label": "Start again", "field": "status", "stages": "in_progress,todo,done"})
+	state, ok := e.current.result.resolve([]string{"flows", "flows", "start_again", "states", "step_1"})
+	if !ok || obj(state)["label"] != title("in_progress") {
+		t.Fatalf("first stage: %v", state)
+	}
+	for _, v := range []object{
+		{"label": "Check", "field": "status", "becomes": "missing", "target": "title", "value": "Check"},
+		{"label": "Check", "field": "title", "becomes": "Check", "target": "status", "value": "missing"},
+	} {
+		if _, _, err := e.current.automationEdit([]string{"automation", "trigger", "task"}, v); err == nil {
+			t.Fatal("accepted stale choice")
+		}
+	}
+}
+
+func TestListPresentation(t *testing.T) {
+	e, send := studioFixture(t)
+	send(studio("presentation", ""), "save", object{"layout": "split", "creation": "form"})
+	send(studio("presentation", "tasks"), "save", object{"layout": "comparison", "creation": "inline", "quick": []any{"status"}, "after_create": "open", "badges": []any{"status"}, "trailing": "deadline"})
+	style, _ := e.current.result.resolve([]string{"sail", "lists", "tasks"})
+	if obj(style)["layout"] != "comparison" || obj(style)["after_create"] != "open" || len(seq(obj(style)["quick"])) != 1 {
+		t.Fatal(style)
+	}
+	send(studio("presentation", "tasks"), "save", object{"layout": "inherit"})
+	style, _ = e.current.result.resolve([]string{"sail", "lists", "tasks"})
+	if obj(style)["layout"] != nil || obj(style)["trailing"] != "deadline" {
+		t.Fatal(style)
+	}
+}

@@ -20,6 +20,7 @@ import (
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/source"
 )
 
@@ -728,7 +729,21 @@ func TestEntityPage_SectionsChangesNotice(t *testing.T) {
 			{Seq: 9, Time: "2026-12-01T12:00:00Z", Op: "purge-deleted-entity", User: "ann", Tool: "soft-delete-gc"},
 		}}, nil
 	}
-	p := entityBuild(t, f, testConfig(), context.Background(), "/entity/ticket/TKT-1").Page
+	ordinary := entityBuild(t, f, testConfig(), t.Context(), "/entity/ticket/TKT-1").Page
+	if block(ordinary, "chg:7") != nil || f.last("GET", "/api/v1/_changes/") != nil {
+		t.Fatal("unexpected recent changes on detail page")
+	}
+	router, err := New(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	router.SetSail(func() *sailconf.Config { return &sailconf.Config{HideChanges: ptr(false)} })
+	target, _ := ParseTarget("/entity/ticket/TKT-1")
+	built, err := router.Build(t.Context(), testConfig(), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := built.Page
 	var labels []string
 	for _, m := range contentMarkup(p) {
 		if m.ID == "tab:changes" {
@@ -892,5 +907,34 @@ func TestOwnPersonHasNoDelete(t *testing.T) {
 	}
 	if out := submit(t, ctx, b, halyard.Submit{Action: "delete"}); out.Outcome != halyard.Refused || f.last("DELETE", "") != nil {
 		t.Fatalf("self delete = %+v", out)
+	}
+}
+
+func TestLibraryPanelHeadingEdit(t *testing.T) {
+	ctx := WithAppLibrary(t.Context())
+	b := entityBuild(t, newFakeAPI(), testConfig(), ctx, "/entity/ticket/TKT-1?panel=1")
+	a := actionByID(b.Page, "set:title")
+	if a == nil || a.Kind != halyard.KindSubmit || a.Props["edit"] == nil {
+		t.Fatalf("expected inline title action, got %+v", a)
+	}
+	out := submit(t, ctx, b, halyard.Submit{Action: "set:title", Subject: entityBlock, Field: "title", Values: map[string]any{"value": "New heading"}, Preconditions: map[string]string{"title": "vt"}})
+	if out.Outcome != halyard.Stored {
+		t.Fatalf("edit: %+v", out)
+	}
+}
+
+func TestMixedLinks(t *testing.T) {
+	s := v1.ViewSection{}
+	s.Entities = []v1.ViewEntity{{Type: "task"}, {Type: "task"}}
+	if mixedLinks(s) {
+		t.Fatal("repeated type on homogeneous links")
+	}
+	s.Entities[1].Type = "project"
+	if !mixedLinks(s) {
+		t.Fatal("missing type on mixed links")
+	}
+	s.Hide = []string{v1.SectionHideType}
+	if mixedLinks(s) {
+		t.Fatal("explicitly hidden type")
 	}
 }

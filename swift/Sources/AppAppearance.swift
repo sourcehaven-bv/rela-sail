@@ -75,52 +75,140 @@ struct AppearancePicker: View {
     ]
     private var color: AppAccent { accent ?? icon.defaultAccent }
     private var selected: String { symbol ?? icon.symbol }
+    private static let titles = [
+        "archivebox": "Archive box", "graduationcap": "Graduation cap",
+        "paintpalette": "Paint palette", "lightbulb": "Light bulb", "books.vertical": "Books",
+        "person.2": "Two people", "person.3": "Group", "square.grid.2x2": "Grid",
+        "building.2": "Buildings", "list.bullet": "List", "mountain.2": "Mountains",
+        "globe.americas": "Globe", "laptopcomputer": "Laptop", "gamecontroller": "Game controller",
+        "gearshape": "Gear", "puzzlepiece": "Puzzle piece", "pawprint": "Paw print",
+        "doc.text": "Document", "note.text": "Note", "shippingbox": "Package", "creditcard": "Credit card",
+        "face.smiling": "Smile", "bubble.left": "Speech bubble", "sun.max": "Sun", "birthday.cake": "Birthday cake"
+    ]
+
+    private func title(_ symbol: String) -> String {
+        let key = symbol.replacingOccurrences(of: ".fill", with: "")
+        let words = key.replacingOccurrences(of: ".", with: " ")
+        return Self.titles[key] ?? (words.prefix(1).uppercased() + words.dropFirst())
+    }
+
+    private var matches: [(String, [String])] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Self.groups.compactMap { group, symbols in
+            let all = term.isEmpty || group.localizedCaseInsensitiveContains(term)
+            let names = symbols.split(separator: " ").map(String.init).filter {
+                all || title($0).localizedCaseInsensitiveContains(term) || $0.localizedCaseInsensitiveContains(term)
+            }
+            return names.isEmpty ? nil : (group, names)
+        }
+    }
+
+    #if os(macOS)
+    var done: (() -> Void)? = nil
+    private let columns = [GridItem(.adaptive(minimum: 44), spacing: 4)]
+    private let iconSize: CGFloat = 36
+    private let swatchSize: CGFloat = 22
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                AppTile(symbol: selected, tint: color.color, side: 46)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Icon and Color").font(.title3.bold())
+                    Text("\(title(selected)) · \(color.rawValue.capitalized)").foregroundStyle(.secondary)
+                }
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 30), spacing: 0)]) { swatches }
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Find an icon", text: $query).textFieldStyle(.plain)
+                if !query.isEmpty {
+                    Button("Clear search", systemImage: "xmark.circle.fill") { query = "" }
+                        .labelStyle(.iconOnly).foregroundStyle(.secondary)
+                }
+            }
+            .padding(7).background(.quaternary, in: .rect(cornerRadius: 8))
+            icons
+            Divider()
+            HStack {
+                Button("Restore Defaults", action: restore).foregroundStyle(.tint)
+                Spacer()
+                if let done {
+                    Button("Done", action: done).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .buttonStyle(.plain).padding(18).frame(maxWidth: 560)
+    }
+    #else
     private let columns = [GridItem(.adaptive(minimum: 44), spacing: 8)]
+    private let iconSize: CGFloat = 44
+    private let swatchSize: CGFloat = 32
 
     var body: some View {
         VStack(spacing: 12) {
             AppTile(symbol: selected, tint: color.color, side: 64)
-            LazyVGrid(columns: columns, spacing: 4) {
-                ForEach(AppAccent.allCases, id: \.self) { choice in
-                    Button { accent = choice } label: {
-                        Circle().fill(choice.color).frame(width: 32, height: 32)
-                            .overlay { if choice == color { Image(systemName: "checkmark").bold().foregroundStyle(.white) } }
-                            .frame(width: 44, height: 44).contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(choice.rawValue.capitalized)
-                    .accessibilityAddTraits(choice == color ? .isSelected : [])
-                }
-            }
+            LazyVGrid(columns: columns, spacing: 4) { swatches }
             TextField("Find an icon", text: $query).textFieldStyle(.roundedBorder)
-            ScrollView {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
-                    ForEach(Self.groups, id: \.0) { group in
-                        let names = group.1.split(separator: " ").map(String.init).filter {
-                            query.isEmpty || group.0.localizedCaseInsensitiveContains(query) || $0.localizedCaseInsensitiveContains(query)
+            icons
+            Button("Restore defaults", action: restore).foregroundStyle(.tint)
+        }
+        .padding().buttonStyle(.plain)
+    }
+    #endif
+
+    private func restore() {
+        symbol = nil
+        accent = nil
+        query = ""
+    }
+
+    private var swatches: some View {
+        ForEach(AppAccent.allCases, id: \.self) { choice in
+            Button { accent = choice } label: {
+                Circle().fill(choice.color).frame(width: swatchSize, height: swatchSize)
+                    .overlay {
+                        if choice == color {
+                            Image(systemName: "checkmark").font(.callout.bold())
+                                .foregroundStyle(choice == .yellow ? Color.black : .white)
                         }
-                        if !names.isEmpty {
-                            Section {
-                                ForEach(names, id: \.self) { name in
-                                    Button { symbol = name } label: {
-                                        Image(systemName: name).font(.title3)
-                                            .foregroundStyle(name == selected ? color.color : .primary)
-                                            .frame(width: 44, height: 44)
-                                            .background(name == selected ? color.color.opacity(0.16) : .clear, in: .rect(cornerRadius: 12))
-                                            .contentShape(Rectangle())
-                                    }
-                                    .accessibilityLabel(name.replacingOccurrences(of: ".fill", with: "").replacingOccurrences(of: ".", with: " "))
-                                    .accessibilityAddTraits(name == selected ? .isSelected : [])
-                                }
-                            } header: {
-                                Text(group.0).font(.headline).padding(.top, 8)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: swatchSize == 32 ? 44 : 28)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(choice.rawValue.capitalized)
+            .accessibilityAddTraits(choice == color ? .isSelected : [])
+            .help(choice.rawValue.capitalized)
+        }
+    }
+
+    private var icons: some View {
+        let groups = matches
+        return ScrollView {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 6) {
+                ForEach(groups, id: \.0) { group in
+                    Section {
+                        ForEach(group.1, id: \.self) { name in
+                            Button { symbol = name } label: {
+                                Image(systemName: name).font(.title3)
+                                    .foregroundStyle(name == selected ? color.color : .primary)
+                                    .frame(width: iconSize, height: iconSize)
+                                    .background(name == selected ? color.color.opacity(0.16) : .clear, in: .rect(cornerRadius: 8))
+                                    .contentShape(Rectangle())
                             }
+                            .accessibilityLabel(title(name))
+                            .accessibilityAddTraits(name == selected ? .isSelected : [])
+                            .help(title(name))
                         }
+                    } header: {
+                        Text(group.0).font(.headline).foregroundStyle(.secondary).padding(.top, 6)
                     }
                 }
             }
-            Button("Restore defaults") { symbol = nil; accent = nil }.foregroundStyle(.tint)
         }
-        .padding().buttonStyle(.plain).navigationTitle("Icon and color")
+        .overlay {
+            if groups.isEmpty { Text("No matching icons").foregroundStyle(.secondary) }
+        }
     }
 }
 #endif

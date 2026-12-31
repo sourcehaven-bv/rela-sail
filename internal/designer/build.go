@@ -390,7 +390,26 @@ func Build(c Request) (Result, error) {
 	projected := design{schema: object{"relations": d.schema["relations"]}}
 	entities := object{}
 	for k, v := range obj(d.schema["entities"]) {
-		entities[k] = maps.Clone(obj(v))
+		entity := maps.Clone(obj(v))
+		// Expose choices from shared types to controls without inlining them
+		// in the saved document or changing the original field definitions.
+		if props := maps.Clone(obj(entity["properties"])); props != nil {
+			for name, raw := range props {
+				field := obj(raw)
+				def := obj(obj(d.schema["types"])[text(field["type"])])
+				if field == nil || field["values"] != nil || def["values"] == nil {
+					continue
+				}
+				field = maps.Clone(field)
+				field["values"] = def["values"]
+				if field["labels"] == nil && def["labels"] != nil {
+					field["labels"] = def["labels"]
+				}
+				props[name] = field
+			}
+			entity["properties"] = props
+		}
+		entities[k] = entity
 	}
 	projected.schema["entities"] = entities
 	projected.describeRelations()

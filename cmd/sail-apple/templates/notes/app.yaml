@@ -34,6 +34,18 @@ lists:
     columns:
       - {property: title, sortable: true}
       - {property: topic, sortable: true}
+views:
+  note:
+    title: Note
+    entry: {type: note}
+    sections:
+      - {source: entry, display: content}
+      - source: entry
+        display: properties
+        render: input
+        fields:
+          - {property: topic}
+          - {property: pinned}
 forms:
   entry:
     title: New note
@@ -43,3 +55,10 @@ forms:
       - {property: title, placeholder: Give your note a title}
       - {property: topic, placeholder: Ideas}
       - {property: pinned}
+
+ui:
+  sail:
+    version: 1
+    lists:
+      notes: {creation: inline, layout: split, subtitle: topic, preview: body}
+      pinned: {layout: split, subtitle: topic, preview: body}

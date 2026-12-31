@@ -3,6 +3,46 @@ import HalyardSettings
 import HalyardUI
 import SwiftUI
 
+#if PERSONAL && os(macOS)
+private struct SailPreferences: View {
+    @AppStorage("compactTables") private var compact = false
+    @AppStorage("showFieldCounts") private var counts = true
+
+    var body: some View {
+        Form {
+            Section("Lists and search") {
+                Picker("Row spacing", selection: $compact) {
+                    Text("Comfortable").tag(false)
+                    Text("Compact").tag(true)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(["Reserve a boat", "Plan the route", "Pack"], id: \.self) { title in
+                        Text(title).frame(maxWidth: .infinity, minHeight: compact ? 24 : 34, alignment: .leading)
+                        if title != "Pack" { Divider() }
+                    }
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Row spacing preview")
+                .accessibilityValue(compact ? "Compact" : "Comfortable")
+            }
+            Section("App designer") {
+                Toggle("Show field counts in the sidebar", isOn: $counts)
+            }
+            .help("Show how many fields each record type has.")
+            Section {
+                Button("Restore defaults") { compact = false; counts = true }
+                    .disabled(!compact && counts)
+            } footer: {
+                Text("These settings apply to all Sail windows. To change an app’s name or icon, choose App → App Settings.")
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 460, height: 410)
+    }
+}
+#endif
+
 @main
 struct SailApp: App {
     #if PERSONAL
@@ -13,16 +53,26 @@ struct SailApp: App {
             .appending(path: "Sail/Personal/Personal.rela").path(percentEncoded: false)))
 
     var body: some Scene {
-        WindowGroup(for: UUID.self) { $requested in
-            LibraryWindow(library: library, requested: requested)
-                #if SAIL_CLOUD
-                .task { await PersonalWorkspace.shared.restore() }
-                #endif
+        #if os(macOS)
+        WindowGroup(for: LibraryWindowRequest.self) { $requested in
+            libraryWindow(requested?.appID)
         }
         .defaultSize(width: 1280, height: 900)
-        #if os(macOS)
         .commands { SailCommands() }
+        Settings { SailPreferences() }
+        #else
+        WindowGroup(for: UUID.self) { $requested in
+            libraryWindow(requested)
+        }
+        .defaultSize(width: 1280, height: 900)
         #endif
+    }
+
+    private func libraryWindow(_ requested: UUID?) -> some View {
+        LibraryWindow(library: library, requested: requested)
+            #if SAIL_CLOUD
+            .task { await PersonalWorkspace.shared.restore() }
+            #endif
     }
     #else
     @State private var settings = ServerSettings(

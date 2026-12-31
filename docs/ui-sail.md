@@ -391,7 +391,9 @@ For team priority, define an orderable relation on the parent and scope
 the list and board tabs to that same parent and relation. Leave the sort
 unset for relation order. A sort can replace priority in a view. Only
 edges that rela marks movable have order controls. Ordered detail sections
-offer **Move earlier** and **Move later**. The list also offers the start
+offer **Move earlier** and **Move later**. On Mac, drag a row onto another
+row to take its position in a complete, ungrouped section with a heading.
+The list also offers the start
 of the previous page and the end of the next page when applicable.
 
 Manual order on a standalone list belongs to that reader and list.
@@ -477,6 +479,8 @@ ui:
           subtasks:
             status: status
             done: [done, cancelled]
+            complete: done
+            reopen: todo
             date: due
             person: assigned
             add_label: Add subtask
@@ -498,9 +502,9 @@ ui:
 - **Forms.** Use `template_select: false` instead of `template_label` to
   leave out the chooser while keeping the initial template. Set
   `add_another: false` to offer only the normal save.
-- **Items.** `single_column` ignores field spans. `hide_changes` omits
-  the recent changes section and leaves the History action available
-  when enabled. `parent_line` names a headed cards section by source.
+- **Items.** `single_column` ignores field spans. Record pages omit the recent changes
+  section by default. History remains available when enabled. Set
+  `hide_changes: false` to opt back in. `parent_line` names a headed cards section by source.
   A complete, flat section with parents appears before the subject as
   inline links. Existing link and unlink actions stay with the section.
 - **Tasks.** Name a table section by source. The first column other than
@@ -510,7 +514,95 @@ ui:
   unfinished task gives it a danger tone. The add action uses the section's
   existing create offers. `add_own_type` restricts those offers to the
   current type, including the corresponding header menu.
+- **Completion.** To enable a checkbox on Mac, set `render: input` on
+  the table's status column and configure both `complete` and `reopen`
+  with values from that property. For example, checking an open task
+  sets `done`, and unchecking it sets `todo`. Other terminal states such
+  as `cancelled` have no checkbox. The action requires an editable row
+  and a permitted transition. The client never chooses the value to write.
 
 The Atlas web theme uses the Harbor component styles. Build with
 `VITE_SAIL_THEME=atlas just build` for the compact inspector, the shared
 empty-field divider on autosave forms and the quieter toolbar.
+
+## List presentation
+
+In the designer, open **Screens and navigation → List presentation**.
+Set the app default first. Select a list to change its layout or customize
+what appears in each row.
+
+```yaml
+ui:
+  sail:
+    version: 1
+    list_layout: table
+    lists:
+      tasks:
+        layout: split
+        badges: [status]
+        trailing: deadline
+      notes:
+        layout: split
+        subtitle: topic
+        preview: body
+      inventory:
+        layout: comparison
+        thumbnail: photo
+```
+
+Omit a list's `layout` to inherit `list_layout`. Use `automatic` for the
+client's standard presentation, `table` to compare columns, `split` for a
+list with a reading pane, or `comparison` for a table with a reading pane.
+On Mac, choose a layout from the toolbar or View menu. Sail remembers that
+choice locally for the app and list. **App Default** clears the override.
+Narrow windows open one record at a time. On the web, the reading pane
+uses Sail's existing inspector. In either detail layout, click a row or
+use the arrow keys to move between records.
+
+Use column keys for `heading`, `subtitle`, `trailing`, `badges` and
+`preview`. A relationship column can supply the subtitle. The heading
+falls back to the record title. For a notes excerpt, `preview: body`
+requests body content with the list and shows up to 180 characters.
+For `thumbnail`, omit it for the first available image or choose an image
+field, `initials` or `none`. Use `detail` to open an item screen defined
+for the list's entity type. Clients without a reading pane can still use
+the same columns and open actions.
+
+### Creating records on Mac
+
+In **Screens and navigation → List presentation**, choose **New records**
+for the app or an individual list. Layout and creation are independent.
+A table can use inline entry and a split list can open the full form.
+
+```yaml
+ui:
+  sail:
+    version: 1
+    creation: form
+    lists:
+      tasks:
+        creation: inline
+        primary: title
+        notes: body
+        quick: [status, deadline, part_of]
+        after_create: stay
+```
+
+- `form` (the default) opens the existing form. `inline` starts a draft
+  above the rows. `automatic` uses inline entry when the editable fields
+  fit the card. Other clients retain their regular form.
+- `primary` names a one-line text property. By default Sail tries the
+  entity's primary field and then the first text input. `notes` selects
+  the body, a text property, or `none`. For `quick`, choose up to three
+  fields from the create form. Use the inverse key for an incoming
+  relationship. Omit the list to let Sail choose.
+- `after_create` accepts `stay` (default), `open`, or `another`. The last
+  uses the form's Create and add another action for inline entry when
+  available. In the full form the user chooses the action directly.
+
+Use New or ⌘N from a list. Return in the title or ⌘Return in notes
+creates the record. Escape cancels and asks before discarding changes.
+The expand button opens the full form with the same draft. Multi-step
+forms, template selection, missing required details and validation
+problems use the full form. The create action still controls defaults,
+permissions and validation.

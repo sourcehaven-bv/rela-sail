@@ -105,6 +105,11 @@ func buildForm(ctx context.Context, in Input) (Built, error) {
 			return Built{}, server.ErrNotFound
 		}
 		if addr != "" {
+			// A create form reused for an existing record needs an edit title.
+			// Keep the author's own title on dedicated edit forms.
+			if !d.edit {
+				d.title = Tf(in.Lang, "Edit %s", labelOfType(schema, d.typ))
+			}
 			d.edit = true
 		} else if d.edit {
 			return Built{}, server.ErrNotFound
@@ -574,6 +579,9 @@ func (fc *formCtx) page(ctx context.Context) *halyard.Page {
 	save := halyard.Action{ID: "save", Label: label, Weight: "main", Key: "Enter",
 		Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit}
 	save.Props = halyard.Props{"halyard.saveBeforeLeave": true}
+	if !fc.d.edit && len(fc.d.steps) <= 1 && len(fc.templates) < 2 && len(panel) == 0 && text == "" && !fc.in.Target.Query.Has("copy") {
+		save.Props["sail.composer"] = inProp + fc.def.Primary
+	}
 	if len(fc.conditions.Rules) > 0 {
 		save.Props["halyard-components.conditions"] = fc.conditions
 	}

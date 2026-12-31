@@ -6,6 +6,17 @@ import HalyardComponents
 import HalyardUI
 import Testing
 
+@Test @MainActor func designerInputRules() {
+    #expect(DesignerKey.preview("  Due date (UTC) ") == "due_date_utc")
+    #expect(DesignerKey.valid("due_date_utc"))
+    #expect(!DesignerKey.valid("123"))
+    #expect(!DesignerKey.valid(String(repeating: "a", count: 41)))
+    let stages = ["todo", "in_progress", "done"]
+    #expect(WorkflowStages.reordered(stages, from: 0, to: 2) == ["in_progress", "done", "todo"])
+    #expect(WorkflowStages.reordered(stages, from: 2, to: 1) == ["todo", "done", "in_progress"])
+    #expect(WorkflowStages.reordered(stages, from: 1, to: 3) == stages)
+}
+
 @Test @MainActor func conversationLifecycle() async throws {
     let chat = DesignConversation()
     let plan = DesignPlan(changes: [SchemaChange(kind: "addEntity", entity: "book", label: "Book")])
@@ -488,6 +499,8 @@ import Testing
     #expect(local.file != copy.file)
     #expect(FileManager.default.contentsEqual(atPath: local.file.path, andPath: copy.file.path))
     #expect(library.uniqueName("Tasks") == "Tasks 2")
+    #expect(library.uniqueName("Tasks", excluding: local.id) == "Tasks")
+    #expect(library.uniqueName("tasks", excluding: copy.id) == "tasks 2")
     library.remember(local.id)
     func reload() -> AppLibrary { AppLibrary(defaults: defaults, legacyServer: nil, personalExists: false) }
     #expect(reload().last == local.id)
@@ -501,6 +514,24 @@ import Testing
     library.store(local)
     #expect(reload().apps.count == 4)
     #expect(reload().last == nil)
+}
+
+@Test @MainActor func libraryWindowDestinations() throws {
+    let defaults = UserDefaults(suiteName: UUID().uuidString)!
+    let library = AppLibrary(defaults: defaults, legacyServer: nil, personalExists: false)
+    let notes = LibraryApp(name: "Notes", icon: .notes, source: .document)
+    let tasks = LibraryApp(name: "Tasks", icon: .tasks, source: .document)
+    library.store(notes)
+    library.store(LibraryApp(name: "Archived", icon: .document, source: .document, hidden: true))
+    #expect(library.switchDestinations(from: notes.id).isEmpty)
+    library.store(tasks)
+    #expect(library.switchDestinations(from: notes.id) == [tasks])
+    #expect(library.switchDestinations(from: tasks.id) == [notes])
+
+    let first = LibraryWindowRequest(appID: notes.id)
+    #expect(first != LibraryWindowRequest(appID: notes.id))
+    let data = try JSONEncoder().encode(first)
+    #expect(try JSONDecoder().decode(LibraryWindowRequest.self, from: data) == first)
 }
 
 @Test @MainActor func librarySymbols() {

@@ -34,19 +34,27 @@ func location(url string) (string, []string, error) {
 
 func (d Draft) catalogPage(p screen) {
 	p.Title = "Configuration"
+	// Keep the full catalog available, with the most common destinations
+	// grouped up front. The wizard still uses the original catalog order.
+	primary := []string{"schema/entities", "schema/relations", "app/forms", "app/lists", "app/spaces", "sail/screens"}
+	for _, key := range primary {
+		for _, f := range catalog {
+			if f.root+"/"+f.key == key {
+				d.catalogRow(p, f)
+				break
+			}
+		}
+	}
+	p.group(0, "Structure and navigation")
 	for i := 0; i < len(catalog); {
 		group := catalog[i].group
 		start := len(p.Blocks)
 		for i < len(catalog) && catalog[i].group == group {
 			f := catalog[i]
 			i++
-			path := []string{f.root, f.key}
-			v, ok := d.result.resolve(path)
-			detail := ""
-			if ok {
-				detail = short(v)
+			if !slices.Contains(primary, f.root+"/"+f.key) {
+				d.catalogRow(p, f)
 			}
-			p.row(f.title, detail, route("browse", path...))
 		}
 		p.group(start, group)
 	}
@@ -57,6 +65,20 @@ func (d Draft) catalogPage(p screen) {
 	p.group(start, "Advanced")
 }
 
+func (d Draft) catalogRow(p screen, f feature) {
+	path := []string{f.root, f.key}
+	detail := ""
+	if v, ok := d.result.resolve(path); ok {
+		detail = short(v)
+		if f.shape == "map" {
+			if entries, ok := v.(object); ok {
+				detail = counted(len(entries), "item")
+			}
+		}
+	}
+	p.row(f.title, detail, route("browse", path...))
+}
+
 func short(v any) string {
 	switch x := v.(type) {
 	case object:
@@ -65,9 +87,9 @@ func short(v any) string {
 				return s
 			}
 		}
-		return fmt.Sprintf("%d settings", len(x))
+		return counted(len(x), "setting")
 	case []any:
-		return fmt.Sprintf("%d items", len(x))
+		return counted(len(x), "item")
 	}
 	return compact(text(v))
 }
@@ -259,6 +281,26 @@ func spec(token string) (string, string) {
 	return strings.TrimRight(name, "+?#"), ""
 }
 
+// Names used in the configuration file stay stable when a label changes.
+var entitySettings = map[string]struct{ label, help string }{
+	"label":            {"Singular name", "How one record appears in the app, such as Task."},
+	"label_plural":     {"Plural name", "Used for collections of records, such as Tasks."},
+	"description":      {"Description", "Explain what belongs in this kind of record."},
+	"display_property": {"Record name field", "Enter the field key to show in links and lists. Leave it blank to let Sail choose."},
+	"id_type":          {"ID style", "Use short for a compact code, sequential for increasing numbers or manual to enter IDs yourself."},
+	"id_prefix":        {"ID prefix", "Text at the start of a new ID, such as TAS-."},
+	"id_caps":          {"Short ID letter case", "Use upper or lower for letters after the prefix. The default is upper."},
+	"notice":           {"Notice", "A message shown on every record of this type."},
+	"color":            {"Color", "The color used to represent this type in diagrams."},
+	"border_color":     {"Border color", "The outline color for this type in diagrams."},
+	"abstract":         {"Shared definition", "Choose Yes to define fields for other record types without storing records here."},
+	"extends":          {"Inherit from", "Enter the key of a shared definition to reuse its fields."},
+	"aliases":          {"Other names", "Alternative names that also refer to this record type."},
+	"properties":       {"Fields", "Defines the information each record can hold. Use the field editor for individual changes."},
+	"faces":            {"Content versions", "Define separate versions of a record’s content, such as draft and published."},
+	"query_scopes":     {"Search scopes", "Name reusable filters that limit which records a query can return."},
+}
+
 func (d Draft) guided(p screen, path []string, node any, adding bool) {
 	var fields []input
 	m := obj(node)
@@ -274,6 +316,11 @@ func (d Draft) guided(p screen, path []string, node any, adding bool) {
 		key, target := spec(token)
 		v, ok := m[key]
 		in := input{Name: key, Label: title(key), Type: "text", Value: v}
+		if path[0] == "schema" && path[1] == "entities" && (len(path) == 3 && !adding || len(path) == 2 && adding) {
+			if info, ok := entitySettings[key]; ok {
+				in.Label, in.Help = info.label, info.help
+			}
+		}
 		if specs == propertyFields {
 			in.Help = fieldHelp[key]
 		}
@@ -284,7 +331,7 @@ func (d Draft) guided(p screen, path []string, node any, adding bool) {
 		switch {
 		case strings.HasSuffix(token, "+"):
 			in.Type = "longtext"
-			in.Help = "YAML or JSON"
+			in.Help = strings.TrimSpace(in.Help + " YAML or JSON")
 			if ok {
 				in.Value = fragment(v)
 			}

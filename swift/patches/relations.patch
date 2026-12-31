@@ -1,0 +1,34 @@
+--- a/components/Sources/HalyardComponents/Blocks.swift
++++ b/components/Sources/HalyardComponents/Blocks.swift
+@@ -110,5 +110,13 @@
+         case .card: RecordCard(item: item, decor: d)
+         case .row: RecordRow(item: item, decor: d)
+-        case .detail: RecordDetail(item: item, decor: d)
++        case .detail:
++            #if os(macOS)
++            if let status = item.props.fields.first(where: { $0.field == "_status" }),
++               item.props.fields.allSatisfy({ ["_status", "_due", "_person"].contains($0.field) }) {
++                LinkedTaskRow(item: item, decor: d, status: status)
++            } else { RecordDetail(item: item, decor: d) }
++            #else
++            RecordDetail(item: item, decor: d)
++            #endif
+         case .bar: RecordBar(item: item, decor: d)
+         case .auto:
+@@ -204,5 +212,5 @@
+         VStack(alignment: .leading, spacing: 8) {
+             #if os(macOS)
+-            if let kind {
++            if let kind, item.block.id != "entity" {
+                 Text(verbatim: kind.value).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+             }
+--- a/components/Sources/HalyardComponents/Item.swift
++++ b/components/Sources/HalyardComponents/Item.swift
+@@ -343,4 +343,7 @@
+             if let b = n.block {
+                 ItemBlock(item: item, block: b)
++                    #if os(macOS)
++                    .modifier(RelationMove(item: item, block: b, nodes: nodes, index: i))
++                    #endif
+             } else if let m = n.markup, lifted.contains(m.id) {
+                 EmptyView()

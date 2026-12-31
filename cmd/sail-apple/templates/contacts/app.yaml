@@ -43,3 +43,9 @@ calendars:
     title: Follow-ups
     sources:
       - {entity_type: contact, date: followup, summary: title}
+
+ui:
+  sail:
+    version: 1
+    lists:
+      contacts: {layout: split, subtitle: organization, preview: email, thumbnail: initials}

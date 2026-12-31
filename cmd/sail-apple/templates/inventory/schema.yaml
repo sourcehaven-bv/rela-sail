@@ -7,6 +7,7 @@ entities:
     id_prefix: ITE-
     properties:
       title: {type: string, label: Item, required: true}
+      photo: {type: file, label: Photo, display: {image: true}}
       quantity: {type: integer, min: 0, label: Quantity, default: 1}
       location: {type: string, label: Location}
       serial: {type: string, label: Serial number}

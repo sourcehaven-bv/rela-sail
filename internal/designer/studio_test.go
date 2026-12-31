@@ -67,3 +67,19 @@ func TestStudioLayout(t *testing.T) {
 	send("/design", "undo", nil)
 	send("/design", "redo", nil)
 }
+
+func TestAutomationStudio(t *testing.T) {
+	e, send := studioFixture(t)
+	send(studio("automation"), "", nil)
+	m := send(studio("automation", "flow", "task"), "save", object{"label": "Progress", "field": "status", "stages": "todo,in_progress,done"})
+	send(m, "", nil)
+	for _, id := range []string{"step_1", "step_2", "step_3"} {
+		send(studio("automation", "walk", "progress", id), "", nil)
+	}
+	send(studio("automation", "transition", "progress", "step_1"), "save", object{"to": "step_2", "when": "entity.status == 'in_progress'"})
+	r := send(studio("automation", "trigger", "task"), "save", object{"label": "Stamp", "field": "status", "becomes": "done", "target": "deadline", "value": "{{today}}"})
+	send(r, "", nil)
+	if len(e.current.Changes) != 3 {
+		t.Fatal("walkthrough wrote data")
+	}
+}

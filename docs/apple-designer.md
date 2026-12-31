@@ -110,3 +110,17 @@ Used by lists exact key matches in configuration mappings. A match can be
 a literal and this list cannot discover references computed at runtime.
 Keep record migrations in Configure, where Rela can authorize and retry
 them. The document designer continues to save a separate copy.
+
+### Automations
+
+Choose a subject and enter the values of a text or choice field in order.
+A new record matching the first value starts the workflow. Each subsequent
+value advances on an edit. Open a transition to refine its condition,
+roles, form or destination. Walk through follows the branch you select.
+It displays conditions, timers and outputs without evaluating them or
+starting a run. Configure more complex transitions through All settings.
+
+A trigger watches a field for a specific value and sets another field.
+Review its event and ordered outputs separately. Rela checks the app
+configuration, roles and permissions. Test real side effects in a separate
+project before deployment.

@@ -453,17 +453,21 @@
          }
 --- a/halyard/swift/Sources/HalyardUI/PhoneTabs.swift
 +++ b/halyard/swift/Sources/HalyardUI/PhoneTabs.swift
-@@ -474,5 +474,16 @@
+@@ -474,5 +474,20 @@
              .id(path)
              .modifier(PhoneRootChrome())
 -            .safeAreaInset(edge: .top, spacing: 0) { library?.menu }
 +            .toolbar {
 +                if let library, tabs.switcher == nil {
++                    #if compiler(>=6.2)
 +                    if #available(iOS 26, *) {
 +                        ToolbarItem(placement: .topBarLeading) { library.menu }.sharedBackgroundVisibility(.hidden)
 +                    } else {
 +                        ToolbarItem(placement: .topBarLeading) { library.menu }
 +                    }
++                    #else
++                    ToolbarItem(placement: .topBarLeading) { library.menu }
++                    #endif
 +                }
 +            }
 +            .safeAreaInset(edge: .top, spacing: 0) {

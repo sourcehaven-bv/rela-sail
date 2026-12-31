@@ -16,7 +16,7 @@ struct LinkedTaskRow: View {
                 Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true)
             }
             #endif
-            if let action = item.actions.first(where: { $0.id == "linked:complete" || $0.id == "linked:reopen" }) {
+            if let action = item.actions.first(where: { ["complete", "reopen"].contains($0.props?["relationRole"]?.stringValue ?? "") }) {
                 Button { item.perform(action) } label: {
                     Image(systemName: done ? "checkmark.circle.fill" : "circle")
                         .font(.title3).foregroundStyle(done ? Color.green : Color.secondary)

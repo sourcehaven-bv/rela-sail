@@ -26,7 +26,7 @@ permissions of their own.
 | Apple server-only app | One remote Sail server | No |
 | Apple library, remote entry | A server and Keychain identity per entry | No |
 | Apple library, starter or imported document | Embedded rela and a private copy of the project | Yes, including scripts and background jobs |
-| Apple cloud build, optional personal Notes | Embedded rela and the user's private CloudKit database | Bundled Notes configuration only |
+| Apple cloud build, optional document sync | Embedded rela and the user's private CloudKit database | Local project scripts and jobs |
 
 ## Shared threats
 
@@ -69,18 +69,19 @@ code from the rest of the process.
 - The standalone browser command cannot load a source. It binds IPv4 loopback, checks Host and Origin, denies framing and requires a fresh random Basic password on every request. It strips credentials before dispatch. The operator fixes the output path before startup. The browser can write the new document there after confirmation. The password appears in terminal output and may remain cached in the browser. Use a trusted machine, keep the output private and stop the process after use. Loopback HTTP does not protect against privileged local observers.
 - Treat Apple Intelligence suggestions as untrusted input. The on-device model receives the user request and schema metadata, which may themselves contain sensitive or misleading text. Record contents are excluded. Review suggestions before accepting them into the draft. The model cannot select file paths or install a document. Rela validation does not detect every unintended change, including loss of access to data after removing a field.
 
-## Private iCloud Notes
+## Private document sync
 
-The cloud build adds a signed container entitlement and remote change
-notifications. Selecting iCloud Notes connects the personal workspace.
-After first connection Sail can reconnect on launch. Other library
-documents and remote credentials stay outside this sync path.
+Cloud builds allow users to link local documents with matching schemas
+in a private CloudKit database. Pairing merges records. The code names
+a zone within an account and does not grant access to another account.
+Configuration, credentials and attachments stay local. Fields can still
+contain sensitive values. Only pair projects you trust.
 
 | Threat | Controls | Remaining risk |
 | --- | --- | --- |
-| Notes cross Apple Accounts. | Sail stores the initial CloudKit user record name, checks it on connection and before upload, and pauses on account changes. It uses the private database and the PersonalV1 zone. | Signing out does not erase SQLite, history, account metadata or engine state. Anyone with access to the unlocked app can read local notes. |
-| Note contents are exposed to the provider. | Title, body and archive flag are encoded together in the new encrypted Bytes field `encryptedPayload` using [CKRecord.encryptedValues](https://developer.apple.com/documentation/cloudkit/ckrecord/encryptedvalues). Updates clear the old ordinary `payload` value. | Stable IDs, timing and system metadata remain visible. Exclusive user control of encryption keys depends on Advanced Data Protection. Untouched legacy preview records retain the old field until rewritten. Field encryption does not protect local history or a compromised endpoint. |
-| Stale or malformed cloud data overwrites local edits. | Check record zone, type and payload format. Restore system fields for conditional saves, merge through rela history and stop advancing the cursor after failed application. Conflicting fields block upload. | An authorized peer can submit bad data. Lost connectivity, a format mismatch or an external deletion can pause sync and require user intervention. |
+| Data crosses Apple Accounts. | Bind each app to the initial CloudKit user record name and check before applying changes and uploading. | A sign-out leaves the local document, sync metadata and history on disk. |
+| Cloud data exposure. | Use encrypted Bytes in `rowV2` through [CKRecord.encryptedValues](https://developer.apple.com/documentation/cloudkit/ckrecord/encryptedvalues). | IDs and timing remain visible. Local data and compromised endpoints remain exposed. |
+| Stale or malformed changes overwrite edits. | Validate zone, record identity and shape. Use conditional saves and version checks, field merges and conflict review. | Peers can submit bad data. An invalid change can pause sync. Multi-row application is incremental. |
 
 CloudKit is a development preview. Use synthetic data with dedicated
 test accounts. Service classification, CISO approval and any required
@@ -93,7 +94,7 @@ entitlements do not grant organizational approval for production use.
 | Threat | Controls | Remaining risk |
 | --- | --- | --- |
 | Someone reads the stored token. | Tokens are in the Keychain by server origin and, for new library entries, by app ID. They are not synced. On iOS they are readable only while the device is unlocked. The app shows the token in a secure field. | On macOS the login keychain protects the item, so the iOS unlock rule does not apply. The apps have no lock of their own. |
-| A token goes to a new server. | Each request reads the token of the connected origin. Library entries have separate Keychain services except for the migrated server entry. | Changing an address or hiding an entry can leave a token for the old origin in the Keychain. Clear the token before changing servers. |
+| A token goes to a new server. | Each request reads the token of the connected origin. Library entries have separate Keychain services. | Changing an address or hiding an entry can leave a token for the old origin in the Keychain. Clear the token before changing servers. |
 | A `rela-sail://` link from another app misleads the user. | A link can choose a page, never a server or credentials. The app checks the path and asks before opening it. | The prompt does not show the path. Opening the page discards unsaved changes, which the prompt says. |
 | Data stays on the device. | The network session keeps no cache or cookies. macOS saves a download only where the user chooses. | iOS writes a download to its temporary folder with file protection and shares it. The app does not delete that copy; iOS clears the folder at a time of its choosing. The server address is stored in the app preferences. |
 | A crafted image or response exhausts memory. | Page, image and download responses stop at 8 MiB. Images over 50 million pixels are not decoded. SVG is drawn without scripts or references. | A flaw in Apple's image decoder. Keep the OS up to date. |

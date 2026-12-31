@@ -8,34 +8,37 @@ extension UTType {
     static let relaDocument = UTType(importedAs: "com.sourcehaven.rela.document", conformingTo: .data)
 }
 
-enum AppIcon: String, Codable, CaseIterable {
-    case notes, tasks, recipes, contacts, inventory, document, remote
-
-    var symbol: String {
-        switch self {
-        case .notes: "note.text"
-        case .tasks: "checklist"
-        case .recipes: "fork.knife"
-        case .contacts: "person.2.fill"
-        case .inventory: "shippingbox.fill"
-        case .document: "square.grid.2x2.fill"
-        case .remote: "building.2.fill"
-        }
+struct Starter: Decodable, Sendable {
+    struct Example: Decodable, Sendable {
+        let label, detail: String
     }
+    let key, symbol, description: String
+    let accent: AppAccent
+    let example: Example?
+}
 
+struct AppIcon: RawRepresentable, Codable, Hashable, Sendable {
+    let rawValue: String
+    static let document = Self(rawValue: "document")
+    static let remote = Self(rawValue: "remote")
+
+    private static let catalog: [Starter] = {
+        do {
+            let reply = try DocumentCommand(op: "templates").run()
+            return try JSONDecoder().decode([Starter].self, from: reply.data ?? Data())
+        } catch {
+            assertionFailure("Cannot load starter catalog: \(error)")
+            return []
+        }
+    }()
+
+    static var templates: [Self] { catalog.map { Self(rawValue: $0.key) } }
+    var starter: Starter? { Self.catalog.first { $0.key == rawValue } }
+    var symbol: String { starter?.symbol ?? (self == .remote ? "building.2.fill" : "square.grid.2x2.fill") }
     var description: String {
-        switch self {
-        case .notes: "Write notes, group them by topic and pin favorites."
-        case .tasks: "Plan projects with a board, calendar and timeline."
-        case .recipes: "Save ingredients and instructions in a cookbook."
-        case .contacts: "Keep contact details and schedule follow-ups."
-        case .inventory: "Track quantities, locations and warranty dates."
-        case .document: "Install a copy of a .rela file"
-        case .remote: "Use an existing online app"
-        }
+        starter?.description ?? (self == .remote ? "Use an existing online app" : "Install a copy of a .rela file")
     }
-
-    static let templates: [Self] = [.notes, .tasks, .recipes, .contacts, .inventory]
+    var defaultAccent: AppAccent { starter?.accent ?? (self == .remote ? .purple : .teal) }
 }
 
 enum AppAccent: String, Codable, CaseIterable {
@@ -53,22 +56,23 @@ struct LibraryWindowRequest: Codable, Hashable {
 #endif
 
 struct LibraryApp: Identifiable, Codable, Equatable {
-    enum Source: String, Codable { case document, personal, remote }
+    enum Source: String, Codable { case document, remote }
     var id = UUID()
     var name: String
     var icon: AppIcon
-    let source: Source
+    var source: Source
     var endpoint: URL?
-    var legacyToken = false
     var hidden = false
     var customSymbol: String?
     var accent: AppAccent?
+    var cloudZone: String?
+    var syncEnabled: Bool?
     var symbol: String { customSymbol ?? icon.symbol }
 
     var folder: URL { URL.applicationSupportDirectory.appending(path: "Sail/Apps/" + id.uuidString) }
     var file: URL { folder.appending(path: "App.rela") }
     var keychain: KeychainStore {
-        KeychainStore(service: "com.sourcehaven.sail.token" + (legacyToken ? "" : "." + id.uuidString))
+        KeychainStore(service: "com.sourcehaven.sail.token." + id.uuidString)
     }
 
     static func server(_ address: String) throws -> URL {
@@ -93,9 +97,8 @@ final class AppLibrary {
         entries.filter { !$0.hidden && $0.id != current }
     }
     var hidden: [LibraryApp] { entries.filter(\.hidden) }
-    var hasPersonal: Bool { entries.contains { $0.source == .personal } }
 
-    init(defaults: UserDefaults = .standard, legacyServer: URL?, personalExists: Bool) {
+    init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         if let data = defaults.data(forKey: key) {
             do {
@@ -104,17 +107,7 @@ final class AppLibrary {
             } catch {
                 loadError = "Sail could not read your app library. Your documents are still on this device."
             }
-            return
         }
-        if let server = legacyServer, let url = try? LibraryApp.server(server.absoluteString) {
-            entries.append(LibraryApp(name: url.host ?? "Remote", icon: .remote, source: .remote,
-                                      endpoint: url, legacyToken: true))
-        }
-        if personalExists {
-            entries.append(LibraryApp(name: "Personal notes", icon: .notes, source: .personal))
-        }
-        remember(defaults.bool(forKey: "personalWorkspace") ? apps.last?.id : apps.first?.id)
-        persist()
     }
 
     func remember(_ id: UUID?) {
@@ -173,8 +166,8 @@ final class AppLibrary {
                     if let error = coordinationError ?? copyError { throw error }
                 } else if let template {
                     try DocumentCommand(op: "create", path: app.file.path(percentEncoded: false),
-                                        template: template.rawValue).run()
-                    if template == .tasks, example { try await addExampleProject(to: app.file) }
+                                        template: template.rawValue, example: example,
+                                        joining: app.cloudZone.map { $0 != app.id.uuidString }).run()
                 }
                 try DocumentCommand(op: "inspect", path: app.file.path(percentEncoded: false)).run()
             } catch {

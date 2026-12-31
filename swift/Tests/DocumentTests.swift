@@ -480,21 +480,17 @@ import Testing
     let suite = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
-    defaults.set(true, forKey: "personalWorkspace")
     let server = try LibraryApp.server("https://example.org/team")
     #expect(server.absoluteString == "https://example.org/team/api/halyard")
-    let library = AppLibrary(defaults: defaults, legacyServer: server, personalExists: true)
-    #expect(library.apps.map(\.source) == [.remote, .personal])
-    #expect(library.apps.first?.legacyToken == true)
-    #expect(library.last == library.apps.last?.id)
-
-    var local = LibraryApp(name: "Tasks", icon: .tasks, source: .document)
-    let copy = LibraryApp(name: "Work", icon: .tasks, source: .document)
+    let library = AppLibrary(defaults: defaults)
+    #expect(library.apps.isEmpty)
+    var local = LibraryApp(name: "Tasks", icon: AppIcon(rawValue: "tasks"), source: .document)
+    let copy = LibraryApp(name: "Work", icon: AppIcon(rawValue: "tasks"), source: .document)
     defer {
         try? FileManager.default.removeItem(at: local.folder)
         try? FileManager.default.removeItem(at: copy.folder)
     }
-    try await library.install(local, template: .tasks, example: true)
+    try await library.install(local, template: AppIcon(rawValue: "tasks"), example: true)
     try await library.install(copy, from: local.file)
     #expect(local.file != copy.file)
     #expect(FileManager.default.contentsEqual(atPath: local.file.path, andPath: copy.file.path))
@@ -502,7 +498,7 @@ import Testing
     #expect(library.uniqueName("Tasks", excluding: local.id) == "Tasks")
     #expect(library.uniqueName("tasks", excluding: copy.id) == "tasks 2")
     library.remember(local.id)
-    func reload() -> AppLibrary { AppLibrary(defaults: defaults, legacyServer: nil, personalExists: false) }
+    func reload() -> AppLibrary { AppLibrary(defaults: defaults) }
     #expect(reload().last == local.id)
     local.customSymbol = "sailboat.fill"
     local.accent = .indigo
@@ -512,15 +508,15 @@ import Testing
     #expect(reload().hidden == [local])
     local.hidden = false
     library.store(local)
-    #expect(reload().apps.count == 4)
+    #expect(reload().apps.count == 2)
     #expect(reload().last == nil)
 }
 
 @Test @MainActor func libraryWindowDestinations() throws {
     let defaults = UserDefaults(suiteName: UUID().uuidString)!
-    let library = AppLibrary(defaults: defaults, legacyServer: nil, personalExists: false)
-    let notes = LibraryApp(name: "Notes", icon: .notes, source: .document)
-    let tasks = LibraryApp(name: "Tasks", icon: .tasks, source: .document)
+    let library = AppLibrary(defaults: defaults)
+    let notes = LibraryApp(name: "Notes", icon: AppIcon(rawValue: "notes"), source: .document)
+    let tasks = LibraryApp(name: "Tasks", icon: AppIcon(rawValue: "tasks"), source: .document)
     library.store(notes)
     library.store(LibraryApp(name: "Archived", icon: .document, source: .document, hidden: true))
     #expect(library.switchDestinations(from: notes.id).isEmpty)

@@ -43,17 +43,27 @@
              if !p.text.isEmpty { Text(verbatim: p.text).foregroundStyle(.secondary) }
 --- a/components/Sources/HalyardComponents/Board.swift
 +++ b/components/Sources/HalyardComponents/Board.swift
-@@ -154,6 +154,7 @@
+@@ -154,6 +154,17 @@
                  .background(.quaternary.opacity(0.23), in: .rect(cornerRadius: 12))
                  #else
 -                .frame(width: 300)
 -                .containerRelativeFrame(.horizontal) { w, _ in min(300, w * 0.86) }
 +                .padding(10)
-+                .containerRelativeFrame(.horizontal) { w, _ in min(340, w * 0.84) }
++                .containerRelativeFrame(.horizontal) { w, _ in
++                    #if os(iOS)
++                    // Keep a peek at the next lane on narrow screens. Fit whole lanes when possible.
++                    let capacity = ((w - 16) / (194 + 16)).rounded(.down)
++                    if capacity >= 2 {
++                        let lanes = item.root.children.filter { $0.markup?.kind == groupType }.count
++                        return min(340, (w - 16) / min(capacity, CGFloat(max(1, lanes))) - 16)
++                    }
++                    #endif
++                    return min(340, w * 0.84)
++                }
 +                .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 16))
                  #endif
              }
-@@ -190,5 +191,10 @@
+@@ -190,5 +201,10 @@
              let actions = item.markupActions(m.id)
              if !actions.isEmpty { ActionMenu(actions: actions, subject: m.id) }
 -            Button { collapsed = true } label: { Image(systemName: "chevron.left") }
@@ -65,7 +75,7 @@
 +            }
                  .buttonStyle(.borderless)
                  .accessibilityLabel(Text(verbatim: strings.collapse(strings.itemName(m.name))))
-@@ -199,4 +205,9 @@
+@@ -199,4 +215,9 @@
      private func list(_ cards: [Block], _ m: Markup, _ p: Components.GroupV1?) -> some View {
          LazyVStack(alignment: .leading, spacing: 8) {
 +            if cards.isEmpty && (p?.count ?? 0) <= 0 {
@@ -75,6 +85,67 @@
 +            }
              ForEach(cards) { card in
                  CardShell(item: item, block: card, lane: m.id).reviewTarget(card.id)
+--- a/components/Sources/HalyardComponents/Calendar.swift
++++ b/components/Sources/HalyardComponents/Calendar.swift
+@@ -72,4 +72,10 @@
+ /// with a drag action move to another day by dragging.
+ struct CalendarLens: View {
++    #if os(iOS)
++    @Environment(\.verticalSizeClass) private var verticalSizeClass
++    private var headerPadding: CGFloat { verticalSizeClass == .compact ? 0 : 8 }
++    #else
++    private let headerPadding: CGFloat = 8
++    #endif
+     @State private var options = false
+     @Environment(\.halyardStrings) private var strings
+@@ -96,4 +102,5 @@
+         }
+         #if os(iOS)
++        .padding(.bottom, 12)
+         .navigationBarTitleDisplayMode(.inline)
+         #endif
+@@ -139,5 +146,5 @@
+         .buttonStyle(.borderless)
+         .padding(.horizontal)
+-        .padding(.vertical, 8)
++        .padding(.vertical, headerPadding)
+     }
+ }
+@@ -177,4 +184,10 @@
+ /// One day of the month grid: its number and its events; a drop moves an event here.
+ struct DayCell: View {
++    #if os(iOS)
++    @Environment(\.verticalSizeClass) private var verticalSizeClass
++    private var compact: Bool { verticalSizeClass == .compact }
++    #else
++    private let compact = false
++    #endif
+     let item: LensItem<Components.CalendarV1>
+     let day: Date
+@@ -185,12 +198,15 @@
+
+     var body: some View {
+-        VStack(alignment: .leading, spacing: 2) {
+-            number
+-            ForEach(Array(events.prefix(4))) { e in EventChip(item: item, event: e, compact: true).reviewTarget(e.id) }
+-            if events.count > 4 { Text(verbatim: "+\(events.count - 4)").font(.caption2).foregroundStyle(.secondary) }
+-            Spacer(minLength: 0)
+-        }
+-        .padding(3)
+-        .frame(maxWidth: .infinity, minHeight: 84, maxHeight: .infinity, alignment: .topLeading)
++        let layout = compact ? AnyLayout(HStackLayout(alignment: .top, spacing: 2))
++                             : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
++        layout {
++            number.fixedSize()
++            VStack(alignment: .leading, spacing: 2) {
++                ForEach(Array(events.prefix(4))) { e in EventChip(item: item, event: e, compact: true).reviewTarget(e.id) }
++                if events.count > 4 { Text(verbatim: "+\(events.count - 4)").font(.caption2).foregroundStyle(.secondary) }
++            }
++        }
++        .padding(compact ? 1 : 3)
++        .frame(maxWidth: .infinity, minHeight: compact ? 24 : 84, maxHeight: .infinity, alignment: .topLeading)
+         .background(fill)
+         .dropDestination(for: String.self) { ids, _ in
 --- a/components/Sources/HalyardComponents/Item.swift
 +++ b/components/Sources/HalyardComponents/Item.swift
 @@ -343,7 +343,5 @@
@@ -85,6 +156,20 @@
 -                    #endif
              } else if let m = n.markup, lifted.contains(m.id) {
                  EmptyView()
+@@ -452,5 +450,13 @@
+             }
+             Spacer()
++            #if os(iOS)
++            if actions.contains(where: { $0.props?["relationRole"] == .string("link") }) {
++                Menu {
++                    ActionItems(actions: actions) { item.perform($0, subject: m.id) }
++                } label: { Label(strings(.add), systemImage: "plus").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }
++            } else if !actions.isEmpty { ActionMenu(actions: actions, subject: m.id) }
++            #else
+             if !actions.isEmpty { ActionMenu(actions: actions, subject: m.id) }
++            #endif
+         }
+         .noRoom(implied && count < 0 && all.isEmpty && Tone(decorTone(m.decor)).icon == nil, spacing: 8)
 --- a/components/Sources/HalyardComponents/Register.swift
 +++ b/components/Sources/HalyardComponents/Register.swift
 @@ -35,5 +35,4 @@
@@ -155,14 +240,21 @@
 +                        }
                          #else
                          ToolbarItemGroup(placement: .navigation) { PeriodButtons(item: item, period: p) }
-@@ -336,5 +341,5 @@
+@@ -332,9 +337,12 @@
+                         .padding(.horizontal)
+                         .padding(.vertical, 6)
++                        #if os(iOS)
++                        .padding(.bottom, chips.isEmpty ? 0 : 6)
++                        #endif
+                     }
+                     .background(.bar)
                  }
              }
 -            .sheet(item: Binding(get: { editing.flatMap { id in toolbar.filters.first { $0.id == id } } },
 +            .sheet(item: Binding(get: { editing.flatMap { id in filters.first { $0.id == id } } },
                  set: { editing = $0?.id })) { f in
                  FilterEditor(filter: f) { item.run($0) }
-@@ -342,7 +347,18 @@
+@@ -342,7 +350,18 @@
      }
 
 +    @Environment(\.horizontalSizeClass) private var sizeClass
@@ -182,14 +274,39 @@
 +        if !filters.isEmpty { FilterMenu(item: item, filters: filters) { editing = $0 } }
      }
  }
-@@ -580,5 +596,5 @@
+@@ -533,4 +552,17 @@
+
+     var body: some View {
++        #if os(iOS)
++        // The phone's More menu already groups secondary actions.
++        if UIDevice.current.userInterfaceIdiom == .phone, item.region == nil, filters.count == 1, let only = filters.first {
++            control(only)
++        } else {
++            grouped
++        }
++        #else
++        grouped
++        #endif
++    }
++
++    @ViewBuilder private var grouped: some View {
+         let set = filters.contains(where: \.isSet)
+         Menu {
+@@ -580,5 +612,5 @@
          HStack(spacing: 4) {
              let text = Text(verbatim: value.isEmpty ? filter.label : "\(filter.label): \(value)").lineLimit(1)
 -            if ["date", "number"].contains(filter.kind) {
 +            if ["date", "number", "text"].contains(filter.kind) {
                  Button(action: edit) { text }.buttonStyle(.plain)
              } else {
-@@ -642,5 +658,5 @@
+@@ -592,5 +624,5 @@
+         .font(.callout)
+         .padding(.horizontal, 8)
+-        .padding(.vertical, 3)
++        .padding(.vertical, 5)
+         .background(Color.accentColor.opacity(0.12), in: Capsule())
+     }
+@@ -642,5 +674,5 @@
          .padding()
          .frame(minWidth: 300)
 -        .presentationDetents([.medium])
@@ -198,7 +315,15 @@
 
 --- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
 +++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
-@@ -216,7 +216,7 @@
+@@ -69,4 +69,7 @@
+                     .foregroundStyle(.secondary)
+                     .fixedSize(horizontal: false, vertical: true)
++                    #if os(iOS)
++                    .padding(.top, input.type == "boolean" && !readonly ? 6 : 0)
++                    #endif
+             }
+             ForEach(Array(problems(autosave).enumerated()), id: \.offset) { _, p in
+@@ -216,7 +219,7 @@
      private func lineField(_ label: Text, @ViewBuilder field: () -> some View) -> some View {
          #if os(iOS)
 -        if !labelHidden && (!input.props.placeholder.isEmpty || context.session.page?.subject == "entity") {
@@ -208,6 +333,93 @@
 +                label.font(.subheadline.weight(.medium)).accessibilityHidden(true)
                  field()
              }
+@@ -362,4 +365,7 @@
+                         })
+                     ) { Text(verbatim: c.label) }
++                    #if os(iOS)
++                    .frame(minHeight: 44)
++                    #endif
+                 }
+             }
+@@ -367,4 +373,10 @@
+             Toggle(isOn: Binding(get: { value.boolValue ?? false }, set: { pick(.bool($0)) })) { label }
+         case "date":
++            #if os(iOS)
++            CalendarField(label: label, selected: value.stringValue.flatMap(date),
++                          required: input.required || presentation == .required) { chosen in
++                pick(.string(chosen.map(day) ?? ""))
++            }
++            #else
+             if let chosen = value.stringValue, !chosen.isEmpty {
+                 HStack {
+@@ -386,4 +398,5 @@
+                 }
+             }
++            #endif
+         case "number":
+             // Number values are strings as the user entered them (spec 6.5.1).
+@@ -634,4 +647,61 @@
+ }
+
++#if os(iOS)
++/// The switch controls presence. The label controls disclosure, so closing
++/// the calendar never clears a selected day.
++private struct CalendarField: View {
++    let label: Text
++    let selected: Date?
++    let required: Bool
++    let commit: (Date?) -> Void
++    @State private var expanded = false
++    @State private var previous: Date?
++
++    private func enable(_ on: Bool) {
++        if let selected { previous = selected }
++        commit(on ? previous ?? Date() : nil)
++        expanded = on
++    }
++
++    var body: some View {
++        VStack(spacing: 0) {
++            HStack(spacing: 12) {
++                Button {
++                    if selected == nil { enable(true) }
++                    else { expanded.toggle() }
++                } label: {
++                    HStack(spacing: 12) {
++                        Image(systemName: "calendar").foregroundStyle(.secondary)
++                        VStack(alignment: .leading, spacing: 2) {
++                            label.foregroundStyle(.primary)
++                            if let selected {
++                                Text(selected, style: .date).font(.subheadline).foregroundStyle(.tint)
++                            }
++                        }
++                        Spacer(minLength: 0)
++                    }
++                    .frame(minHeight: 44).contentShape(Rectangle())
++                }
++                .buttonStyle(.plain)
++                if !required {
++                    Toggle(isOn: Binding(get: { selected != nil }, set: { enable($0) })) { label }
++                        .labelsHidden().toggleStyle(.switch).fixedSize()
++                }
++            }
++            if expanded, let selected {
++                Divider()
++                DatePicker(selection: Binding(get: { selected }, set: { commit($0) }),
++                           displayedComponents: .date) { label }
++                    .datePickerStyle(.graphical).labelsHidden()
++            }
++        }
++        .fixedSize(horizontal: false, vertical: true)
++        .onChange(of: selected) { _, value in
++            if value == nil { expanded = false }
++        }
++    }
++}
++#endif
++
+ /// Parses `YYYY-MM-DD` as a day in the user's calendar.
+ func date(_ s: String) -> Date? {
 --- a/halyard/swift/Sources/HalyardUI/PageView.swift
 +++ b/halyard/swift/Sources/HalyardUI/PageView.swift
 @@ -386,4 +386,26 @@
@@ -293,21 +505,30 @@
 +        let actions = candidates.filter { a in
              !nativeMenus || a.props?["menu"] == nil || a.commandHint()?.role != "create"
          }
-@@ -456,5 +502,5 @@
+@@ -438,5 +484,7 @@
+                         ForEach(g.actions) { a in Button { context.perform(a) } label: { Text(verbatim: a.label) } }
+                     } label: {
+-                        Text(verbatim: menu)
++                        if compactActions, g.actions.allSatisfy({ $0.commandHint()?.role == "create" }) {
++                            Label(menu, systemImage: "plus").labelStyle(.iconOnly)
++                        } else { Text(verbatim: menu) }
+                     }
+                 } else if let a = g.actions.first {
+@@ -456,5 +504,5 @@
                      #else
                      Button { context.perform(a) } label: {
 -                        if phone, a.id.string == "new" {
 +                        if compactActions, a.id.string == "new" || a.commandHint()?.role == "create" {
                              Label(a.label, systemImage: "plus").labelStyle(.iconOnly)
                          } else { Text(verbatim: a.label) }
-@@ -464,5 +510,5 @@
+@@ -464,5 +512,5 @@
                  }
              }
 -            if !context.bulkActions.isEmpty, !phone || context.selecting {
 +            if !context.bulkActions.isEmpty, !compactActions || context.selecting {
                  Button(context.selecting ? s(.done) : s(.select)) {
                      context.selecting.toggle()
-@@ -724,10 +770,8 @@
+@@ -724,10 +772,8 @@
      }
 
 -    @Environment(\.panePresentation) private var pane
@@ -319,7 +540,7 @@
 +        guard let block = node.block,
                let input = FormInput(block), let form = context.resolver?.formOf(block.id),
                context.presentation(form)[input.name] == .hidden else { return true }
-@@ -850,7 +894,5 @@
+@@ -850,7 +896,5 @@
          #endif
          let actions = offered.filter { action in
 -            #if os(macOS)
@@ -329,13 +550,21 @@
          }
 --- a/halyard/swift/Sources/HalyardUI/PhoneTabs.swift
 +++ b/halyard/swift/Sources/HalyardUI/PhoneTabs.swift
-@@ -474,5 +474,12 @@
+@@ -474,5 +474,20 @@
              .id(path)
              .modifier(PhoneRootChrome())
 -            .safeAreaInset(edge: .top, spacing: 0) { library?.menu }
 +            .toolbar {
 +                if let library, tabs.switcher == nil {
-+                    ToolbarItem(placement: .principal) { library.menu }
++                    #if compiler(>=6.2)
++                    if #available(iOS 26, *) {
++                        ToolbarItem(placement: .topBarLeading) { library.menu }.sharedBackgroundVisibility(.hidden)
++                    } else {
++                        ToolbarItem(placement: .topBarLeading) { library.menu }
++                    }
++                    #else
++                    ToolbarItem(placement: .topBarLeading) { library.menu }
++                    #endif
 +                }
 +            }
 +            .safeAreaInset(edge: .top, spacing: 0) {
@@ -343,3 +572,68 @@
 +            }
              .environment(\.halyardPhoneRoot, root)
              // The menu marks the entry whose page shows above it.
+--- a/halyard/swift/Sources/HalyardUI/Views.swift
++++ b/halyard/swift/Sources/HalyardUI/Views.swift
+@@ -25,9 +25,14 @@
+         let more = actions.filter { $0.id != primary?.id }
+         #endif
+-        HStack(alignment: .top) {
++        #if os(iOS)
++        let linked = actions.contains { ["complete", "reopen", "unlink"].contains($0.props?["relationRole"]?.stringValue ?? "") }
++        #else
++        let linked = false
++        #endif
++        HStack(alignment: linked ? .center : .top) {
+             BlockContent(block: block)
+                 .frame(maxWidth: .infinity, alignment: .leading)
+                 .modifier(PrimaryTap(block: block.id, primary: primary))
+-            if !more.isEmpty || !marks.isEmpty { ActionMenu(actions: more, subject: block.id, marks: marks) }
++            if !linked || !marks.isEmpty, !more.isEmpty || !marks.isEmpty { ActionMenu(actions: more, subject: block.id, marks: marks) }
+             if block.id == "body", let primary, primary.id == "body" {
+                 Button { context.perform(primary, subject: block.id) } label: {
+@@ -40,4 +45,7 @@
+         }
+         #if os(iOS)
++        .accessibilityActions {
++            if linked { ActionButtons(actions: more, subject: block.id) }
++        }
+         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+             if let deletion {
+--- a/halyard/swift/Sources/HalyardUI/HalyardApp.swift
++++ b/halyard/swift/Sources/HalyardUI/HalyardApp.swift
+@@ -216,4 +216,13 @@
+     }
+
++    private func connectionFailure(_ client: HalyardClient) -> some View {
++        ContentUnavailableView {
++            Label(s(.cannotReach), systemImage: "wifi.exclamationmark")
++        } actions: {
++            Button(s(.tryAgain)) { Task { await load(client) } }
++            if let settings { Button(s(.settings), action: settings) }
++        }
++    }
++
+     @ViewBuilder
+     private func split(_ host: Host, _ client: HalyardClient) -> some View {
+@@ -240,10 +249,5 @@
+                     .onChange(of: navigator.regions) { trailingHidden = false }
+             } else if failed {
+-                ContentUnavailableView {
+-                    Label(s(.cannotReach), systemImage: "wifi.exclamationmark")
+-                } actions: {
+-                    Button(s(.tryAgain)) { Task { await load(client) } }
+-                    if let settings { Button(s(.settings), action: settings) }
+-                }
++                connectionFailure(client)
+             } else {
+                 LoadingPlaceholder()
+@@ -265,5 +269,8 @@
+     private func layout(_ host: Host, _ client: HalyardClient) -> some View {
+         #if os(iOS)
+-        if #available(iOS 18, *), UIDevice.current.userInterfaceIdiom == .phone, !navigator.stack.isEmpty {
++        // Before the shell arrives a collapsed split view would show an empty sidebar.
++        if UIDevice.current.userInterfaceIdiom == .phone, navigator.stack.isEmpty {
++            if failed { connectionFailure(client) } else { LoadingPlaceholder() }
++        } else if #available(iOS 18, *), UIDevice.current.userInterfaceIdiom == .phone {
+             let tabs = phoneTabs
+             Group {

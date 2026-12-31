@@ -54,7 +54,7 @@ func TestEntityAutosave_Shape(t *testing.T) {
 	b := entityBuild(t, autoAPI(), testConfig(), WithLang(context.Background(), LangNL), "/entity/ticket/TKT-1")
 	p := b.Page
 	m := markupOf(p, autoForm0)
-	if m == nil || m.Kind != baseline.TypeFormV1 || m.Label != "Eigenschappen" {
+	if m == nil || m.Kind != baseline.TypeFormV1 || m.Label != "Eigenschappen" || len(m.Decor) == 0 || m.Decor[0].Name != vocab.TypeImpliedV1 {
 		t.Fatalf("form = %+v", m)
 	}
 	if want := map[string]string{"title": "vt", "status": "vs", "points": "vp"}; !mapsEqual(m.V, want) {

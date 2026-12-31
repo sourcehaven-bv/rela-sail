@@ -67,8 +67,13 @@ struct ReadingList: View {
 }
 
 private struct ReadingRow: View {
+    @Environment(\.dynamicTypeSize) private var size
     let row: TableRowModel
     let style: Props
+
+    private var trailing: some View {
+        Text(verbatim: value("trailing")).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+    }
 
     func key(_ role: String) -> String { style[role]?.stringValue ?? "" }
     func value(_ role: String) -> String { row.cell(key(role))?.value ?? "" }
@@ -76,17 +81,19 @@ private struct ReadingRow: View {
     var body: some View {
         let title = value("heading").isEmpty ? row.block.name ?? "" : value("heading")
         let badges = style["badges"]?.arrayValue?.compactMap(\.stringValue) ?? []
-        let excerpt = key("preview") == "body" ? row.props?.text ?? "" : value("preview")
-        HStack(alignment: .top, spacing: 10) {
+        let bodyPreview = key("preview") == "body"
+        let source = bodyPreview ? row.props?.text ?? "" : value("preview")
+        let excerpt = bodyPreview ? (try? AttributedString(markdown: source)).map { String($0.characters) } ?? source : source
+        HStack(alignment: .center, spacing: 10) {
             if key("thumbnail") == "initials" {
                 Text(title.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased())
                     .font(.headline).frame(width: 36, height: 36).background(.quaternary, in: Circle())
             } else if key("thumbnail") != "none", !row.decor.thumb.isEmpty { Thumb(path: row.decor.thumb) }
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: title).font(.headline).lineLimit(2)
                 if !value("subtitle").isEmpty { Text(verbatim: value("subtitle")).lineLimit(1) }
                 if !excerpt.isEmpty { Text(verbatim: excerpt).foregroundStyle(.secondary).lineLimit(2) }
-                if !badges.isEmpty || !value("trailing").isEmpty {
+                if badges.contains(where: { !(row.cell($0)?.value ?? "").isEmpty }) {
                     HStack(spacing: 5) {
                         ForEach(badges, id: \.self) { name in
                             if let field = row.cell(name), !field.value.isEmpty {
@@ -95,10 +102,13 @@ private struct ReadingRow: View {
                                 } else { Chip(text: field.value) }
                             }
                         }
-                        Spacer(minLength: 0)
-                        if !value("trailing").isEmpty { Text(verbatim: value("trailing")).foregroundStyle(.secondary).lineLimit(1) }
-                    }.font(.callout)
+                    }.font(.caption)
                 }
+                if size.isAccessibilitySize && !value("trailing").isEmpty { trailing }
+            }
+            if !size.isAccessibilitySize && !value("trailing").isEmpty {
+                Spacer(minLength: 0)
+                trailing.layoutPriority(1)
             }
         }.padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }

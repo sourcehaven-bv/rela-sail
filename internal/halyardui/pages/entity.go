@@ -522,6 +522,14 @@ func (ec *entityCtx) propertiesBlocks(pb *pageBuild, i int, s v1.ViewSection) ([
 	out = append(display, out...)
 	label := cmpOr(s.Heading, T(ec.in, "Properties"))
 	form, markup := ec.sectionForm(pb, i, label, refs, inputs)
+	// Keep the required form name for autosave and assistive technology.
+	if s.Heading == "" {
+		for j := range markup {
+			if markup[j].Kind == baseline.TypeFormV1 {
+				markup[j].Decor = append(markup[j].Decor, halyard.Decoration{Name: vocab.TypeImpliedV1, Props: vocab.ImpliedV1{}.Encode()})
+			}
+		}
+	}
 	return append(append(form, out...), files...), slices.Concat(markup, rows, relations)
 }
 

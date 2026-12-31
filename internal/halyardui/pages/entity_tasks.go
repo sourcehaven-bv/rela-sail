@@ -132,9 +132,9 @@ func (ec *entityCtx) linkedActions(pb *pageBuild, s v1.ViewSection, blocks []hal
 		if !ok || current == "" || row.FieldAffordances == nil || b.Class == "" {
 			continue
 		}
-		action, label, next := completeLinked, "Mark complete", t.Complete
+		role, action, label, next := "complete", completeLinked, "Mark complete", t.Complete
 		if current == t.Complete {
-			action, label, next = reopenLinked, "Reopen", t.Reopen
+			role, action, label, next = "reopen", reopenLinked, "Reopen", t.Reopen
 		} else if slices.Contains(t.Done, current) {
 			continue
 		}
@@ -144,7 +144,7 @@ func (ec *entityCtx) linkedActions(pb *pageBuild, s v1.ViewSection, blocks []hal
 			continue
 		}
 		if !pb.hasAction(action) {
-			pb.page.Actions = append(pb.page.Actions, halyard.Action{ID: action, Kind: halyard.KindSubmit, Label: T(ec.in, label), Scope: halyard.Scope{Level: halyard.LevelBlock}})
+			pb.page.Actions = append(pb.page.Actions, halyard.Action{ID: action, Props: halyard.Props{"relationRole": role}, Kind: halyard.KindSubmit, Label: T(ec.in, label), Scope: halyard.Scope{Level: halyard.LevelBlock}})
 		}
 		cls := pb.page.Classes[b.Class]
 		cls.Actions = append(slices.Clone(cls.Actions), action)

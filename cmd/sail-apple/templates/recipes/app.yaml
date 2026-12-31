@@ -10,7 +10,7 @@ spaces:
     home: {list: recipes}
     navigation:
       - {label: Recipes, list: recipes}
-      - {label: Cookbook, kanban: cookbook}
+      - {label: Cookbook, weight: main, icon: kanban, kanban: cookbook}
 lists:
   recipes:
     title: Recipes
@@ -31,7 +31,7 @@ forms:
     body: true
     fields:
       - {property: title, placeholder: Recipe name}
-      - {property: stage, default: try}
+      - {property: stage}
       - {property: servings}
       - {property: minutes}
       - {property: ingredients, widget: textarea, help: Enter one ingredient per line.}

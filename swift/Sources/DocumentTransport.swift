@@ -1,11 +1,18 @@
 #if PERSONAL
 import Foundation
 
+struct WorkspaceError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
 struct DocumentCommand: Encodable, Sendable {
     let op: String
     var path: String?
     var destination: String?
     var template: String?
+    var example: Bool?
+    var joining: Bool?
     var session: String?
     var request: String?
     var method: String?

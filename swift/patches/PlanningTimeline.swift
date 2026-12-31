@@ -115,12 +115,18 @@ struct PlanningTimeline: View {
                     }
                     .frame(width: size.width, height: size.height)
                 }
+                #if os(iOS)
+                .contentMargins(.bottom, 96, for: .scrollContent)
+                #endif
                 .onAppear {
                     if start > 0 { reader.scrollTo("initialDate", anchor: .topLeading) }
                 }
             }
         }
         .clipped()
+        #if os(iOS)
+        .ignoresSafeArea(.container, edges: .bottom)
+        #endif
         .safeAreaInset(edge: .top) { Notices(problems: item.problems, warnings: item.warnings) }
         .toolbar {
             #if os(iOS)

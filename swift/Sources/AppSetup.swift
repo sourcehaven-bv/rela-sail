@@ -184,7 +184,7 @@ struct AppSetup: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange).accessibilityLabel("Warning")
-                Text("This app can run scripts and background jobs with Sail’s permissions. Only install it if you trust its source.")
+                installWarning
                     .fixedSize(horizontal: false, vertical: true)
             }
             Toggle("I trust this app and its source", isOn: $trusted).toggleStyle(.checkbox)
@@ -301,6 +301,10 @@ struct AppSetup: View {
         return editing?.source == .remote
     }
     private var clean: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var installWarning: Text {
+        Text("While open, this app can automatically send data to other services or change and delete its records. If you weren’t expecting this file, verify it with the sender before installing.")
+    }
+
     private var canSave: Bool {
         if case .install = page, !trusted { return false }
         return remote ? !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : !clean.isEmpty
@@ -326,9 +330,25 @@ struct AppSetup: View {
                     detail: "Sync records and links while this app is open. Files, comments and app settings stay on this device.")
         if cloud {
             if let code = editing?.cloudZone {
-                LabeledContent("Pairing code") { Text(code).textSelection(.enabled) }
+                DisclosureGroup("Connect another device") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("On your other device, open a matching app with the same iCloud account. In App Settings, turn on sync and enter this code to combine records from both devices.")
+                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(code).font(.footnote.monospaced()).textSelection(.enabled)
+                        Button("Copy pairing code", systemImage: "doc.on.doc") {
+                            #if os(macOS)
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(code, forType: .string)
+                            #else
+                            UIPasteboard.general.string = code
+                            #endif
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 6)
+                }
             } else {
-                TextField("Pairing code (optional)", text: $pairing)
+                TextField("Pairing code from another device (optional)", text: $pairing)
                 Text("Leave blank for a new app. To combine records, enter the code from App Settings on your other device. Use the same iCloud account and app structure.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
@@ -391,7 +411,8 @@ struct AppSetup: View {
             } else if case .install(let url) = page {
                 Section {
                     Label(url.lastPathComponent, systemImage: "doc")
-                    Text("Sail installs a separate copy on this device. Apps can run scripts and background jobs with Sail’s permissions.")
+                    Text("Sail installs a separate copy on this device. The original file stays unchanged.")
+                    installWarning
                     Toggle("I trust this app and its source", isOn: $trusted)
                 }
                 Section("Storage") { creationOptions }

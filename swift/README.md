@@ -124,7 +124,7 @@ password, finish any setup prompts on iCloud.com before retrying.
 1. Create a local app on the first device. Enable **Sync with iCloud**
    in App Settings. Leave the pairing code blank and save. Keep the app
    open until the first sync completes.
-2. Open App Settings again and copy the code. Install the same empty
+2. Open App Settings again, expand **Connect another device** and copy the code. Install the same empty
    template or matching document on the other device. Enable sync, enter
    that code and save. Pairing combines existing records on both devices.
    Keep both windows active for this test.

@@ -22,16 +22,8 @@ git -C "$source" archive "$rev" Package.swift swift > "$tmp/halyard.tar"
 tar -xf "$tmp/halyard.tar" -C "$tmp/halyard"
 cp -R "$components/swift" "$tmp/components"
 rm -rf "$tmp/components/.swiftpm"
-# Only backport PagePane until the full components upgrade can move
-# Halyard, the settings target and both local patches together.
-paneRev=3993c8555f6079b41c218000fefaaa3cada302a1
-paneSource=.build/page-pane-source
-git init -q "$paneSource"
-if ! git -C "$paneSource" cat-file -e "$paneRev^{commit}" 2>/dev/null; then
-    git -C "$paneSource" fetch --quiet --depth=1 https://github.com/vloothuis-lieuwes/halyard-components.git "$paneRev"
-fi
-pane=Sources/HalyardComponents/PagePane.swift
-git -C "$paneSource" show "$paneRev:swift/$pane" > "$tmp/components/$pane"
+# Review the complete adapter in Sail alongside our other local patches.
+cp patches/PagePane.swift "$tmp/components/Sources/HalyardComponents/"
 python3 - "$tmp" "$rev" <<'PY'
 from pathlib import Path
 import sys

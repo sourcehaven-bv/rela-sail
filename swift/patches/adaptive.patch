@@ -1,0 +1,345 @@
+--- a/components/Sources/HalyardComponents/Blocks.swift
++++ b/components/Sources/HalyardComponents/Blocks.swift
+@@ -111,12 +111,8 @@
+         case .row: RecordRow(item: item, decor: d)
+         case .detail:
+-            #if os(macOS)
+             if let status = item.props.fields.first(where: { $0.field == "_status" }),
+                item.props.fields.allSatisfy({ ["_status", "_due", "_person"].contains($0.field) }) {
+                 LinkedTaskRow(item: item, decor: d, status: status)
+             } else { RecordDetail(item: item, decor: d) }
+-            #else
+-            RecordDetail(item: item, decor: d)
+-            #endif
+         case .bar: RecordBar(item: item, decor: d)
+         case .auto:
+@@ -204,27 +200,17 @@
+     var body: some View {
+         let p = item.props
+-        #if os(macOS)
+         let kind = showKeys ? nil : p.fields.first { $0.field == "_kind" && item.fieldActions($0.field).isEmpty }
+         let fields = p.fields.filter { $0 != kind }
+-        #else
+-        let fields = p.fields
+-        #endif
+         VStack(alignment: .leading, spacing: 8) {
+-            #if os(macOS)
+             if let kind, item.block.id != "entity" {
+                 Text(verbatim: kind.value).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+             }
+-            #endif
+             HStack(alignment: .firstTextBaseline, spacing: 8) {
+                 if decor.tone != "neutral" { ToneDot(tone: decor.tone) }
+                 Thumb(path: decor.thumb)
+                 KeyText(key: p.key)
+-                #if os(macOS)
+                 if item.block.id != "entity" || item.name != item.page?.title {
+                     NameText(item.name).font(.headline).fixedSize(horizontal: false, vertical: true)
+                 }
+-                #else
+-                NameText(item.name).font(item.block.id == "entity" ? .title2.bold() : .headline).fixedSize(horizontal: false, vertical: true)
+-                #endif
+             }
+             if !p.text.isEmpty { Text(verbatim: p.text).foregroundStyle(.secondary) }
+--- a/components/Sources/HalyardComponents/Board.swift
++++ b/components/Sources/HalyardComponents/Board.swift
+@@ -154,6 +154,7 @@
+                 .background(.quaternary.opacity(0.23), in: .rect(cornerRadius: 12))
+                 #else
+-                .frame(width: 300)
+-                .containerRelativeFrame(.horizontal) { w, _ in min(300, w * 0.86) }
++                .padding(10)
++                .containerRelativeFrame(.horizontal) { w, _ in min(340, w * 0.84) }
++                .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 16))
+                 #endif
+             }
+@@ -190,5 +191,10 @@
+             let actions = item.markupActions(m.id)
+             if !actions.isEmpty { ActionMenu(actions: actions, subject: m.id) }
+-            Button { collapsed = true } label: { Image(systemName: "chevron.left") }
++            Button { collapsed = true } label: {
++                Image(systemName: "chevron.left")
++                    #if os(iOS)
++                    .frame(width: 44, height: 44).contentShape(Rectangle())
++                    #endif
++            }
+                 .buttonStyle(.borderless)
+                 .accessibilityLabel(Text(verbatim: strings.collapse(strings.itemName(m.name))))
+@@ -199,4 +205,9 @@
+     private func list(_ cards: [Block], _ m: Markup, _ p: Components.GroupV1?) -> some View {
+         LazyVStack(alignment: .leading, spacing: 8) {
++            if cards.isEmpty && (p?.count ?? 0) <= 0 {
++                Text(verbatim: strings(.none)).font(.callout).foregroundStyle(.secondary)
++                    .frame(maxWidth: .infinity, minHeight: 56)
++                    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary, style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }
++            }
+             ForEach(cards) { card in
+                 CardShell(item: item, block: card, lane: m.id).reviewTarget(card.id)
+--- a/components/Sources/HalyardComponents/Item.swift
++++ b/components/Sources/HalyardComponents/Item.swift
+@@ -343,7 +343,5 @@
+             if let b = n.block {
+                 ItemBlock(item: item, block: b)
+-                    #if os(macOS)
+                     .modifier(RelationMove(item: item, block: b, nodes: nodes, index: i))
+-                    #endif
+             } else if let m = n.markup, lifted.contains(m.id) {
+                 EmptyView()
+--- a/components/Sources/HalyardComponents/Register.swift
++++ b/components/Sources/HalyardComponents/Register.swift
+@@ -35,5 +35,4 @@
+             checked(item, "halyard-components.table@1", keep: listKeep(item)) { item in
+                 ListToolbarFrame(item: item, sortFields: tableSortFields(item)) { item in
+-                    #if os(macOS)
+                     Tabbed(item: item) { table in
+                         let groups = tableGroups(table.root)
+@@ -57,7 +56,4 @@
+                         }
+                     }
+-                    #else
+-                    ViewText(footer: item.props.footer) { Tabbed(item: item) { TableLens(item: $0) } }
+-                    #endif
+                 }
+             }
+@@ -66,5 +62,4 @@
+             checked(item, "halyard-components.timeline@1", keep: listKeep(item, period: true)) { item in
+                 ListToolbarFrame(item: item, period: true) { item in
+-                    #if os(macOS)
+                     let rows = timelineRows(item.root)
+                     if rows.count == 1, let block = rows.first?.block, block.id == "empty",
+@@ -76,9 +71,6 @@
+                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                     } else {
+-                        ViewText(footer: item.props.footer) { Tabbed(item: item) { TimelineLens(item: $0) } }
++                        Tabbed(item: item) { PlanningTimeline(item: $0) }
+                     }
+-                    #else
+-                    ViewText(footer: item.props.footer) { Tabbed(item: item) { TimelineLens(item: $0) } }
+-                    #endif
+                 }
+             }
+--- a/components/Sources/HalyardComponents/Table.swift
++++ b/components/Sources/HalyardComponents/Table.swift
+@@ -260,5 +260,5 @@
+         VStack(alignment: .leading, spacing: 4) {
+             HStack(spacing: 6) {
+-                ToneDot(tone: row.decor.tone)
++                if row.decor.tone != "neutral" { ToneDot(tone: row.decor.tone) }
+                 KeyText(key: row.props?.key ?? "")
+                 Thumb(path: row.decor.thumb)
+--- a/components/Sources/HalyardComponents/Toolbar.swift
++++ b/components/Sources/HalyardComponents/Toolbar.swift
+@@ -288,4 +288,5 @@
+ /// the controls are a bar above the lens.
+ struct ListToolbarModifier<P>: ViewModifier {
++    @Environment(\.halyardStrings) private var strings
+     let item: LensItem<P>
+     let toolbar: ListToolbar
+@@ -295,6 +296,6 @@
+         let inline = item.region != nil
+         let searchable = inline ? nil : toolbar.searches.first
+-        let fields = toolbar.searches.filter { $0.id != searchable?.id }
+-        let chips = toolbar.filters.filter(\.isSet)
++        let fields = inline || !compact ? toolbar.searches.filter { $0.id != searchable?.id } : []
++        let chips = filters.filter(\.isSet)
+         content
+             .modifier(SearchableIf(item: item, input: searchable, drawer: toolbar.period != nil))
+@@ -312,5 +313,9 @@
+                     if let p = toolbar.period {
+                         #if os(iOS)
+-                        ToolbarItemGroup(placement: .bottomBar) { PeriodButtons(item: item, period: p) }
++                        ToolbarItem(placement: .primaryAction) {
++                            Menu { PeriodButtons(item: item, period: p) } label: {
++                                Label(strings(.scale), systemImage: "calendar")
++                            }
++                        }
+                         #else
+                         ToolbarItemGroup(placement: .navigation) { PeriodButtons(item: item, period: p) }
+@@ -336,5 +341,5 @@
+                 }
+             }
+-            .sheet(item: Binding(get: { editing.flatMap { id in toolbar.filters.first { $0.id == id } } },
++            .sheet(item: Binding(get: { editing.flatMap { id in filters.first { $0.id == id } } },
+                 set: { editing = $0?.id })) { f in
+                 FilterEditor(filter: f) { item.run($0) }
+@@ -342,7 +347,18 @@
+     }
+
++    @Environment(\.horizontalSizeClass) private var sizeClass
++
++    private var compact: Bool { sizeClass == .compact }
++
++    // Only the primary search needs a permanent field on a phone. Keep
++    // extra text criteria editable with the filters, including active chips.
++    private var filters: [ToolbarInput] {
++        guard compact, item.region == nil else { return toolbar.filters }
++        return toolbar.filters + toolbar.searches.dropFirst()
++    }
++
+     @ViewBuilder private var menus: some View {
+         if let s = toolbar.sort { SortMenu(item: item, sort: s) }
+-        if !toolbar.filters.isEmpty { FilterMenu(item: item, filters: toolbar.filters) { editing = $0 } }
++        if !filters.isEmpty { FilterMenu(item: item, filters: filters) { editing = $0 } }
+     }
+ }
+@@ -580,5 +596,5 @@
+         HStack(spacing: 4) {
+             let text = Text(verbatim: value.isEmpty ? filter.label : "\(filter.label): \(value)").lineLimit(1)
+-            if ["date", "number"].contains(filter.kind) {
++            if ["date", "number", "text"].contains(filter.kind) {
+                 Button(action: edit) { text }.buttonStyle(.plain)
+             } else {
+@@ -642,5 +658,5 @@
+         .padding()
+         .frame(minWidth: 300)
+-        .presentationDetents([.medium])
++        .presentationDetents([.medium, .large])
+     }
+
+--- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
++++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
+@@ -216,7 +216,7 @@
+     private func lineField(_ label: Text, @ViewBuilder field: () -> some View) -> some View {
+         #if os(iOS)
+-        if !labelHidden && (!input.props.placeholder.isEmpty || context.session.page?.subject == "entity") {
++        if !labelHidden {
+             VStack(alignment: .leading) {
+-                label.accessibilityHidden(true)
++                label.font(.subheadline.weight(.medium)).accessibilityHidden(true)
+                 field()
+             }
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -386,4 +386,26 @@
+ }
+
++/// A compact toolbar gets one primary creation button. Move other create
++/// forms to overflow and omit only aliases with an explicit shared identity.
++func compactCreates(_ actions: [Action]) -> (visible: [Action], overflow: [Action]) {
++    func identity(_ action: Action) -> String? {
++        guard action.kind == "open", action.commandHint()?.role == "create",
++              let id = action.commandHint()?.id, !id.isEmpty else { return nil }
++        return id
++    }
++    let primary = Set(actions.filter { $0.weight == "main" && $0.props?["menu"] == nil }.compactMap(identity))
++    guard !primary.isEmpty else { return (actions, []) }
++    var visible: [Action] = []
++    var overflow: [Action] = []
++    for action in actions {
++        if let menu = action.props?["menu"]?.stringValue, !menu.isEmpty, let id = identity(action) {
++            if !primary.contains(id) { overflow.append(action) }
++        } else {
++            visible.append(action)
++        }
++    }
++    return (visible, overflow)
++}
++
+ /// The page actions in the toolbar: `main` actions as buttons, the rest in a
+ /// menu. Bulk actions add a select button.
+@@ -396,7 +418,7 @@
+     var held = false
+
+-    private var phone: Bool {
++    private var compactActions: Bool {
+         #if os(iOS)
+-        UIDevice.current.userInterfaceIdiom == .phone
++        true
+         #else
+         false
+@@ -405,6 +427,29 @@
+
+     var body: some ToolbarContent {
++        #if os(iOS)
++        if compactActions {
++            ToolbarItemGroup(placement: .secondaryAction) {
++                ForEach(compactCreates(context.toolbarActions).overflow) { action in
++                    Button { context.perform(action) } label: {
++                        Label(action.commandHint()?.label ?? action.label, systemImage: "plus")
++                    }
++                    .disabled(held)
++                }
++            }
++        }
++        #endif
+         ToolbarItemGroup(placement: .primaryAction) { items.disabled(held) }
+-        #if os(macOS)
++        #if os(iOS)
++        if pane == .settings,
++           let save = context.markupActions("form:edit").first(where: { $0.id == "save" && $0.isFormAction }) {
++            ToolbarItem(placement: .confirmationAction) {
++                Button { context.perform(save) } label: {
++                    Label(save.label, systemImage: "checkmark").labelStyle(.iconOnly)
++                }
++                .buttonStyle(.borderedProminent)
++                .disabled(held || !context.session.pending.isEmpty)
++            }
++        }
++        #else
+         if pane == .settings,
+            let save = context.markupActions("form:edit").first(where: { $0.id == "save" && $0.isFormAction }) {
+@@ -417,5 +462,5 @@
+         }
+         #endif
+-        if phone, !context.selecting, !context.bulkActions.isEmpty {
++        if compactActions, !context.selecting, !context.bulkActions.isEmpty {
+             ToolbarItem(placement: .secondaryAction) {
+                 Button(s(.select)) { context.selecting = true }.disabled(held)
+@@ -426,5 +471,6 @@
+     @ViewBuilder private var items: some View {
+         let session = context.session
+-        let actions = context.toolbarActions.filter { a in
++        let candidates = compactActions ? compactCreates(context.toolbarActions).visible : context.toolbarActions
++        let actions = candidates.filter { a in
+             !nativeMenus || a.props?["menu"] == nil || a.commandHint()?.role != "create"
+         }
+@@ -456,5 +502,5 @@
+                     #else
+                     Button { context.perform(a) } label: {
+-                        if phone, a.id.string == "new" {
++                        if compactActions, a.id.string == "new" || a.commandHint()?.role == "create" {
+                             Label(a.label, systemImage: "plus").labelStyle(.iconOnly)
+                         } else { Text(verbatim: a.label) }
+@@ -464,5 +510,5 @@
+                 }
+             }
+-            if !context.bulkActions.isEmpty, !phone || context.selecting {
++            if !context.bulkActions.isEmpty, !compactActions || context.selecting {
+                 Button(context.selecting ? s(.done) : s(.select)) {
+                     context.selecting.toggle()
+@@ -724,10 +770,8 @@
+     }
+
+-    @Environment(\.panePresentation) private var pane
+-
+     // A grouped Form reserves a row even when InputBlock returns EmptyView.
+     // Keep hidden inputs with validation problems reachable, as InputBlock does.
+     private func isVisible(_ node: TreeNode) -> Bool {
+-        guard pane == .settings || pane == .inspector, let block = node.block,
++        guard let block = node.block,
+               let input = FormInput(block), let form = context.resolver?.formOf(block.id),
+               context.presentation(form)[input.name] == .hidden else { return true }
+@@ -850,7 +894,5 @@
+         #endif
+         let actions = offered.filter { action in
+-            #if os(macOS)
+             if pane == .settings && markup == "form:edit" && action.id == "save" { return false }
+-            #endif
+             return !toolbar || (action.id != "save" && action.id != "save_another")
+         }
+--- a/halyard/swift/Sources/HalyardUI/PhoneTabs.swift
++++ b/halyard/swift/Sources/HalyardUI/PhoneTabs.swift
+@@ -474,5 +474,12 @@
+             .id(path)
+             .modifier(PhoneRootChrome())
+-            .safeAreaInset(edge: .top, spacing: 0) { library?.menu }
++            .toolbar {
++                if let library, tabs.switcher == nil {
++                    ToolbarItem(placement: .principal) { library.menu }
++                }
++            }
++            .safeAreaInset(edge: .top, spacing: 0) {
++                if tabs.switcher != nil { library?.menu }
++            }
+             .environment(\.halyardPhoneRoot, root)
+             // The menu marks the entry whose page shows above it.

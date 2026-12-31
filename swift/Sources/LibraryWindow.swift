@@ -274,10 +274,11 @@ struct LibraryWindow: View {
                 }
                 Button("My Apps", systemImage: "square.grid.2x2") { show(nil) }
                 #else
-                if library.apps.count > 1 {
-                    ForEach(library.apps) { other in
-                        Button { if other.id != selected { show(other) } } label: {
-                            Label(other.name, systemImage: other.id == selected ? "checkmark" : other.symbol)
+                let destinations = library.switchDestinations(from: app.id)
+                if !destinations.isEmpty {
+                    ForEach(destinations) { other in
+                        Button { show(other) } label: {
+                            Label(other.name, systemImage: other.symbol)
                         }
                     }
                     Divider()
@@ -302,7 +303,9 @@ struct LibraryWindow: View {
             #endif
             .fixedSize(horizontal: false, vertical: true)
             .tint(.primary)
+            #if os(macOS)
             Spacer()
+            #endif
         }
         #if os(macOS)
         .padding(.horizontal, 14)
@@ -369,15 +372,27 @@ struct LibraryWindow: View {
 
     #endif
 
+    #if os(iOS)
+    private var addAppButton: some View {
+        Button("Add app", systemImage: "plus") { setup = .add }
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+    }
+    #endif
+
     private var grid: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 #if !os(macOS)
-                HStack {
-                    Text("My apps").font(.largeTitle.bold())
-                    Spacer()
-                    Button("Add app", systemImage: "plus") { setup = .add }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Text("My apps").font(.largeTitle.bold()).fixedSize()
+                        Spacer()
+                        addAppButton.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("My apps").font(.largeTitle.bold())
+                        addAppButton
+                    }
                 }
                 #endif
                 LazyVGrid(columns: [GridItem(tileSize, spacing: 14)], spacing: 14) {

@@ -49,10 +49,6 @@ struct PersonalView: View {
                             .contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
-                } header: {
-                    #if os(iOS)
-                    Text(archived ? "Archived" : "Notes")
-                    #endif
                 } footer: {
                     if let issue = workspace.issue { Text(issue).foregroundStyle(.orange).textSelection(.enabled) }
                 }

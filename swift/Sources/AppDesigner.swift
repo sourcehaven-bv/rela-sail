@@ -104,16 +104,25 @@ struct AppDesigner: View {
                     Button("Keep editing", role: .cancel) {}
                 }
                 #else
-                VStack(spacing: 0) {
-                    if path != "/design" {
-                        HStack {
-                            Button("Back", systemImage: "chevron.left") { back() }
-                                .disabled(chat.pending)
-                            Spacer()
-                        }.padding(.horizontal)
+                pane(path)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            if path == "/design" {
+                                Button {
+                                    if hasChanges { discarding = true } else { cancel() }
+                                } label: { Label("Cancel", systemImage: "xmark") }
+                            } else {
+                                Button { back() } label: { Label("Back", systemImage: "chevron.left") }
+                                    .disabled(chat.pending)
+                            }
+                        }
                     }
-                    pane(path)
-                }
+                    .confirmationDialog("Discard this design?", isPresented: $discarding) {
+                        Button("Discard changes", role: .destructive, action: cancel)
+                        Button("Keep editing", role: .cancel) {}
+                    }
+                    .interactiveDismissDisabled(hasChanges || path != "/design")
                 #endif
             } else if let openingError {
                 ContentUnavailableView {
@@ -121,9 +130,7 @@ struct AppDesigner: View {
                 } description: {
                     Text(openingError)
                 } actions: {
-                    #if os(macOS)
                     Button("Close", action: cancel)
-                    #endif
                 }
             } else { DelayedProgress { ProgressView() } }
         }
@@ -266,14 +273,6 @@ struct AppDesigner: View {
     }
     #endif
 
-    private func showsPaneTitle(_ route: String) -> Bool {
-        #if os(macOS)
-        false
-        #else
-        !route.hasPrefix("/design/preview/")
-        #endif
-    }
-
     private func pane(_ route: String) -> some View {
         let current = session
         #if os(macOS)
@@ -282,7 +281,7 @@ struct AppDesigner: View {
         let fromSidebar = false
         #endif
         return PagePane(path: route, revision: route == "/design" ? sidebarRevision : revision,
-                        renderers: renderers(route), showsTitle: showsPaneTitle(route),
+                        renderers: renderers(route), showsTitle: false,
                         load: { try await current.page($0) },
                         submit: { try await current.submit($0) },
                         navigate: { to, _ in navigate(to, fromSidebar: fromSidebar) })
@@ -291,6 +290,8 @@ struct AppDesigner: View {
             .environment(\.paneFormWidth, studioPath(route).first == "scripts" ? .infinity : 660)
             .environment(\.defaultMinListRowHeight, route == "/design" ? 30 : 38)
             .textFieldStyle(.roundedBorder)
+            #else
+            .environment(\.panePresentation, .settings)
             #endif
     }
 
@@ -322,7 +323,12 @@ struct AppDesigner: View {
                     control.textField(TextField("App name", text: control.value).labelsHidden())
                     Divider()
                     AppearancePicker(icon: original?.icon ?? .document, symbol: $symbol, accent: $accent)
-                        .frame(maxWidth: .infinity).frame(height: 440)
+                        .frame(maxWidth: .infinity)
+                        #if os(macOS)
+                        .frame(height: 440)
+                        #else
+                        .frame(minHeight: 580)
+                        #endif
                 }.padding(.vertical, 6))
             }
         }
@@ -390,7 +396,18 @@ struct AppDesigner: View {
                             symbol = example.symbol
                             accent = example.accent
                             append(example.changes)
-                        } label: { Label(example.rawValue, systemImage: example.symbol) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                AppTile(symbol: example.symbol, tint: example.accent.color, side: 40)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(example.rawValue).font(.headline)
+                                    Text(example.detail).font(.subheadline).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "plus.circle").foregroundStyle(.tint)
+                            }
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
                         #endif
                     }
                 }

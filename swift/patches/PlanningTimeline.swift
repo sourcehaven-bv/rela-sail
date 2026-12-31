@@ -1,11 +1,10 @@
-#if os(macOS)
 import Halyard
 import HalyardUI
 import SwiftUI
 
 /// Keep both rulers in the same scroll view as the bars. Only the visible
 /// dates are painted, even when the schedule covers several years.
-struct MacTimeline: View {
+struct PlanningTimeline: View {
     let item: LensItem<Components.TimelineV1>
     @Environment(\.halyardStrings) private var strings
     @State private var day: CGFloat = 28
@@ -15,7 +14,11 @@ struct MacTimeline: View {
     @State private var hovered: ID?
     @FocusState private var focused: ID?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    #if os(iOS)
+    @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 50
+    #else
     private let rowHeight: CGFloat = 34
+    #endif
     private let header: CGFloat = 46
 
     // Sail wraps a project and its children in a summary group. Keep the
@@ -39,7 +42,11 @@ struct MacTimeline: View {
         let (rows, parents) = displayRows()
         let bounds = timelineBounds(rows)
         GeometryReader { pane in
+            #if os(iOS)
+            let limit = max(112, pane.size.width * 0.38)
+            #else
             let limit = max(130, pane.size.width * 0.55)
+            #endif
             let base = min(width, limit)
             let ruler = min(max(base + adjustment, 130), limit)
             let today = Calendar.current.dateComponents([.day], from: bounds.start, to: ComponentsClock.now()).day ?? 0
@@ -93,8 +100,13 @@ struct MacTimeline: View {
                             .background(.background)
                             .overlay(alignment: .bottom) { Divider() }
                             .offset(x: x, y: y)
+                            #if os(iOS)
+                            Rectangle().fill(.separator).frame(width: 1, height: pane.size.height)
+                                .offset(x: ruler + x, y: y)
+                            #else
                             separator(height: pane.size.height, base: base, limit: limit)
                                 .offset(x: ruler + x - 4, y: y)
+                            #endif
                             Color.clear.frame(width: 1, height: 1).id("initialDate")
                                 .padding(.leading, start)
                                 .allowsHitTesting(false)
@@ -111,13 +123,22 @@ struct MacTimeline: View {
         .clipped()
         .safeAreaInset(edge: .top) { Notices(problems: item.problems, warnings: item.warnings) }
         .toolbar {
+            #if os(iOS)
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    zoom
+                    if !item.props.footer.isEmpty {
+                        Button { details = true } label: { Label(strings(.details), systemImage: "info.circle") }
+                    }
+                } label: { Label(strings(.scale), systemImage: "slider.horizontal.3") }
+                .popover(isPresented: $details) {
+                    ScrollView { MarkdownView(withoutComments(item.props.footer)).padding() }
+                        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                }
+            }
+            #else
             ToolbarItemGroup {
-                Button { day = max(6, day / 1.5) } label: {
-                    Label(strings(.zoomOut), systemImage: "minus.magnifyingglass")
-                }.disabled(day <= 6).help(strings(.zoomOut))
-                Button { day = min(80, day * 1.5) } label: {
-                    Label(strings(.zoomIn), systemImage: "plus.magnifyingglass")
-                }.disabled(day >= 80).help(strings(.zoomIn))
+                zoom
                 if !item.props.footer.isEmpty {
                     Button { details.toggle() } label: {
                         Label(strings(.details), systemImage: "info.circle")
@@ -128,9 +149,20 @@ struct MacTimeline: View {
                     }
                 }
             }
+            #endif
         }
     }
 
+    @ViewBuilder private var zoom: some View {
+        Button { day = max(6, day / 1.5) } label: {
+            Label(strings(.zoomOut), systemImage: "minus.magnifyingglass")
+        }.disabled(day <= 6).help(strings(.zoomOut))
+        Button { day = min(80, day * 1.5) } label: {
+            Label(strings(.zoomIn), systemImage: "plus.magnifyingglass")
+        }.disabled(day >= 80).help(strings(.zoomIn))
+    }
+
+    #if os(macOS)
     private func separator(height: CGFloat, base: CGFloat, limit: CGFloat) -> some View {
         Rectangle().fill(.separator).frame(width: 1, height: height).frame(width: 8)
             .contentShape(Rectangle())
@@ -146,27 +178,39 @@ struct MacTimeline: View {
             }
     }
 
+    #endif
+
     private func label(_ row: TimelineRow, parent: Bool) -> some View {
         let actions = row.block.map { item.blockActions($0.id) } ?? item.markupActions(row.id)
         let group = parent || row.block == nil
         return HStack(spacing: 5) {
             KeyText(key: row.key)
             Text(verbatim: row.label).font(.subheadline.weight(group ? .semibold : .regular))
+                #if os(iOS)
+                .lineLimit(2)
+                #else
                 .lineLimit(1).help(Text(verbatim: row.label))
+                #endif
             Spacer(minLength: 0)
+            #if os(macOS)
             if !actions.isEmpty {
                 ActionMenu(actions: actions, subject: row.id)
                     .focused($focused, equals: row.id)
                     .opacity(voiceOver || hovered == row.id || focused == row.id ? 1 : 0)
             }
+            #endif
         }
         .padding(.leading, 14 + CGFloat(row.depth - (parent ? 1 : 0)) * 14)
         .padding(.trailing, 6)
         .frame(height: rowHeight)
         .contentShape(Rectangle())
+        #if os(macOS)
         .onHover { inside in
             if inside { hovered = row.id } else if hovered == row.id { hovered = nil }
         }
+        #else
+        .accessibilityActions { ActionItems(actions: actions) { item.perform($0, subject: row.id) } }
+        #endif
         .onTapGesture { if let b = row.block, let a = item.primaryAction(b.id) { item.perform(a, subject: b.id) } }
         .contextMenu { ActionItems(actions: actions) { item.perform($0, subject: row.id) } }
     }
@@ -221,4 +265,3 @@ private struct TimelineDates: View {
         }
     }
 }
-#endif

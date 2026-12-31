@@ -183,6 +183,17 @@ struct WorkflowStages: View {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).accessibilityLabel("Not available for this field")
             }
             Spacer()
+            #if os(iOS)
+            Menu {
+                Button("Move earlier", systemImage: "chevron.up") { move(index, index - 1) }.disabled(index == 0)
+                Button("Move later", systemImage: "chevron.down") { move(index, index + 1) }.disabled(index == stages.count - 1)
+                Button("Remove", systemImage: "trash", role: .destructive) {
+                    var values = stages
+                    values.remove(at: index)
+                    update(values)
+                }
+            } label: { Label("Step actions", systemImage: "ellipsis.circle").frame(width: 44, height: 44) }
+            #else
             Button("Move earlier", systemImage: "chevron.up") { move(index, index - 1) }.disabled(index == 0)
             Button("Move later", systemImage: "chevron.down") { move(index, index + 1) }.disabled(index == stages.count - 1)
             Button("Remove", systemImage: "minus.circle") {
@@ -190,6 +201,7 @@ struct WorkflowStages: View {
                 values.remove(at: index)
                 update(values)
             }
+            #endif
         }
         .labelStyle(.iconOnly).buttonStyle(.borderless)
         .padding(9).background(target == index ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.08), in: .rect(cornerRadius: 8))
@@ -229,7 +241,9 @@ struct WorkflowStages: View {
                             Button(label(value)) { update(values + [value]) }
                                 .disabled(value == values.last || value.contains(","))
                         }
-                    }.fixedSize().disabled(values.count >= 30)
+                    }
+                    .labelStyle(.titleAndIcon).buttonStyle(.borderless)
+                    .disabled(values.count >= 30)
                     if values.isEmpty && (2...30).contains(choices.count) && !choices.contains(where: { $0.contains(",") }) {
                         Button("Use All Values") { update(choices) }.buttonStyle(.borderless)
                     }
@@ -269,8 +283,14 @@ struct ScriptEditor: View {
                 Text("Lua").font(.headline)
                 Spacer()
                 askButton
+                    #if os(iOS)
+                    .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                    #endif
                 Button("Expand editor", systemImage: "arrow.up.left.and.arrow.down.right") { expanded = true }
                     .labelStyle(.iconOnly).help("Expand editor")
+                    #if os(iOS)
+                    .frame(minWidth: 44, minHeight: 44)
+                    #endif
             }.buttonStyle(.borderless)
             #if os(macOS)
             editor.frame(minHeight: 360).containerRelativeFrame(.vertical) { height, _ in max(360, height - 175) }
@@ -300,7 +320,7 @@ struct ScriptEditor: View {
             #else
             NavigationStack {
                 editor.padding()
-                    .navigationTitle("Lua")
+                    .navigationTitle("Lua").navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .primaryAction) { askButton }
                         ToolbarItem(placement: .confirmationAction) { Button("Done") { expanded = false } }

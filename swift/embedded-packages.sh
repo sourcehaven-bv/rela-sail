@@ -76,8 +76,8 @@ cp patches/ReadingTitle.swift "$tmp/components/Sources/HalyardComponents/"
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/composer.patch
 cp patches/Composer.swift "$tmp/halyard/swift/Sources/HalyardUI/"
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/relations.patch
-/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/timeline.patch
-cp patches/MacTimeline.swift "$tmp/components/Sources/HalyardComponents/"
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/adaptive.patch
+cp patches/PlanningTimeline.swift "$tmp/components/Sources/HalyardComponents/"
 cp patches/LinkedRows.swift "$tmp/components/Sources/HalyardComponents/"
 for package in halyard components; do
     rm -rf "$dest/$package"

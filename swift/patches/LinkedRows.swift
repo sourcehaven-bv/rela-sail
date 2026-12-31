@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import Halyard
 import HalyardUI
@@ -12,31 +11,52 @@ struct LinkedTaskRow: View {
         let done = decor.tone == "success"
         let color: Color = done ? .green : decor.tone == "danger" ? .red : .accentColor
         HStack(spacing: 10) {
+            #if os(macOS)
             if item.block.class.flatMap({ item.page?.classes?[$0]?.drop })?.isEmpty == false {
                 Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true)
             }
+            #endif
             if let action = item.actions.first(where: { $0.id == "linked:complete" || $0.id == "linked:reopen" }) {
                 Button { item.perform(action) } label: {
                     Image(systemName: done ? "checkmark.circle.fill" : "circle")
                         .font(.title3).foregroundStyle(done ? Color.green : Color.secondary)
+                        #if os(iOS)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                        #endif
                 }.buttonStyle(.borderless).help(action.label).accessibilityLabel(action.label)
             }
+            #if os(iOS)
+            VStack(alignment: .leading, spacing: 4) {
+                NameText(item.name).strikethrough(done)
+                    .foregroundStyle(done ? .secondary : .primary)
+                ViewThatFits(in: .horizontal) {
+                    HStack { metadata(color) }
+                    VStack(alignment: .leading) { metadata(color) }
+                }.font(.caption)
+            }
+            Spacer(minLength: 0)
+            #else
             NameText(item.name)
                 .fontWeight(.medium)
                 .strikethrough(done)
                 .foregroundStyle(done ? .secondary : .primary)
                 .layoutPriority(1)
             Spacer(minLength: 0)
-            ForEach(item.props.fields.filter { $0.field != "_status" && !$0.value.isEmpty }, id: \.field) { field in
-                Text(verbatim: field.value).foregroundStyle(.secondary)
-                    .accessibilityLabel(field.label + ", " + field.value)
-            }
-            Text(verbatim: status.value).font(.caption.weight(.medium))
-                .foregroundStyle(color).padding(.horizontal, 7).padding(.vertical, 3)
-                .background(color.opacity(0.10), in: Capsule())
-                .accessibilityLabel(status.label + ", " + status.value)
+            metadata(color)
+            #endif
         }
         .padding(.vertical, 3)
+    }
+
+    @ViewBuilder private func metadata(_ color: Color) -> some View {
+        ForEach(item.props.fields.filter { $0.field != "_status" && !$0.value.isEmpty }, id: \.field) { field in
+            Text(verbatim: field.value).foregroundStyle(.secondary)
+                .accessibilityLabel(field.label + ", " + field.value)
+        }
+        Text(verbatim: status.value).font(.caption.weight(.medium))
+            .foregroundStyle(color).padding(.horizontal, 7).padding(.vertical, 3)
+            .background(color.opacity(0.10), in: Capsule())
+            .accessibilityLabel(status.label + ", " + status.value)
     }
 }
 
@@ -65,4 +85,3 @@ struct RelationMove: ViewModifier {
         } else { content }
     }
 }
-#endif

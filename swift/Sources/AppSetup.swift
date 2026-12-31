@@ -116,9 +116,18 @@ struct AppSetup: View {
         #endif
     }
 
+    private func goBack() {
+        if let prior = previous.popLast() { page = prior } else { dismiss() }
+    }
+
     private var cancelButton: some View {
-        Button(previous.isEmpty ? "Cancel" : "Back") {
-            if let prior = previous.popLast() { page = prior } else { dismiss() }
+        Button(action: goBack) {
+            #if os(iOS)
+            Label(previous.isEmpty ? "Cancel" : "Back", systemImage: previous.isEmpty ? "xmark" : "chevron.left")
+                .labelStyle(.iconOnly)
+            #else
+            Text(previous.isEmpty ? "Cancel" : "Back")
+            #endif
         }
         .disabled(busy)
     }
@@ -215,12 +224,17 @@ struct AppSetup: View {
     }
     #endif
 
+    private var designing: Bool {
+        if case .design = page { return true }
+        return false
+    }
+
     private var setupNavigation: some View {
         NavigationStack {
             Group {
                 switch page {
                 case .design(let original):
-                    AppDesigner(library: library, original: original, busy: $busy, finish: finish)
+                    AppDesigner(library: library, original: original, busy: $busy, cancel: goBack, finish: finish)
                 #if !os(macOS)
                 case .add:
                     ScrollView {
@@ -263,9 +277,12 @@ struct AppSetup: View {
                 }
             }
             .navigationTitle(page.id)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    cancelButton
+                if !designing {
+                    ToolbarItem(placement: .cancellationAction) { cancelButton }
                 }
             }
         }
@@ -322,8 +339,12 @@ struct AppSetup: View {
         .accessibilityHint(detail)
         .padding(16).libraryPanel()
         #else
-        Toggle(title, isOn: isOn)
-        Text(detail).font(.footnote).foregroundStyle(.secondary)
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                Text(detail).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }.padding(.vertical, 4)
+        }
         #endif
     }
 
@@ -375,16 +396,19 @@ struct AppSetup: View {
                     Text("Storage")
                 }
             }
-            Section {
-                Button { save() } label: {
-                    HStack {
-                        if busy { DelayedProgress { ProgressView().controlSize(.small) } }
-                        Text(buttonTitle).frame(maxWidth: .infinity)
-                    }
+        }
+        .formStyle(.grouped)
+        .disabled(busy)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(action: save) {
+                    if busy { ProgressView() }
+                    else { Label(buttonTitle, systemImage: "checkmark").labelStyle(.iconOnly) }
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large).disabled(!canSave)
+                .buttonStyle(.borderedProminent)
+                .disabled(busy || !canSave)
             }
-        }.formStyle(.grouped).disabled(busy)
+        }
     }
 
     private var buttonTitle: String {

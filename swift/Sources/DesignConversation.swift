@@ -162,7 +162,11 @@ struct DesignPanel: View {
             #endif
             controls
         }
+        #if os(macOS)
         .onAppear { composing = !chat.pending }
+        #else
+        .scrollDismissesKeyboard(.interactively)
+        #endif
         .onChange(of: draft.schema.keys.sorted(), initial: true) { _, keys in
             if case .entity(let key) = chat.scope, !keys.contains(key) { chat.scope = .automatic }
         }

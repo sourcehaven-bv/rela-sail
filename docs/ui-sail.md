@@ -514,7 +514,7 @@ ui:
   unfinished task gives it a danger tone. The add action uses the section's
   existing create offers. `add_own_type` restricts those offers to the
   current type, including the corresponding header menu.
-- **Completion.** To enable a checkbox on Mac, set `render: input` on
+- **Completion.** To enable a checkbox on Mac, iPhone or iPad, set `render: input` on
   the table's status column and configure both `complete` and `reopen`
   with values from that property. For example, checking an open task
   sets `done`, and unchecking it sets `todo`. Other terminal states such

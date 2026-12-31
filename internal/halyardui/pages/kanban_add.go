@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 // Board quick add and add column (vocabulary 5.1). A lane's quick add is a

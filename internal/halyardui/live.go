@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/manifest"
+	"github.com/sourcehaven-bv/halyard/go/server"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"
 

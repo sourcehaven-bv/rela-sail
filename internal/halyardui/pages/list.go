@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/baseline"
+	"github.com/sourcehaven-bv/halyard/go/server"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"
@@ -861,6 +861,7 @@ func (lb *listBuild) actions(cols []listColumn, manual bool) {
 		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new", Label: orStr(lb.in.Sail.List(l.id).AddLabel, T(lb.in, "New")), Weight: "main", Key: "n",
 			Scope: halyard.Scope{Level: halyard.LevelPage},
 			To:    inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)), Intent: "task"})
+		describeCreate(&p.Actions[len(p.Actions)-1], lb.in, l.cfg.CreateForm, "")
 	}
 	for _, a := range l.cfg.ToolbarActions {
 		p.Actions = append(p.Actions, halyard.Action{ID: "tool:" + a, Label: actionLabel(lb.in.Config, a),

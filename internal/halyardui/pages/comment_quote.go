@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/action"
 )
 
 // Comments on a passage of the body (core 3.1, 6.4). The body's text@1

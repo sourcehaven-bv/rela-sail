@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	h "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	h "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/server"
 )
 
 func (c Change) target() []string {

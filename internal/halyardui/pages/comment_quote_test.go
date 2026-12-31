@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/source"
 )

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 // An open entity stream of a local project gets a new frame when the

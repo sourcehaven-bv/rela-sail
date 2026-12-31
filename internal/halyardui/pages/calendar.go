@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/baseline"
+	"github.com/sourcehaven-bv/halyard/go/server"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"
@@ -102,6 +102,11 @@ func buildCalendar(ctx context.Context, in Input) (Built, error) {
 	}
 	events, classes, live, dragging := d.events, d.classes, d.live, d.dragging
 	p.Actions = calendarActions(langOf(ctx), in.Target, id, cfg, view, anchor, search, q["hide"])
+	for i := range p.Actions {
+		if p.Actions[i].ID == "new" {
+			describeCreate(&p.Actions[i], in, cfg.CreateForm, "")
+		}
+	}
 	p.Actions = append(p.Actions, viewOpenActions(langOf(ctx), in.Target, classes)...)
 	if dragging {
 		p.Actions = append(p.Actions, withForm(halyard.Action{

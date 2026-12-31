@@ -20,6 +20,9 @@ struct SailApp: App {
                 #endif
         }
         .defaultSize(width: 1280, height: 900)
+        #if os(macOS)
+        .commands { SailCommands() }
+        #endif
     }
     #else
     @State private var settings = ServerSettings(

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 	"gopkg.in/yaml.v3"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"

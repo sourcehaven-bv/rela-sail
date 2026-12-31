@@ -7,8 +7,8 @@ import (
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/pages"
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
-	h "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	h "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/server"
 	"gopkg.in/yaml.v3"
 )
 

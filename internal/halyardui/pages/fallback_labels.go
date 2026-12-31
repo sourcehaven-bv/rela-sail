@@ -3,7 +3,7 @@ package pages
 import (
 	"context"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
 )
 
 // FallbackLabels are the words the components' code fallbacks write into

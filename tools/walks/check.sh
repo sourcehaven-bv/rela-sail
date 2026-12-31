@@ -16,7 +16,7 @@ cat > "$RESULTS/REPRO.md" <<END
 In a fresh Sail checkout at $(git rev-parse HEAD), with Go and Python 3 installed,
 run the following commands. Use a new output directory for each run.
 
-    git clone https://github.com/vloothuis-lieuwes/halyard ../walk-driver
+    git clone https://github.com/sourcehaven-bv/halyard ../walk-driver
     git -C ../walk-driver checkout $(git -C "$hy" rev-parse HEAD)
     DAY=$DAY bash tools/walks/check.sh ../walk-driver $MODE $SERVER ../walk-output
 
@@ -30,7 +30,7 @@ cat "$RESULTS/REPRO.md"
 )
 if [[ $SERVER == main ]]; then
   cp go.mod go.sum "$BIN_DIR/"
-  go mod edit -modfile="$BIN_DIR/go.mod" -replace="github.com/vloothuis-lieuwes/halyard/go=$hy/go"
+  go mod edit -modfile="$BIN_DIR/go.mod" -replace="github.com/sourcehaven-bv/halyard/go=$hy/go"
 fi
 cd "$RESULTS"
 for phase in build roles lifecycle run walk guided; do

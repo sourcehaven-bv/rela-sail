@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 type schemaChange struct {

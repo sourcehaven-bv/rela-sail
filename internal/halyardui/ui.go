@@ -15,7 +15,7 @@ import (
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
 
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	"github.com/sourcehaven-bv/halyard/go/server"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"
 

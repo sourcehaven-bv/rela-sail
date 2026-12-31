@@ -3,7 +3,7 @@ package pages
 import (
 	"testing"
 
-	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
+	"github.com/sourcehaven-bv/halyard/go/domain/baseline"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 )

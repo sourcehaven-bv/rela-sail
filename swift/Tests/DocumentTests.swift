@@ -324,6 +324,12 @@ import Testing
         #expect(ids.isDisjoint(with: ["spaces", "analysis", "settings", "remotes", "me"]))
         let list = try await client.page(try #require(shell.home))
         #expect(list.title == key.capitalized)
+        #expect(shell.commands == menu.path)
+        #expect(list.commands == menu.path)
+        let creates = (menu.actions ?? []).filter { $0.commandHint()?.role == "create" }
+        #expect(creates.count == (key == "tasks" ? 2 : 1))
+        let primary = try #require(list.actions?.first { $0.id == "new" }?.commandHint())
+        #expect(creates.contains { $0.commandHint()?.id == primary.id })
         var projectID: String?
         if key == "tasks" {
             let path = "/s/main/form/project"

@@ -11,7 +11,7 @@ import (
 	"strconv"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 // decisions draws only transitions rela admits for this caller. A channel

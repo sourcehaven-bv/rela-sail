@@ -14,12 +14,12 @@ import (
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/action"
+	"github.com/sourcehaven-bv/halyard/go/domain/manifest"
+	"github.com/sourcehaven-bv/halyard/go/domain/page"
+	"github.com/sourcehaven-bv/halyard/go/server"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 
@@ -218,6 +218,30 @@ func TestSidePage(t *testing.T) {
 	out := submitOn(t, b, halyard.Submit{Action: "run:action:sync", Subject: "action:sync"})
 	if out.Outcome != halyard.Stored || api.writes[0].path != "/api/v1/_action/sync" {
 		t.Errorf("run = %+v %+v", out, api.writes)
+	}
+	alias := act(p, "command:run:action:sync")
+	if alias == nil || alias.Scope.Level != "page" || alias.CommandHint() == nil || alias.CommandHint().ID != "act:sync" {
+		t.Fatalf("missing command alias: %+v", alias)
+	}
+	out = submitOn(t, b, halyard.Submit{Action: alias.ID})
+	if out.Outcome != halyard.Stored || len(api.writes) != 2 || api.writes[1].path != "/api/v1/_action/sync" {
+		t.Fatalf("command dispatch: %+v %+v", out, api.writes)
+	}
+}
+
+func TestCommandSpaceAndScope(t *testing.T) {
+	p := &halyard.Page{Actions: []halyard.Action{
+		{ID: "delete", Kind: "submit", Confirm: "Really?", Scope: halyard.Scope{Level: "block"}},
+		{ID: "custom", Kind: "submit", Label: "Delete", Scope: halyard.Scope{Level: "page"}},
+	}}
+	SetSide(p, Target{Space: "ops"})
+	if p.CommandPath != "/s/ops/_side" || p.Actions[0].CommandHint().Role != "delete" || p.Actions[0].Confirm != "Really?" || p.Actions[0].Scope.Level != "block" || p.Actions[1].CommandHint() != nil {
+		t.Fatalf("wrong scope or role: %+v", p)
+	}
+	p.CommandPath = "/special"
+	SetSide(p, Target{Space: "dev"})
+	if p.CommandPath != "/special" {
+		t.Fatal("overrode an explicit command resource")
 	}
 }
 

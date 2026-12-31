@@ -6,6 +6,7 @@ spaces:
     label: Contacts
     builtins:
       analysis: {hidden: true}
+    create: [contact]
     home: {list: contacts}
     navigation:
       - {label: Contacts, list: contacts}

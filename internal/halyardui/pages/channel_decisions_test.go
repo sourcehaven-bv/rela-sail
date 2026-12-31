@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 func TestWaitingDecisions(t *testing.T) {

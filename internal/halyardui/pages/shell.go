@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 )
@@ -25,7 +25,7 @@ func Shell(ctx context.Context, cfg *v1.Config) *halyard.Shell {
 	// Lang is the language of the mapper's own text, so the client's own
 	// text (Cancel, Close) matches it (core 10). TimeZone is app.time_zone;
 	// without it the client uses the device's.
-	s := &halyard.Shell{Halyard: halyard.Version, Title: "rela", Home: "/dashboard", Menu: sidePath(Target{}),
+	s := &halyard.Shell{Halyard: halyard.Version, Title: "rela", Home: "/dashboard", Menu: sidePath(Target{}), CommandPath: sidePath(Target{}),
 		Regions: regions(), Lang: string(langOf(ctx))}
 	if cfg == nil {
 		return s
@@ -40,6 +40,7 @@ func Shell(ctx context.Context, cfg *v1.Config) *halyard.Shell {
 	}
 	s.Home = inSpace(space, s.Home)
 	s.Menu = sidePath(Target{Space: space})
+	s.CommandPath = s.Menu
 	// The command palette finds items through the search page (core 10.5).
 	s.Search = queryWith(inSpace(space, "/search"), url.Values{"limit": {strconv.Itoa(paletteHits)}})
 	return s
@@ -78,6 +79,7 @@ func (r *Router) Shell(ctx context.Context, cfg *v1.Config) *halyard.Shell {
 	}
 	s.Home = path
 	s.Menu = sidePath(Target{Space: space})
+	s.CommandPath = s.Menu
 	s.Search = queryWith(inSpace(space, "/search"), url.Values{"limit": {strconv.Itoa(paletteHits)}})
 	return s
 }

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 const tabViewsApp = `app: {name: Test App}

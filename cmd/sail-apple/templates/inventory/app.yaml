@@ -6,6 +6,7 @@ spaces:
     label: Inventory
     builtins:
       analysis: {hidden: true}
+    create: [item]
     home: {list: inventory}
     navigation:
       - {label: Inventory, list: inventory}

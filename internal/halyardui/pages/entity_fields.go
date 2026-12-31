@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 )

@@ -9,7 +9,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/vloothuis-lieuwes/halyard/go/client/tui"
+	"github.com/sourcehaven-bv/halyard/go/client/tui"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
 	"github.com/Sourcehaven-BV/rela-sail/internal/localproject"

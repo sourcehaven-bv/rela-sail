@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"testing"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 // Assign sends at most assignChunk ids per request and turns rela's refused

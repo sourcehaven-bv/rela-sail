@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
-	"github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go"
 )
 
 // Area describes a live page, a destination for a selection, or a group instance.

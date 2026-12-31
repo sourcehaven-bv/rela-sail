@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/page"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 

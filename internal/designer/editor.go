@@ -14,10 +14,10 @@ import (
 	"sync"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/pages"
-	h "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	h "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/baseline"
+	"github.com/sourcehaven-bv/halyard/go/domain/manifest"
+	"github.com/sourcehaven-bv/halyard/go/server"
 )
 
 // One editor owns a private draft. Only the host chooses filesystem paths.

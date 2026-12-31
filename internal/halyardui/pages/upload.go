@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"net/url"
 
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/server"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/source"
 )

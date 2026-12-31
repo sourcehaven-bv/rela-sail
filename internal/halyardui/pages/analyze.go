@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
+	"github.com/sourcehaven-bv/halyard/go/domain/baseline"
 )
 
 // analyzeResult mirrors rela's APIAnalysisResult. The counts are rela's:

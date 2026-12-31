@@ -6,6 +6,7 @@ spaces:
     label: Recipes
     builtins:
       analysis: {hidden: true}
+    create: [recipe]
     home: {list: recipes}
     navigation:
       - {label: Recipes, list: recipes}

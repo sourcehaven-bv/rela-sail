@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
-	"github.com/vloothuis-lieuwes/halyard/go/server"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
+	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/domain/baseline"
+	"github.com/sourcehaven-bv/halyard/go/server"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost"
@@ -100,6 +100,7 @@ func buildSide(ctx context.Context, in Input) (Built, error) {
 	b.addPiles()
 	b.addFooter()
 	b.addQuick()
+	b.addCommands()
 	b.addKeys()
 	return Built{Page: b.page, Live: b.live, Submit: b.submit}, nil
 }
@@ -580,6 +581,7 @@ func (b *sideBuild) addQuick() {
 			ID: "quick:" + q.Type, Label: orStr(q.Label, Tf(b.in, "New %s", orStr(q.TypeLabel, q.Type))),
 			Scope: halyard.Scope{Level: halyard.LevelPage}, To: to, Intent: "task", Weight: "main",
 		})
+		describeCreate(&b.page.Actions[len(b.page.Actions)-1], b.in, q.Form, q.Type)
 	}
 }
 

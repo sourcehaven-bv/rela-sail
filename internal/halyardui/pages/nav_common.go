@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/vloothuis-lieuwes/halyard-components/go/vocab"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
+	halyard "github.com/sourcehaven-bv/halyard/go"
 
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 )
@@ -295,12 +295,16 @@ func SetSide(p *halyard.Page, t Target) {
 	if p == nil {
 		return
 	}
+	describeActions(p)
 	if len(t.Segs) == 1 && t.Segs[0] == "_side" {
 		p.Menu = sidePath(t)
 		return
 	}
 	if p.Menu == "" {
 		p.Menu = sidePath(t)
+	}
+	if p.CommandPath == "" {
+		p.CommandPath = p.Menu
 	}
 	if p.Regions == nil {
 		p.Regions = regions()
@@ -347,6 +351,7 @@ func createFromSidebar(ctx context.Context, in Input, sb *v1.SidebarResponse) []
 		out = append(out, halyard.Action{Kind: halyard.KindOpen, ID: "create:" + c.Type, Label: orStr(c.Label, c.Type),
 			Scope: halyard.Scope{Level: halyard.LevelPage}, To: inSpace(in.Target.Space, spaceCreatePath(to, sb)), Intent: "task",
 			Props: map[string]any{"menu": T(ctx, "Create")}})
+		describeCreate(&out[len(out)-1], in, c.Form, c.Type)
 	}
 	// The Halyard palette indexes page actions. Offer quick entry only
 	// for a create form already offered to this reader by the sidebar.

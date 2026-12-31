@@ -6,6 +6,7 @@ spaces:
     label: Notes
     builtins:
       analysis: {hidden: true}
+    create: [note]
     home: {list: notes}
     navigation:
       - {label: Notes, list: notes}

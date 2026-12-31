@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	h "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/client/session"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
-	e "github.com/vloothuis-lieuwes/halyard/go/explore"
+	h "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/client/session"
+	"github.com/sourcehaven-bv/halyard/go/domain/manifest"
+	e "github.com/sourcehaven-bv/halyard/go/explore"
 )
 
 func main() {

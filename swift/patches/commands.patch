@@ -1,0 +1,118 @@
+--- a/components/Sources/HalyardComponents/Table.swift
++++ b/components/Sources/HalyardComponents/Table.swift
+@@ -109,6 +109,8 @@
+         }
+         .tableStyle(.inset(alternatesRowBackgrounds: false))
+         .environment(\.defaultMinListRowHeight, 34)
++        .onChange(of: picked, initial: true) { _, ids in item.commandSelection(ids) }
++        .onDisappear { item.commandSelection([]) }
+         .contextMenu(forSelectionType: ID.self) { ids in
+             if ids.count == 1, let id = ids.first {
+                 ActionItems(actions: item.blockActions(id)) { item.perform($0, subject: id) }
+--- a/halyard/swift/Sources/Halyard/Types.swift
++++ b/halyard/swift/Sources/Halyard/Types.swift
+@@ -28,6 +28,7 @@
+     /// The path of this screen's menu page, in place of the shell's (spec
+     /// 10.6). `menuOf` gives the menu a client uses.
+     public var menu: String?
++    public var commands: String?
+     /// Decorations of the page, drawn with its title where it heads the
+     /// screen (spec 20.4). A list that does not decode reads as absent.
+     public var decor: [Decoration]?
+@@ -59,6 +60,7 @@
+         warnings = try c.decodeIfPresent([Problem].self, forKey: .warnings)
+         facts = (try? c.decodeIfPresent(JSONValue.self, forKey: .facts))?.arrayValue
+         regions = try c.decodeIfPresent([Region].self, forKey: .regions)
++        commands = try? c.decodeIfPresent(String.self, forKey: .commands)
+         menu = (try? c.decodeIfPresent(String.self, forKey: .menu)) ?? nil
+         decor = (try? c.decodeIfPresent([Decoration].self, forKey: .decor)) ?? nil
+     }
+@@ -369,6 +371,7 @@
+     public var home: String?
+     /// The path of the menu page (spec 10.6). `menuOf` gives the menu a client uses.
+     public var menu: String?
++    public var commands: String?
+     /// The regions of screens whose page declares none (spec 10.2).
+     public var regions: [Region]?
+     /// The user's language, a BCP 47 tag (spec 10).
+--- a/halyard/swift/Sources/HalyardUI/HalyardApp.swift
++++ b/halyard/swift/Sources/HalyardUI/HalyardApp.swift
+@@ -76,6 +76,7 @@
+
+ /// `HalyardApp` for one server.
+ private struct HalyardRoot: View {
++    @Environment(\.nativeCommandMenus) private var nativeMenus
+     /// Kept in state with the queue and prefetcher, which use it.
+     @State private var client: HalyardClient?
+     @State private var tokens: TokenSource
+@@ -174,7 +175,10 @@
+             let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch,
+                 moves: moves, prefetcher: prefetcher, visiblePrefetch: visiblePrefetch, early: early)
+             layout(host, client)
+-                .background { MenuKeyShortcuts(page: keyPage, open: keyOpen) }
++                #if os(macOS)
++                .modifier(ApplicationCommandHost(host: host, shell: shell))
++                #endif
++                .background { if !nativeMenus { MenuKeyShortcuts(page: keyPage, open: keyOpen) } }
+                 #if DEBUG
+                 .background { ReviewShortcut() }
+                 #endif
+--- a/halyard/swift/Sources/HalyardUI/PageContext.swift
++++ b/halyard/swift/Sources/HalyardUI/PageContext.swift
+@@ -157,6 +157,7 @@
+     /// Bulk selection (spec 6.8).
+     var selecting = false
+     /// Set it with `setSelection`, which keeps one group key (spec 6.8).
++    var commandSubjects: Set<ID> = []
+     private(set) var selection: Set<ID> = []
+     var bulkConfirm: BulkConfirm?
+     /// Images of server paths by size and path, loading or loaded.
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -271,6 +271,9 @@
+             context.openLink(url)
+             return .handled
+         })
++        #if os(macOS)
++        .modifier(CommandRegistration(context: context, held: held))
++        #endif
+         .environment(context)
+     }
+ }
+@@ -344,6 +347,7 @@
+ /// The page actions in the toolbar: `main` actions as buttons, the rest in a
+ /// menu. Bulk actions add a select button.
+ struct PageToolbar: ToolbarContent {
++    @Environment(\.nativeCommandMenus) private var nativeMenus
+     @Environment(\.halyardStrings) private var s
+     @Environment(PageContext.self) private var context
+     /// The page is kept on view while the next one loads: its actions are off.
+@@ -368,7 +372,9 @@
+
+     @ViewBuilder private var items: some View {
+         let session = context.session
+-        let actions = context.toolbarActions
++        let actions = context.toolbarActions.filter { a in
++            !nativeMenus || a.props?["menu"] == nil || a.commandHint()?.role != "create"
++        }
+         Group {
+             if !session.pending.isEmpty { ProgressView().accessibilityLabel(s(.sending)) }
+             ForEach(actionGroups(actions.filter { $0.weight == "main" || $0.props?["menu"]?.stringValue != nil })) { g in
+@@ -400,7 +406,7 @@
+
+     private func shortcut(_ a: Action) -> KeyboardShortcut? {
+         // A key never runs a vocabulary kind (spec 6.1.4).
+-        guard let k = a.key, a.kind.flatMap({ TypeName($0) }) == nil, k.count == 1, let c = k.first, c.isLetter || c.isNumber else { return nil }
++        guard !nativeMenus, let k = a.key, a.kind.flatMap({ TypeName($0) }) == nil, k.count == 1, let c = k.first, c.isLetter || c.isNumber else { return nil }
+         return KeyboardShortcut(KeyEquivalent(c), modifiers: .command)
+     }
+ }
+@@ -855,7 +861,7 @@
+ }
+
+ /// Asks an action's `confirm` question before it runs (spec 6.1.5).
+-private struct ActionConfirmDialog: ViewModifier {
++struct ActionConfirmDialog: ViewModifier {
+     let context: PageContext
+
+     func body(content: Content) -> some View {

@@ -1,4 +1,5 @@
 #if PERSONAL
+import HalyardUI
 import SwiftUI
 import HalyardSettings
 
@@ -201,7 +202,7 @@ struct AppSetup: View {
             Section {
                 Button { save() } label: {
                     HStack {
-                        if busy { ProgressView().controlSize(.small) }
+                        if busy { DelayedProgress { ProgressView().controlSize(.small) } }
                         Text(buttonTitle).frame(maxWidth: .infinity)
                     }
                 }

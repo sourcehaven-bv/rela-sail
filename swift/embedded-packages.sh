@@ -62,6 +62,9 @@ for file in Halyard/Commands HalyardUI/ApplicationCommands; do
     git -C "$commandSource" show "$commandRev:swift/Sources/$file.swift" > "$tmp/halyard/swift/Sources/$file.swift"
 done
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/commands.patch
+# The legacy PagePane backport is specific to Sail's embedded designer.
+cp patches/PaneLoading.swift "$tmp/halyard/swift/Sources/HalyardUI/"
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/navigation.patch
 for package in halyard components; do
     rm -rf "$dest/$package"
     mv "$tmp/$package" "$dest/"

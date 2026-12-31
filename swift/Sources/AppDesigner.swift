@@ -15,6 +15,7 @@ struct AppDesigner: View {
     let finish: (LibraryApp) -> Void
     @State private var session = DesignSession(capabilities: Renderers.components().caps.joined(separator: ","))
     @State private var revision = 0
+    @State private var sidebarRevision = 0
     @State private var path = "/design"
     @State private var trail: [String] = []
     @State private var selected: String?
@@ -92,7 +93,7 @@ struct AppDesigner: View {
                     Button("Close", action: cancel)
                     #endif
                 }
-            } else { ProgressView() }
+            } else { DelayedProgress { ProgressView() } }
         }
         .tint(accent?.color ?? .accentColor)
         .disabled(busy)
@@ -186,11 +187,11 @@ struct AppDesigner: View {
 
     private func pane(_ route: String) -> some View {
         let current = session
-        return PagePane(path: route, revision: revision, renderers: renderers(route), showsTitle: showsPaneTitle(route),
+        return PagePane(path: route, revision: route == "/design" ? sidebarRevision : revision,
+                        renderers: renderers(route), showsTitle: showsPaneTitle(route),
                         load: { try await current.page($0) },
                         submit: { try await current.submit($0) },
                         navigate: { to, _ in navigate(to) })
-            .id(route + String(revision))
             #if os(macOS)
             .environment(\.defaultMinListRowHeight, 36)
             .textFieldStyle(.roundedBorder)
@@ -302,6 +303,8 @@ struct AppDesigner: View {
     private func refresh() async throws {
         let state: DesignSession.State = try await session.read("designer-read")
         let plan = DesignPlan(source: original?.file.path(percentEncoded: false), changes: state.changes)
+        // Navigation alone should keep the sidebar and its scroll position.
+        if name != state.name || draft.plan.changes != state.changes { sidebarRevision += 1 }
         name = state.name
         draft = DesignDraft(plan: plan, schema: state.schema, features: state.features)
         if draft.schema[selected ?? ""] == nil { selected = draft.schema.keys.sorted().first }

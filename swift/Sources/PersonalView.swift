@@ -1,4 +1,5 @@
 #if PERSONAL
+import HalyardUI
 import SwiftUI
 
 struct PersonalView: View {
@@ -23,7 +24,7 @@ struct PersonalView: View {
                 Section {
                     if !workspace.ready {
                         if workspace.opening {
-                            ProgressView("Opening workspace…")
+                            DelayedProgress { ProgressView("Opening workspace…") }
                         } else {
                             Button("Open workspace") { Task { await workspace.open() } }
                         }

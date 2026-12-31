@@ -10,7 +10,7 @@ spaces:
     home: {list: contacts}
     navigation:
       - {label: Contacts, list: contacts}
-      - {label: Follow-ups, calendar: schedule}
+      - {label: Follow-ups, weight: main, icon: calendar, calendar: schedule}
 lists:
   contacts:
     title: Contacts

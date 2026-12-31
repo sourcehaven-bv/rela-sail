@@ -75,6 +75,14 @@
 +            }
              ForEach(cards) { card in
                  CardShell(item: item, block: card, lane: m.id).reviewTarget(card.id)
+--- a/components/Sources/HalyardComponents/Calendar.swift
++++ b/components/Sources/HalyardComponents/Calendar.swift
+@@ -96,4 +96,5 @@
+         }
+         #if os(iOS)
++        .padding(.bottom, 12)
+         .navigationBarTitleDisplayMode(.inline)
+         #endif
 --- a/components/Sources/HalyardComponents/Item.swift
 +++ b/components/Sources/HalyardComponents/Item.swift
 @@ -343,7 +343,5 @@
@@ -85,6 +93,20 @@
 -                    #endif
              } else if let m = n.markup, lifted.contains(m.id) {
                  EmptyView()
+@@ -452,5 +450,13 @@
+             }
+             Spacer()
++            #if os(iOS)
++            if actions.contains(where: { $0.id.string.hasPrefix("link:") }) {
++                Menu {
++                    ActionItems(actions: actions) { item.perform($0, subject: m.id) }
++                } label: { Label(strings(.add), systemImage: "plus").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }
++            } else if !actions.isEmpty { ActionMenu(actions: actions, subject: m.id) }
++            #else
+             if !actions.isEmpty { ActionMenu(actions: actions, subject: m.id) }
++            #endif
+         }
+         .noRoom(implied && count < 0 && all.isEmpty && Tone(decorTone(m.decor)).icon == nil, spacing: 8)
 --- a/components/Sources/HalyardComponents/Register.swift
 +++ b/components/Sources/HalyardComponents/Register.swift
 @@ -35,5 +35,4 @@
@@ -155,14 +177,21 @@
 +                        }
                          #else
                          ToolbarItemGroup(placement: .navigation) { PeriodButtons(item: item, period: p) }
-@@ -336,5 +341,5 @@
+@@ -332,9 +337,12 @@
+                         .padding(.horizontal)
+                         .padding(.vertical, 6)
++                        #if os(iOS)
++                        .padding(.bottom, chips.isEmpty ? 0 : 6)
++                        #endif
+                     }
+                     .background(.bar)
                  }
              }
 -            .sheet(item: Binding(get: { editing.flatMap { id in toolbar.filters.first { $0.id == id } } },
 +            .sheet(item: Binding(get: { editing.flatMap { id in filters.first { $0.id == id } } },
                  set: { editing = $0?.id })) { f in
                  FilterEditor(filter: f) { item.run($0) }
-@@ -342,7 +347,18 @@
+@@ -342,7 +350,18 @@
      }
 
 +    @Environment(\.horizontalSizeClass) private var sizeClass
@@ -182,14 +211,21 @@
 +        if !filters.isEmpty { FilterMenu(item: item, filters: filters) { editing = $0 } }
      }
  }
-@@ -580,5 +596,5 @@
+@@ -580,5 +599,5 @@
          HStack(spacing: 4) {
              let text = Text(verbatim: value.isEmpty ? filter.label : "\(filter.label): \(value)").lineLimit(1)
 -            if ["date", "number"].contains(filter.kind) {
 +            if ["date", "number", "text"].contains(filter.kind) {
                  Button(action: edit) { text }.buttonStyle(.plain)
              } else {
-@@ -642,5 +658,5 @@
+@@ -592,5 +611,5 @@
+         .font(.callout)
+         .padding(.horizontal, 8)
+-        .padding(.vertical, 3)
++        .padding(.vertical, 5)
+         .background(Color.accentColor.opacity(0.12), in: Capsule())
+     }
+@@ -642,5 +661,5 @@
          .padding()
          .frame(minWidth: 300)
 -        .presentationDetents([.medium])
@@ -208,6 +244,85 @@
 +                label.font(.subheadline.weight(.medium)).accessibilityHidden(true)
                  field()
              }
+@@ -367,4 +367,10 @@
+             Toggle(isOn: Binding(get: { value.boolValue ?? false }, set: { pick(.bool($0)) })) { label }
+         case "date":
++            #if os(iOS)
++            CalendarField(label: label, selected: value.stringValue.flatMap(date),
++                          required: input.required || presentation == .required) { chosen in
++                pick(.string(chosen.map(day) ?? ""))
++            }
++            #else
+             if let chosen = value.stringValue, !chosen.isEmpty {
+                 HStack {
+@@ -386,4 +392,5 @@
+                 }
+             }
++            #endif
+         case "number":
+             // Number values are strings as the user entered them (spec 6.5.1).
+@@ -634,4 +641,61 @@
+ }
+
++#if os(iOS)
++/// The switch controls presence. The label controls disclosure, so closing
++/// the calendar never clears a selected day.
++private struct CalendarField: View {
++    let label: Text
++    let selected: Date?
++    let required: Bool
++    let commit: (Date?) -> Void
++    @State private var expanded = false
++    @State private var previous: Date?
++
++    private func enable(_ on: Bool) {
++        if let selected { previous = selected }
++        commit(on ? previous ?? Date() : nil)
++        expanded = on
++    }
++
++    var body: some View {
++        VStack(spacing: 0) {
++            HStack(spacing: 12) {
++                Button {
++                    if selected == nil { enable(true) }
++                    else { expanded.toggle() }
++                } label: {
++                    HStack(spacing: 12) {
++                        Image(systemName: "calendar").foregroundStyle(.secondary)
++                        VStack(alignment: .leading, spacing: 2) {
++                            label.foregroundStyle(.primary)
++                            if let selected {
++                                Text(selected, style: .date).font(.subheadline).foregroundStyle(.tint)
++                            }
++                        }
++                        Spacer(minLength: 0)
++                    }
++                    .frame(minHeight: 44).contentShape(Rectangle())
++                }
++                .buttonStyle(.plain)
++                if !required {
++                    Toggle(isOn: Binding(get: { selected != nil }, set: { enable($0) })) { label }
++                        .labelsHidden().toggleStyle(.switch).fixedSize()
++                }
++            }
++            if expanded, let selected {
++                Divider()
++                DatePicker(selection: Binding(get: { selected }, set: { commit($0) }),
++                           displayedComponents: .date) { label }
++                    .datePickerStyle(.graphical).labelsHidden()
++            }
++        }
++        .fixedSize(horizontal: false, vertical: true)
++        .onChange(of: selected) { _, value in
++            if value == nil { expanded = false }
++        }
++    }
++}
++#endif
++
+ /// Parses `YYYY-MM-DD` as a day in the user's calendar.
+ func date(_ s: String) -> Date? {
 --- a/halyard/swift/Sources/HalyardUI/PageView.swift
 +++ b/halyard/swift/Sources/HalyardUI/PageView.swift
 @@ -386,4 +386,26 @@
@@ -293,21 +408,30 @@
 +        let actions = candidates.filter { a in
              !nativeMenus || a.props?["menu"] == nil || a.commandHint()?.role != "create"
          }
-@@ -456,5 +502,5 @@
+@@ -438,5 +484,7 @@
+                         ForEach(g.actions) { a in Button { context.perform(a) } label: { Text(verbatim: a.label) } }
+                     } label: {
+-                        Text(verbatim: menu)
++                        if compactActions, g.actions.allSatisfy({ $0.commandHint()?.role == "create" }) {
++                            Label(menu, systemImage: "plus").labelStyle(.iconOnly)
++                        } else { Text(verbatim: menu) }
+                     }
+                 } else if let a = g.actions.first {
+@@ -456,5 +504,5 @@
                      #else
                      Button { context.perform(a) } label: {
 -                        if phone, a.id.string == "new" {
 +                        if compactActions, a.id.string == "new" || a.commandHint()?.role == "create" {
                              Label(a.label, systemImage: "plus").labelStyle(.iconOnly)
                          } else { Text(verbatim: a.label) }
-@@ -464,5 +510,5 @@
+@@ -464,5 +512,5 @@
                  }
              }
 -            if !context.bulkActions.isEmpty, !phone || context.selecting {
 +            if !context.bulkActions.isEmpty, !compactActions || context.selecting {
                  Button(context.selecting ? s(.done) : s(.select)) {
                      context.selecting.toggle()
-@@ -724,10 +770,8 @@
+@@ -724,10 +772,8 @@
      }
 
 -    @Environment(\.panePresentation) private var pane
@@ -319,7 +443,7 @@
 +        guard let block = node.block,
                let input = FormInput(block), let form = context.resolver?.formOf(block.id),
                context.presentation(form)[input.name] == .hidden else { return true }
-@@ -850,7 +894,5 @@
+@@ -850,7 +896,5 @@
          #endif
          let actions = offered.filter { action in
 -            #if os(macOS)
@@ -329,13 +453,17 @@
          }
 --- a/halyard/swift/Sources/HalyardUI/PhoneTabs.swift
 +++ b/halyard/swift/Sources/HalyardUI/PhoneTabs.swift
-@@ -474,5 +474,12 @@
+@@ -474,5 +474,16 @@
              .id(path)
              .modifier(PhoneRootChrome())
 -            .safeAreaInset(edge: .top, spacing: 0) { library?.menu }
 +            .toolbar {
 +                if let library, tabs.switcher == nil {
-+                    ToolbarItem(placement: .principal) { library.menu }
++                    if #available(iOS 26, *) {
++                        ToolbarItem(placement: .topBarLeading) { library.menu }.sharedBackgroundVisibility(.hidden)
++                    } else {
++                        ToolbarItem(placement: .topBarLeading) { library.menu }
++                    }
 +                }
 +            }
 +            .safeAreaInset(edge: .top, spacing: 0) {
@@ -343,3 +471,30 @@
 +            }
              .environment(\.halyardPhoneRoot, root)
              // The menu marks the entry whose page shows above it.
+--- a/halyard/swift/Sources/HalyardUI/Views.swift
++++ b/halyard/swift/Sources/HalyardUI/Views.swift
+@@ -25,9 +25,14 @@
+         let more = actions.filter { $0.id != primary?.id }
+         #endif
+-        HStack(alignment: .top) {
++        #if os(iOS)
++        let linked = actions.contains { $0.id == "linked:complete" || $0.id == "linked:reopen" || $0.id == "unlink" }
++        #else
++        let linked = false
++        #endif
++        HStack(alignment: linked ? .center : .top) {
+             BlockContent(block: block)
+                 .frame(maxWidth: .infinity, alignment: .leading)
+                 .modifier(PrimaryTap(block: block.id, primary: primary))
+-            if !more.isEmpty || !marks.isEmpty { ActionMenu(actions: more, subject: block.id, marks: marks) }
++            if !linked || !marks.isEmpty, !more.isEmpty || !marks.isEmpty { ActionMenu(actions: more, subject: block.id, marks: marks) }
+             if block.id == "body", let primary, primary.id == "body" {
+                 Button { context.perform(primary, subject: block.id) } label: {
+@@ -40,4 +45,7 @@
+         }
+         #if os(iOS)
++        .accessibilityActions {
++            if linked { ActionButtons(actions: more, subject: block.id) }
++        }
+         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+             if let deletion {

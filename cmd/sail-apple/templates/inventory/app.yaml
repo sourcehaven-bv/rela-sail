@@ -10,7 +10,7 @@ spaces:
     home: {list: inventory}
     navigation:
       - {label: Inventory, list: inventory}
-      - {label: Warranties, calendar: schedule}
+      - {label: Warranties, weight: main, icon: calendar, calendar: schedule}
 lists:
   inventory:
     title: Inventory

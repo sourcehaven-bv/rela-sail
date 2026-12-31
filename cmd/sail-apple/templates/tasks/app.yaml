@@ -11,7 +11,7 @@ spaces:
     navigation:
       - {label: Tasks, list: tasks}
       - {label: Board, kanban: board}
-      - {label: Projects, list: projects}
+      - {label: Projects, weight: main, icon: folder, list: projects}
       - {label: Due dates, calendar: deadlines}
       - {label: Timeline, gantt: plan}
 lists:

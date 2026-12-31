@@ -10,7 +10,7 @@ spaces:
     home: {list: recipes}
     navigation:
       - {label: Recipes, list: recipes}
-      - {label: Cookbook, kanban: cookbook}
+      - {label: Cookbook, weight: main, icon: kanban, kanban: cookbook}
 lists:
   recipes:
     title: Recipes

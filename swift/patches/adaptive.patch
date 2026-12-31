@@ -518,3 +518,41 @@
 +        }
          .swipeActions(edge: .trailing, allowsFullSwipe: false) {
              if let deletion {
+--- a/halyard/swift/Sources/HalyardUI/HalyardApp.swift
++++ b/halyard/swift/Sources/HalyardUI/HalyardApp.swift
+@@ -216,4 +216,13 @@
+     }
+
++    private func connectionFailure(_ client: HalyardClient) -> some View {
++        ContentUnavailableView {
++            Label(s(.cannotReach), systemImage: "wifi.exclamationmark")
++        } actions: {
++            Button(s(.tryAgain)) { Task { await load(client) } }
++            if let settings { Button(s(.settings), action: settings) }
++        }
++    }
++
+     @ViewBuilder
+     private func split(_ host: Host, _ client: HalyardClient) -> some View {
+@@ -240,10 +249,5 @@
+                     .onChange(of: navigator.regions) { trailingHidden = false }
+             } else if failed {
+-                ContentUnavailableView {
+-                    Label(s(.cannotReach), systemImage: "wifi.exclamationmark")
+-                } actions: {
+-                    Button(s(.tryAgain)) { Task { await load(client) } }
+-                    if let settings { Button(s(.settings), action: settings) }
+-                }
++                connectionFailure(client)
+             } else {
+                 LoadingPlaceholder()
+@@ -265,5 +269,8 @@
+     private func layout(_ host: Host, _ client: HalyardClient) -> some View {
+         #if os(iOS)
+-        if #available(iOS 18, *), UIDevice.current.userInterfaceIdiom == .phone, !navigator.stack.isEmpty {
++        // Before the shell arrives a collapsed split view would show an empty sidebar.
++        if UIDevice.current.userInterfaceIdiom == .phone, navigator.stack.isEmpty {
++            if failed { connectionFailure(client) } else { LoadingPlaceholder() }
++        } else if #available(iOS 18, *), UIDevice.current.userInterfaceIdiom == .phone {
+             let tabs = phoneTabs
+             Group {

@@ -21,7 +21,7 @@ struct ReadingList: View {
     }
 
     var body: some View {
-        List(selection: Binding(get: { picked }, set: choose)) {
+        List(selection: Binding(get: { picked }, set: { id in choose(id) })) {
             ForEach(groups) { group in
                 if let m = group.markup {
                     Section {

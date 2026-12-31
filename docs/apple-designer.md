@@ -76,3 +76,23 @@ Choose **Suggest** and inspect the proposed additions, label changes and removal
 - **App structure** uses a structured batch for adding or removing entities. Matching declarations can be skipped. Conflicting definitions must pass rela validation. Removals are highlighted and must name the item.
 
 The assistant uses the current draft and the new request. Its history stays in the editor and is not sent as a full transcript. It uses the on-device model, with the text you enter and schema metadata, never record contents. When a field type is unclear it can ask for more samples and use a majority. The field routing heuristics are English-specific and may miss indirect wording. Use explicit keys and verbs such as add, relabel or remove. Always check the preview for missing or extra changes. Manual editing remains available without the model.
+
+## Evaluating Apple Intelligence
+
+Run `scripts/check-design-assistant` on a Mac with Xcode 26 or newer and the on-device model available. The experiment uses disposable documents. The model sees the request, schema keys and types, and correction feedback. Sail keeps records out of the prompt. The model proposes structured operations, never raw config files. The same Go builder validates manual and generated changes through rela. A rejected proposal gets up to two corrections. A valid proposal still needs human review for intent.
+
+The harness first exercises a scripted correction without model inference. It then asks the model to create a library, add effort to Tasks, and remove a field and entity from a sample library. Each successful trial reopens the document, checks selected properties against the request and prints the operations for review. These checks are a smoke test. Inspect the operations for omissions and unrelated edits.
+
+The initial Mac run passed the scripted repair in two attempts. Foundation Models reported `modelNotReady` throughout the three live cases. This run gives no estimate of model quality.
+
+On 29 December 2026 the Mac reported the on-device model available. In one live run, the library opened with the requested types and status choices but used `author_text` and `published_date` instead of `author` and `published`. Adding effort to Tasks still failed after the correction loop because the proposal tried to create the existing task entity. Removing genre and writer passed on the first attempt and the reopened document retained book. Only the removal case passed the exact checks. The scripted repair is a separate test.
+
+See the [controlled comparison of four generation approaches](apple-designer-benchmark.md) for the repeated on-device benchmark.
+
+The [wizard and voting follow-up](apple-designer-wizard.md) compares six approaches, including duplicate handling and staged generation.
+
+The [focused prompt comparison](apple-designer-prompts.md) reruns the three wizard variants with examples and shorter excerpts.
+
+The [mixed-edit experiment](apple-designer-mixed.md) compares relabeling and adding fields in one request.
+
+See the [local fine-tuning pilot](apple-designer-tuning.md) for a comparison of direct schema edits in compact JSON and one operation per line, alongside the Apple assistant.

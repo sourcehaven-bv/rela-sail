@@ -1,0 +1,49 @@
+round,scenario,flow,success,exact,complete,reopened,matched,seconds,calls,corrections,output_bytes,missing_or_wrong,unexpected,rejected
+1,create,structured,1,1,1,1,1,8.809,1,0,411,,,0
+1,create,flat,0,0,0,0,0,6.187,3,2,423,book book.author book.published book.status book.title,,3
+1,create,single,0,0,0,1,0,8.872,4,2,432,book.author book.published book.status,,3
+1,create,pair,0,0,0,1,0,27.186,7,5,1488,,status status.title,9
+1,extend,flat,0,0,0,0,0,4.371,3,2,155,task.effort,,3
+1,extend,single,0,0,0,0,0,7.549,3,2,349,task.effort,,3
+1,extend,pair,0,0,0,0,0,9.13,3,2,639,task.effort,,6
+1,extend,structured,0,0,0,0,0,5.515,3,2,306,task.effort,,3
+1,remove,single,0,0,0,1,1,11.932,5,2,579,,,3
+1,remove,pair,1,1,1,1,1,3.797,1,0,214,,,0
+1,remove,structured,1,1,1,1,1,2.878,1,0,200,,,0
+1,remove,flat,0,0,0,0,0,5.0,3,2,273,book.genre writer writer.title,,3
+1,mixed,pair,0,0,1,1,0,14.549,3,2,622,book.signed writer.born,born born.title signed signed.title,3
+1,mixed,structured,0,0,0,0,0,17.761,3,2,865,book.genre book.signed writer.born,,3
+1,mixed,flat,0,0,0,0,0,7.93,3,2,345,book.genre book.signed writer.born,,3
+1,mixed,single,0,0,0,1,0,13.779,4,2,439,book.signed writer.born,,3
+2,extend,flat,0,0,0,0,0,3.881,3,2,155,task.effort,,3
+2,extend,single,0,0,0,0,0,6.936,3,2,350,task.effort,,3
+2,extend,pair,0,0,0,0,0,8.744,3,2,444,task.effort,,4
+2,extend,structured,0,0,0,0,0,8.021,3,2,306,task.effort,,3
+2,remove,single,0,0,0,1,1,13.233,5,2,579,,,3
+2,remove,pair,1,1,1,1,1,4.263,1,0,214,,,0
+2,remove,structured,1,1,1,1,1,3.784,1,0,200,,,0
+2,remove,flat,0,0,0,0,0,5.861,3,2,206,book.genre writer writer.title,,3
+2,mixed,pair,0,0,0,1,0,18.376,5,4,1063,book.signed writer.born,signed signed.title,8
+2,mixed,structured,1,0,1,1,1,4.321,1,0,298,,,0
+2,mixed,flat,0,0,0,0,0,8.376,3,2,330,book.genre book.signed writer.born,,3
+2,mixed,single,0,0,0,1,0,10.766,4,2,439,book.signed writer.born,,3
+2,create,structured,1,1,1,1,1,4.9,1,0,411,,,0
+2,create,flat,0,0,0,0,0,7.02,3,2,427,book book.author book.published book.status book.title,,3
+2,create,single,0,0,0,1,0,9.736,4,2,432,book.author book.published book.status,,3
+2,create,pair,0,0,1,1,0,3.715,1,0,206,book.published book.status,,0
+3,remove,single,0,0,0,1,1,12.726,5,2,579,,,3
+3,remove,pair,1,1,1,1,1,3.552,1,0,214,,,0
+3,remove,structured,1,1,1,1,1,3.257,1,0,200,,,0
+3,remove,flat,1,1,1,1,1,6.527,3,2,204,,,2
+3,mixed,pair,0,0,0,1,0,23.605,6,5,1248,book.signed writer.born,signed signed.title,10
+3,mixed,structured,0,0,0,0,0,12.657,3,2,865,book.genre book.signed writer.born,,3
+3,mixed,flat,0,0,0,0,0,6.176,3,2,332,book.genre book.signed writer.born,,3
+3,mixed,single,0,0,0,1,0,9.058,4,2,439,book.signed writer.born,,3
+3,create,structured,1,1,1,1,1,5.667,1,0,411,,,0
+3,create,flat,0,0,0,0,0,6.69,3,2,422,book book.author book.published book.status book.title,,3
+3,create,single,0,0,0,1,0,8.546,4,2,432,book.author book.published book.status,,3
+3,create,pair,0,0,0,1,0,24.303,7,4,1528,,author author.title published published.title status status.title,7
+3,extend,flat,0,0,0,0,0,3.652,3,2,130,task.effort,,3
+3,extend,single,0,0,0,0,0,7.044,3,2,351,task.effort,,3
+3,extend,pair,0,0,1,1,0,8.419,3,2,439,,effort effort.title,2
+3,extend,structured,0,0,0,0,0,6.19,3,2,306,task.effort,,3

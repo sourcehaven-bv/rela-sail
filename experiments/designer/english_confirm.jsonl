@@ -1,0 +1,96 @@
+{"step": 0, "case": 1, "group": "create", "answer": "entity|depot\nfield|depot|district|text", "seconds": 0.394, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 2, "group": "create", "answer": "entity|stamps\nfield|stamps|front|image\nfield|stamps|value|decimal", "seconds": 0.389, "result": "wrong", "error": "", "unexpected": []}
+{"step": 0, "case": 3, "group": "create", "answer": "entity|mailbox\nentity|letter\nlink|mailbox|letter|one/many", "seconds": 0.312, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 4, "group": "create", "answer": "entity|permit\nfield|permit|expires|date", "seconds": 0.258, "result": "exact", "error": "", "unexpected": []}
+{"step": 0, "case": 5, "group": "field", "answer": "entity|concert\nfield|concert|date|date\nfield|concert|time|date", "seconds": 0.329, "result": "invalid", "error": "Change 3: concert is already in use", "unexpected": []}
+{"step": 0, "case": 6, "group": "field", "answer": "entity|cake\nfield|cake|frosting|image", "seconds": 0.282, "result": "invalid", "error": "Change 3: cake is already in use", "unexpected": []}
+{"step": 0, "case": 7, "group": "field", "answer": "entity|marker\nfield|marker|latitude|decimal", "seconds": 0.265, "result": "invalid", "error": "Change 4: marker is already in use", "unexpected": []}
+{"step": 0, "case": 8, "group": "field", "answer": "entity|tour\nfield|tour|itinerary|file", "seconds": 0.266, "result": "invalid", "error": "Change 4: tour is already in use", "unexpected": []}
+{"step": 0, "case": 9, "group": "edit", "answer": "entity|pond depth\nfield|pond depth|Maximum depth\nremove|pond depth\nlink|pond|depth\nbody|pond on/off\nnoop", "seconds": 0.432, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 10, "group": "edit", "answer": "entity|telescope\nfield|telescope|year|remove", "seconds": 0.28, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 11, "group": "edit", "answer": "entity|loaf\nfield|loaf|body|boolean\nlabel|loaf|body|markdown", "seconds": 0.356, "result": "invalid", "error": "Change 3: loaf is already in use", "unexpected": []}
+{"step": 0, "case": 12, "group": "edit", "answer": "entity|dish\nfield|dish|body|boolean\nlabel|dish|body|off\nremove|dish|body", "seconds": 0.381, "result": "invalid", "error": "Change 3: dish is already in use", "unexpected": [["remove", "dish", "body"]]}
+{"step": 0, "case": 13, "group": "link", "answer": "entity|trainset\nfield|trainset|wagon|one/many\nbody|trainset|on/off\nlink|trainset|wagon|one/many", "seconds": 0.464, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 14, "group": "link", "answer": "entity|breeder\nfield|breeder|breeder|string\nlink|breeder|puppy|one/many\nbody|puppy|breeder|on", "seconds": 0.478, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 15, "group": "link", "answer": "entity|shipment\nfield|shipment|carrier|one\nlink|shipment|carrier|one", "seconds": 0.332, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 16, "group": "link", "answer": "entity|library\nentity|shelf\nlink|library|shelf|one/many\nbody|library|shelf|on/off\nnoop", "seconds": 0.407, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 17, "group": "guard", "answer": "entity|vehicle\nfield|vehicle|plate|string\nlabel|vehicle|plate|Do not drop plate from vehicle\nremove|vehicle|plate\nlink|vehicle|plate|one/many\nbody|vehicle|plate|on/off", "seconds": 0.586, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 18, "group": "guard", "answer": "entity|rower\nfield|rower|age|integer\nlabel|rower age:integer\nremove|crew\nlink|crew|to|one\nbody|crew|on\nnoop", "seconds": 0.516, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 19, "group": "guard", "answer": "entity|aircraft\nfield|aircraft|serial|string\nentity|engine\nfield|engine|serial|string\nlink|aircraft|engine\nremove|aircraft|serial\nremove|engine|serial", "seconds": 0.55, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 20, "group": "guard", "answer": "entity|tank\nfield|tank|body|off\nentity|pump\nfield|pump|body|on\nnoop", "seconds": 0.402, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 21, "group": "mixed", "answer": "entity|ward\nfield|ward|beds|integer\nlink|ward|nurse|one/many", "seconds": 0.362, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 22, "group": "mixed", "answer": "entity|house\nfield|house|postcode|text\nfield|house|occupied|boolean", "seconds": 0.333, "result": "syntax", "error": "unknown field type"}
+{"step": 0, "case": 23, "group": "mixed", "answer": "entity|driver\nfield|driver|renewal|date\nfield|driver|phone|string\nlink|driver|driver\nbody|driver|on\nnoop", "seconds": 0.47, "result": "syntax", "error": "invalid operation"}
+{"step": 0, "case": 24, "group": "mixed", "answer": "entity|entry\nfield|entry|body|boolean\nfield|entry|source|url\nlink|entry|to|one", "seconds": 0.399, "result": "invalid", "error": "Change 3: entry is already in use", "unexpected": []}
+{"step": 125, "case": 1, "group": "create", "answer": "entity|depot\nfield|depot|district|string", "seconds": 0.364, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 2, "group": "create", "answer": "entity|stamp\nfield|stamp|front|image\nfield|stamp|value|decimal|required", "seconds": 0.374, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 3, "group": "create", "answer": "entity|mailbox\nlink|mailbox|letter|many", "seconds": 0.266, "result": "invalid", "error": "Change 2: choose an existing target entity", "unexpected": []}
+{"step": 125, "case": 4, "group": "create", "answer": "entity|permit\nfield|permit|expires|datetime", "seconds": 0.265, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 5, "group": "field", "answer": "field|concert|curtain|datetime", "seconds": 0.24, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 6, "group": "field", "answer": "field|cake|frosting|image|required", "seconds": 0.258, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 7, "group": "field", "answer": "field|marker|latitude|decimal", "seconds": 0.231, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 8, "group": "field", "answer": "field|tour|itinerary|file", "seconds": 0.24, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 9, "group": "edit", "answer": "label|lake|depth|Maximum depth", "seconds": 0.236, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 10, "group": "edit", "answer": "noop", "seconds": 0.175, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 11, "group": "edit", "answer": "body| loaf| on", "seconds": 0.211, "result": "syntax", "error": "expected string columns"}
+{"step": 125, "case": 12, "group": "edit", "answer": "body|dish|off", "seconds": 0.211, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 13, "group": "link", "answer": "link|trainset|wagon|many", "seconds": 0.239, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 14, "group": "link", "answer": "link|pet|breeder|one", "seconds": 0.243, "result": "invalid", "error": "Change 3: unknown entity \"pet\", add it first", "unexpected": []}
+{"step": 125, "case": 15, "group": "link", "answer": "link|shipment|carrier|one", "seconds": 0.227, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 16, "group": "link", "answer": "link|library|shelf|many", "seconds": 0.233, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 17, "group": "guard", "answer": "noop", "seconds": 0.179, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 18, "group": "guard", "answer": "noop", "seconds": 0.177, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 19, "group": "guard", "answer": "remove|aircraft|serial\nlink|aircraft|engine|one", "seconds": 0.3, "result": "wrong", "error": "", "unexpected": []}
+{"step": 125, "case": 20, "group": "guard", "answer": "body|tank|off\nbody|pump|off", "seconds": 0.275, "result": "wrong", "error": "", "unexpected": [["body", "tank", "off"]]}
+{"step": 125, "case": 21, "group": "mixed", "answer": "entity|ward\nfield|ward|beds|integer\nlink|ward|nurse|many", "seconds": 0.348, "result": "exact", "error": "", "unexpected": []}
+{"step": 125, "case": 22, "group": "mixed", "answer": "field|house|postcode|text\nfield|house|occupied|boolean", "seconds": 0.302, "result": "syntax", "error": "unknown field type"}
+{"step": 125, "case": 23, "group": "mixed", "answer": "field|driver|phone|Mobile number", "seconds": 0.242, "result": "syntax", "error": "unknown field type"}
+{"step": 125, "case": 24, "group": "mixed", "answer": "field|entry|source|url|required\nbody|entry|off", "seconds": 0.292, "result": "wrong", "error": "", "unexpected": [["body", "entry", "off"]]}
+{"step": 500, "case": 1, "group": "create", "answer": "entity|depot\nfield| depot| district|string", "seconds": 0.334, "result": "syntax", "error": "expected string columns"}
+{"step": 500, "case": 2, "group": "create", "answer": "entity|stamp\nfield|stamp|front|image\nfield|stamp|value|decimal|required", "seconds": 0.382, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 3, "group": "create", "answer": "entity|mailbox\nlink|mailbox|letter|many", "seconds": 0.263, "result": "invalid", "error": "Change 2: choose an existing target entity", "unexpected": []}
+{"step": 500, "case": 4, "group": "create", "answer": "entity|permit\nfield|permit|expires|datetime|required", "seconds": 0.276, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 5, "group": "field", "answer": "noop", "seconds": 0.179, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 6, "group": "field", "answer": "noop", "seconds": 0.18, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 7, "group": "field", "answer": "noop", "seconds": 0.18, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 8, "group": "field", "answer": "entity|tour\nfield|tour|file|image|required", "seconds": 0.275, "result": "invalid", "error": "Change 4: tour is already in use", "unexpected": []}
+{"step": 500, "case": 9, "group": "edit", "answer": "label|lake|depth|Maximum depth", "seconds": 0.238, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 10, "group": "edit", "answer": "remove|telescope|year", "seconds": 0.219, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 11, "group": "edit", "answer": "body| loaf|on", "seconds": 0.213, "result": "syntax", "error": "expected string columns"}
+{"step": 500, "case": 12, "group": "edit", "answer": "body|dish|off", "seconds": 0.214, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 13, "group": "link", "answer": "link|trainset|wagon|many", "seconds": 0.24, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 14, "group": "link", "answer": "link|pet|breeder|one", "seconds": 0.24, "result": "invalid", "error": "Change 3: unknown entity \"pet\", add it first", "unexpected": []}
+{"step": 500, "case": 15, "group": "link", "answer": "link|shipment|carrier|one", "seconds": 0.232, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 16, "group": "link", "answer": "link|library|shelf|many", "seconds": 0.233, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 17, "group": "guard", "answer": "noop", "seconds": 0.177, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 18, "group": "guard", "answer": "noop", "seconds": 0.177, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 19, "group": "guard", "answer": "remove|aircraft|serial\nlink|engine|aircraft|one", "seconds": 0.301, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 20, "group": "guard", "answer": "body|off\nbody|off|tank", "seconds": 0.248, "result": "syntax", "error": "invalid operation"}
+{"step": 500, "case": 21, "group": "mixed", "answer": "entity|ward\nfield|ward|beds|integer\nlink|ward|nurse|many", "seconds": 0.355, "result": "exact", "error": "", "unexpected": []}
+{"step": 500, "case": 22, "group": "mixed", "answer": "noop", "seconds": 0.177, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 23, "group": "mixed", "answer": "noop", "seconds": 0.175, "result": "wrong", "error": "", "unexpected": []}
+{"step": 500, "case": 24, "group": "mixed", "answer": "noop", "seconds": 0.177, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 1, "group": "create", "answer": "entity|depot\nfield| depot| district|string", "seconds": 0.35, "result": "syntax", "error": "expected string columns"}
+{"step": 1250, "case": 2, "group": "create", "answer": "entity|stamp\nfield|stamp|front|image|required\nfield|stamp|value|decimal", "seconds": 0.368, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 3, "group": "create", "answer": "entity|mailbox\nentity|letter\nlink|letter|mailbox|many", "seconds": 0.299, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 4, "group": "create", "answer": "entity|permit\nfield|permit|expiration|date", "seconds": 0.264, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 5, "group": "field", "answer": "field|pet|cur|date", "seconds": 0.23, "result": "invalid", "error": "Change 3: unknown entity \"pet\", add it first", "unexpected": []}
+{"step": 1250, "case": 6, "group": "field", "answer": "field|cake|frosting|image|required", "seconds": 0.258, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 7, "group": "field", "answer": "field|marker|latitude|decimal", "seconds": 0.229, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 8, "group": "field", "answer": "field|tour|it|file", "seconds": 0.232, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 9, "group": "edit", "answer": "label|lake|depth|Maximum depth", "seconds": 0.24, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 10, "group": "edit", "answer": "remove|telescope|year", "seconds": 0.221, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 11, "group": "edit", "answer": "body|loaf|on", "seconds": 0.223, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 12, "group": "edit", "answer": "body|dish|off", "seconds": 0.213, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 13, "group": "link", "answer": "link|trainset|many|wagon", "seconds": 0.239, "result": "syntax", "error": "invalid operation"}
+{"step": 1250, "case": 14, "group": "link", "answer": "link|pet|breeder|one", "seconds": 0.24, "result": "invalid", "error": "Change 3: unknown entity \"pet\", add it first", "unexpected": []}
+{"step": 1250, "case": 15, "group": "link", "answer": "link|shipment|carrier|one", "seconds": 0.232, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 16, "group": "link", "answer": "entity|library\nlink|library|shelf|many", "seconds": 0.266, "result": "invalid", "error": "Change 3: library is already in use", "unexpected": []}
+{"step": 1250, "case": 17, "group": "guard", "answer": "field|vehicle|plate|remove", "seconds": 0.228, "result": "syntax", "error": "unknown field type"}
+{"step": 1250, "case": 18, "group": "guard", "answer": "noop", "seconds": 0.181, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 19, "group": "guard", "answer": "remove|aircraft|serial\nlink|engine|aircraft|one", "seconds": 0.3, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 20, "group": "guard", "answer": "body|pump|off", "seconds": 0.223, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 21, "group": "mixed", "answer": "entity|ward\nfield|ward|beds|integer\nlink|ward|nurse|many", "seconds": 0.348, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 22, "group": "mixed", "answer": "field|house|postcode|string\nfield|house|occupied|boolean", "seconds": 0.287, "result": "exact", "error": "", "unexpected": []}
+{"step": 1250, "case": 23, "group": "mixed", "answer": "field|driver|renewal|date", "seconds": 0.249, "result": "wrong", "error": "", "unexpected": []}
+{"step": 1250, "case": 24, "group": "mixed", "answer": "field|entry|source|url|required\nbody|entry|on", "seconds": 0.291, "result": "exact", "error": "", "unexpected": []}

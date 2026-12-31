@@ -1,0 +1,72 @@
+{"case": 1, "seconds": 4.787, "edits": [["entity", "orchard"]]}
+{"case": 2, "seconds": 1.953, "edits": [["entity", "vineyard"]]}
+{"case": 3, "seconds": 2.774, "edits": [["entity", "parcel"], ["field", "parcel", "tracking", "string"]]}
+{"case": 4, "seconds": 3.859, "edits": [["entity", "hike"], ["field", "hike", "distance", "decimal"], ["field", "hike", "summit", "image"]]}
+{"case": 5, "seconds": 47.474, "edits": [], "failure": "load metamodel: entity exhibition: property \"type\" is reserved and cannot be used"}
+{"case": 6, "seconds": 2.318, "edits": [["entity", "journal"]]}
+{"case": 7, "seconds": 2.864, "edits": [["entity", "studio"], ["entity", "instrument"]]}
+{"case": 8, "seconds": 3.958, "edits": [["entity", "voyage"], ["field", "voyage", "sailing", "date"], ["field", "voyage", "manifest", "file"]]}
+{"case": 9, "seconds": 1.397, "edits": [["field", "seed", "variety", "string"]]}
+{"case": 10, "seconds": 0.13, "failure": "No changes found. Name a field to relabel or remove, or ask to add one.", "edits": []}
+{"case": 11, "seconds": 0.134, "edits": [], "failure": "No changes found. Name a field to relabel or remove, or ask to add one."}
+{"case": 12, "seconds": 2.924, "edits": [["field", "artwork", "picture", "image"]]}
+{"case": 13, "seconds": 1.261, "edits": [["field", "workshop", "starts", "date"]]}
+{"case": 14, "seconds": 0.129, "failure": "No changes found. Name a field to relabel or remove, or ask to add one.", "edits": []}
+{"case": 15, "seconds": 0.126, "edits": [], "failure": "No changes found. Name a field to relabel or remove, or ask to add one."}
+{"case": 16, "seconds": 1.226, "edits": [["field", "episode", "transcript", "markdown"]]}
+{"case": 17, "seconds": 1.376, "edits": [["label", "plant", "soil", "Growing medium"]]}
+{"case": 18, "seconds": 1.455, "edits": [["label", "grant", "amount", "Award value"]]}
+{"case": 19, "seconds": 1.53, "edits": [["remove", "clinic", "fax"]]}
+{"case": 20, "seconds": 4.19, "failure": "Removal was not requested.", "edits": []}
+{"case": 21, "seconds": 0.256, "edits": [["body", "stop", "off"]]}
+{"case": 22, "seconds": 0.261, "edits": [["body", "poem", "on"]]}
+{"case": 23, "seconds": 1.461, "edits": [["label", "cabin", "beds", "Sleeping places"]]}
+{"case": 24, "seconds": 2.306, "edits": [["remove", "guest", "nickname"]]}
+{"case": 25, "seconds": 0.123, "failure": "No changes found. Name a field to relabel or remove, or ask to add one.", "edits": []}
+{"case": 26, "seconds": 0.296, "edits": [["link", "batch", "factory", "one"]]}
+{"case": 27, "seconds": 1.466, "edits": [["link", "river", "basin", "one"]]}
+{"case": 28, "seconds": 1.419, "edits": [["link", "deck", "slide", "many"]]}
+{"case": 29, "seconds": 1.445, "edits": [["link", "article", "newspaper", "one"]]}
+{"case": 30, "seconds": 1.424, "edits": [["link", "castle", "tower", "many"]]}
+{"case": 31, "seconds": 0.243, "edits": [["link", "crop", "farm", "one"]]}
+{"case": 32, "seconds": 0.244, "edits": [["link", "lab", "sample", "many"]]}
+{"case": 33, "seconds": 1.271, "edits": [], "failure": "No changes found. Name a field to relabel or remove, or ask to add one."}
+{"case": 34, "seconds": 1.401, "failure": "No changes found. Name a field to relabel or remove, or ask to add one.", "edits": []}
+{"case": 35, "seconds": 1.704, "failure": "No changes found. Name a field to relabel or remove, or ask to add one.", "edits": []}
+{"case": 36, "seconds": 0.129, "edits": [], "failure": "No changes found. Name a field to relabel or remove, or ask to add one."}
+{"case": 37, "seconds": 7.536, "edits": [["field", "trail", "url", "string"], ["field", "trail", "map", "url"]]}
+{"case": 38, "seconds": 3.71, "edits": [["remove", "coach", "lockers"], ["remove", "gym", "lockers"]]}
+{"case": 39, "seconds": 1.7, "edits": [["field", "lease", "renewal", "date"]]}
+{"case": 40, "seconds": 0.235, "edits": [["body", "poll", "off"]]}
+{"case": 41, "seconds": 0.127, "edits": [], "failure": "Name two existing entities, for example \u201cLink each book to one author\u201d. Add missing entities first."}
+{"case": 42, "seconds": 1.543, "edits": [["field", "pupil", "interests", "tags"], ["field", "pupil", "year", "integer", "required"]]}
+{"case": 43, "seconds": 1.798, "edits": [["label", "festival", "fee", "Entry price"]]}
+{"case": 44, "seconds": 2.852, "edits": [["field", "bus", "seats", "integer"], ["field", "train", "express", "boolean"]]}
+{"case": 45, "seconds": 1.207, "edits": [["body", "chapter", "on"], ["remove", "novel", "draft"]]}
+{"case": 46, "seconds": 3.184, "edits": [], "failure": "Return only the requested keys. Exclude type words such as date and integer."}
+{"case": 47, "seconds": 2.377, "edits": [["field", "ranger", "patrol", "datetime", "required"], ["field", "ranger", "ranger", "datetime", "required"]]}
+{"case": 48, "seconds": 2.577, "edits": [["label", "apiary", "location", "Main address"], ["label", "hive", "location", "Hive site"]]}
+{"case": 49, "seconds": 2.074, "edits": [["entity", "depot"]]}
+{"case": 50, "seconds": 3.981, "edits": [["entity", "stamp"], ["field", "stamp", "front", "image"], ["field", "stamp", "value", "decimal"]]}
+{"case": 51, "seconds": 3.755, "edits": [["entity", "mailbox"], ["entity", "letter"], ["link", "mailbox", "letter", "many"]]}
+{"case": 52, "seconds": 4.199, "edits": [["entity", "permit"], ["field", "permit", "expires", "date"]]}
+{"case": 53, "seconds": 0.202, "failure": "No changes found. Name a field to relabel or remove, or ask to add one.", "edits": []}
+{"case": 54, "seconds": 3.036, "failure": "Return only the requested keys. Exclude type words such as date and integer.", "edits": []}
+{"case": 55, "seconds": 0.129, "edits": [], "failure": "No changes found. Name a field to relabel or remove, or ask to add one."}
+{"case": 56, "seconds": 0.227, "edits": [["field", "tour", "itinerary", "file"]]}
+{"case": 57, "seconds": 1.346, "edits": [["label", "lake", "depth", "Maximum depth"]]}
+{"case": 58, "seconds": 1.14, "edits": [["remove", "telescope", "year"]]}
+{"case": 59, "seconds": 0.316, "edits": [["body", "loaf", "on"]]}
+{"case": 60, "seconds": 0.22, "edits": [["body", "dish", "off"]]}
+{"case": 61, "seconds": 0.252, "edits": [["link", "trainset", "wagon", "many"]]}
+{"case": 62, "seconds": 0.131, "failure": "No changes found. Name a field to relabel or remove, or ask to add one.", "edits": []}
+{"case": 63, "seconds": 0.123, "edits": [], "failure": "No changes found. Name a field to relabel or remove, or ask to add one."}
+{"case": 64, "seconds": 0.132, "failure": "Name two existing entities, for example \u201cLink each book to one author\u201d. Add missing entities first.", "edits": []}
+{"case": 65, "seconds": 1.146, "edits": [], "failure": "No changes found. Name a field to relabel or remove, or ask to add one."}
+{"case": 66, "seconds": 1.48, "edits": [], "failure": "No changes found. Name a field to relabel or remove, or ask to add one."}
+{"case": 67, "seconds": 3.196, "edits": [["remove", "aircraft", "serial"]]}
+{"case": 68, "seconds": 0.233, "edits": [["body", "pump", "off"]]}
+{"case": 69, "seconds": 0.128, "edits": [], "failure": "Name two existing entities, for example \u201cLink each book to one author\u201d. Add missing entities first."}
+{"case": 70, "seconds": 9.587, "edits": [["field", "house", "postcode", "string"], ["field", "house", "occupied", "enum"]]}
+{"case": 71, "seconds": 1.854, "edits": [["label", "driver", "phone", "Mobile number"]]}
+{"case": 72, "seconds": 6.945, "edits": [["body", "entry", "on"], ["field", "entry", "url", "string", "required"], ["field", "entry", "source", "url", "required"]]}

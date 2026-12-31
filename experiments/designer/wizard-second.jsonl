@@ -1,0 +1,72 @@
+{"case": 1, "seconds": 3.444, "edits": [["entity", "orchard"]]}
+{"case": 2, "seconds": 3.757, "edits": [["entity", "vineyard"], ["field", "vineyard", "acres", "integer"]]}
+{"case": 3, "seconds": 2.651, "edits": [["entity", "parcel"], ["field", "parcel", "tracking", "string"]]}
+{"case": 4, "seconds": 3.637, "edits": [["entity", "hike"], ["field", "hike", "distance", "decimal"], ["field", "hike", "summit", "image"]]}
+{"case": 5, "seconds": 4.117, "edits": [["entity", "exhibition"], ["entity", "gallery"], ["link", "exhibition", "gallery", "one"]]}
+{"case": 6, "seconds": 1.838, "edits": [["entity", "journal"]]}
+{"case": 7, "seconds": 15.02, "edits": [], "failure": "Change 3: use distinct lowercase enum choices separated by commas"}
+{"case": 8, "seconds": 3.564, "edits": [["entity", "voyage"], ["field", "voyage", "sailing", "date"], ["field", "voyage", "manifest", "file"]]}
+{"case": 9, "seconds": 1.079, "edits": [["field", "seed", "variety", "string"]]}
+{"case": 10, "seconds": 0.239, "edits": [["field", "singer", "inbox", "email"]]}
+{"case": 11, "seconds": 0.227, "edits": [["field", "rental", "lease", "file", "required"]]}
+{"case": 12, "seconds": 0.228, "edits": [["field", "artwork", "scan", "image"]]}
+{"case": 13, "seconds": 1.25, "edits": [["field", "workshop", "starts", "datetime"]]}
+{"case": 14, "seconds": 1.132, "edits": [["field", "boat", "insured", "boolean"]]}
+{"case": 15, "seconds": 0.22, "edits": [["field", "race", "duration", "decimal", "required"]]}
+{"case": 16, "seconds": 1.233, "edits": [["field", "episode", "transcript", "markdown"]]}
+{"case": 17, "seconds": 1.202, "edits": [["label", "plant", "soil", "Growing medium"]]}
+{"case": 18, "seconds": 1.233, "edits": [["label", "grant", "amount", "Award value"]]}
+{"case": 19, "seconds": 1.141, "edits": [["remove", "clinic", "fax"]]}
+{"case": 20, "seconds": 2.879, "failure": "Removal was not requested.", "edits": []}
+{"case": 21, "seconds": 0.226, "edits": [["body", "stop", "off"]]}
+{"case": 22, "seconds": 0.212, "edits": [["body", "poem", "on"]]}
+{"case": 23, "seconds": 1.33, "edits": [["label", "cabin", "beds", "Sleeping places"]]}
+{"case": 24, "seconds": 1.271, "edits": [["remove", "guest", "nickname"]]}
+{"case": 25, "seconds": 0.229, "edits": [["link", "wallet", "card", "many"]]}
+{"case": 26, "seconds": 0.236, "edits": [["link", "batch", "factory", "one"]]}
+{"case": 27, "seconds": 1.425, "edits": [["link", "river", "basin", "one"]]}
+{"case": 28, "seconds": 0.355, "edits": [["link", "deck", "slide", "many"]]}
+{"case": 29, "seconds": 0.338, "edits": [["link", "article", "newspaper", "one"]]}
+{"case": 30, "seconds": 1.385, "edits": [["link", "castle", "tower", "many"]]}
+{"case": 31, "seconds": 0.231, "edits": [["link", "crop", "farm", "one"]]}
+{"case": 32, "seconds": 0.225, "edits": [["link", "lab", "sample", "many"]]}
+{"case": 33, "seconds": 0.116, "failure": "No changes requested.", "edits": []}
+{"case": 34, "seconds": 0.112, "edits": [], "failure": "No changes requested."}
+{"case": 35, "seconds": 1.248, "edits": [], "failure": "No changes found. Name a field to relabel or remove, or ask to add one."}
+{"case": 36, "seconds": 0.111, "failure": "No changes requested.", "edits": []}
+{"case": 37, "seconds": 0.239, "edits": [["field", "trail", "map", "url"]]}
+{"case": 38, "seconds": 1.176, "edits": [["remove", "coach", "lockers"]]}
+{"case": 39, "seconds": 0.204, "edits": [["field", "lease", "renewal", "date"]]}
+{"case": 40, "seconds": 0.207, "edits": [["body", "survey", "off"]]}
+{"case": 41, "seconds": 0.114, "edits": [], "failure": "Name two existing entities, for example \u201cLink each book to one author\u201d. Add missing entities first."}
+{"case": 42, "seconds": 1.46, "edits": [["field", "pupil", "interests", "tags"], ["field", "pupil", "year", "integer", "required"]]}
+{"case": 43, "seconds": 1.381, "edits": [["label", "festival", "fee", "Entry price"], ["field", "festival", "tickets", "url"]]}
+{"case": 44, "seconds": 0.281, "edits": [["field", "bus", "seats", "integer"], ["field", "train", "express", "boolean"]]}
+{"case": 45, "seconds": 1.298, "edits": [["body", "chapter", "on"], ["remove", "novel", "draft"]]}
+{"case": 46, "seconds": 0.27, "edits": [["body", "drink", "off"], ["field", "drink", "menu_photo", "image"]]}
+{"case": 47, "seconds": 3.196, "failure": "Return only the requested keys. Exclude type words such as date and integer.", "edits": []}
+{"case": 48, "seconds": 2.219, "edits": [["label", "apiary", "location", "Main address"], ["label", "hive", "location", "Hive site"]]}
+{"case": 49, "seconds": 3.091, "edits": [["entity", "depot"], ["field", "depot", "district", "string"]]}
+{"case": 50, "seconds": 3.434, "edits": [["entity", "stamp"], ["field", "stamp", "front", "image"], ["field", "stamp", "value", "decimal"]]}
+{"case": 51, "seconds": 2.885, "edits": [["entity", "mailbox"], ["entity", "letter"], ["link", "mailbox", "letter", "many"]]}
+{"case": 52, "seconds": 1.989, "edits": [["entity", "permit"], ["field", "permit", "expires", "date"]]}
+{"case": 53, "seconds": 0.224, "edits": [["field", "concert", "curtain", "datetime"]]}
+{"case": 54, "seconds": 0.213, "edits": [["field", "cake", "frosting", "image", "required"]]}
+{"case": 55, "seconds": 1.349, "edits": [["field", "marker", "latitude", "decimal"]]}
+{"case": 56, "seconds": 0.228, "edits": [["field", "tour", "itinerary", "file"]]}
+{"case": 57, "seconds": 1.256, "edits": [["label", "lake", "depth", "Maximum depth"]]}
+{"case": 58, "seconds": 1.187, "edits": [["remove", "telescope", "year"]]}
+{"case": 59, "seconds": 0.222, "edits": [["body", "loaf", "on"]]}
+{"case": 60, "seconds": 0.223, "edits": [["body", "dish", "off"]]}
+{"case": 61, "seconds": 0.23, "edits": [["link", "trainset", "wagon", "many"]]}
+{"case": 62, "seconds": 0.217, "edits": [["link", "puppy", "breeder", "one"]]}
+{"case": 63, "seconds": 0.225, "edits": [["link", "shipment", "carrier", "one"]]}
+{"case": 64, "seconds": 0.117, "edits": [], "failure": "Name two existing entities, for example \u201cLink each book to one author\u201d. Add missing entities first."}
+{"case": 65, "seconds": 0.119, "edits": [], "failure": "No changes requested."}
+{"case": 66, "seconds": 0.114, "failure": "No changes requested.", "edits": []}
+{"case": 67, "seconds": 1.27, "edits": [["remove", "aircraft", "serial"]]}
+{"case": 68, "seconds": 0.231, "edits": [["body", "pump", "off"]]}
+{"case": 69, "seconds": 0.113, "edits": [], "failure": "Name two existing entities, for example \u201cLink each book to one author\u201d. Add missing entities first."}
+{"case": 70, "seconds": 2.361, "edits": [["field", "house", "postcode", "string"], ["field", "house", "occupied", "boolean"]]}
+{"case": 71, "seconds": 1.298, "edits": [["label", "driver", "phone", "Mobile number"], ["field", "driver", "renewal", "date"]]}
+{"case": 72, "seconds": 1.343, "edits": [["body", "entry", "on"], ["field", "entry", "source", "url", "required"]]}

@@ -76,11 +76,11 @@ forms:
     body: true
     fields:
       - {property: title, placeholder: "What needs doing?"}
-      - {property: status, default: todo}
+      - {property: status}
       - {property: start}
       - {property: deadline}
     relations:
-      - {relation: contains, target_type: project, direction: incoming, label: Project, widget: select}
+      - {relation: contains, direction: incoming, label: Project}
 kanbans:
   board:
     title: Board

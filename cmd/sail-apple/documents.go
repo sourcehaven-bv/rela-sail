@@ -34,6 +34,7 @@ type documentCommand struct {
 	Op                 string
 	Path               string
 	Template           string
+	Example, Joining   bool
 	Session            string
 	Request            string
 	Method             string
@@ -187,6 +188,9 @@ func copyDocument(src, dst string) error {
 
 func handleDocument(c documentCommand) (documentReply, error) {
 	var empty documentReply
+	if c.Op == "templates" {
+		return catalog()
+	}
 	if c.Op == "next" {
 		documents.Lock()
 		r := documents.requests[c.Request]
@@ -206,8 +210,6 @@ func handleDocument(c documentCommand) (documentReply, error) {
 		return editorCommand(c)
 	}
 	switch c.Op {
-	case "migrate-personal":
-		return empty, migratePersonal(c.Path, c.Destination)
 	case "sync":
 		session := documents.open[c.Session]
 		if session.project == nil {
@@ -228,7 +230,7 @@ func handleDocument(c documentCommand) (documentReply, error) {
 	case "copy":
 		return empty, copyDocument(c.Path, c.Destination)
 	case "create":
-		return empty, createDocument(c.Path, c.Template)
+		return empty, createStarter(c)
 	case "inspect":
 		info, err := sailversion.Inspect(context.Background(), c.Path)
 		if err != nil {

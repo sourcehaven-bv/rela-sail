@@ -97,7 +97,7 @@
              }
              Spacer()
 +            #if os(iOS)
-+            if actions.contains(where: { $0.id.string.hasPrefix("link:") }) {
++            if actions.contains(where: { $0.props?["relationRole"] == .string("link") }) {
 +                Menu {
 +                    ActionItems(actions: actions) { item.perform($0, subject: m.id) }
 +                } label: { Label(strings(.add), systemImage: "plus").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }
@@ -498,7 +498,7 @@
          #endif
 -        HStack(alignment: .top) {
 +        #if os(iOS)
-+        let linked = actions.contains { $0.id == "linked:complete" || $0.id == "linked:reopen" || $0.id == "unlink" }
++        let linked = actions.contains { ["complete", "reopen", "unlink"].contains($0.props?["relationRole"]?.stringValue ?? "") }
 +        #else
 +        let linked = false
 +        #endif

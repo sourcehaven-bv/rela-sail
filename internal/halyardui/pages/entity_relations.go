@@ -182,7 +182,7 @@ func (ec *entityCtx) edgeActions(pb *pageBuild, sr sectionRel, section, label, p
 			pb.edges[b.ID] = relEdge{sectionRel: sr, target: target}
 		}
 		if len(pb.edges) > 0 && !pb.hasAction(actUnlink) {
-			pb.page.Actions = append(pb.page.Actions, halyard.Action{ID: actUnlink, Props: map[string]any{"icon": "unlink"}, Label: T(ec.in, "Unlink"),
+			pb.page.Actions = append(pb.page.Actions, halyard.Action{ID: actUnlink, Props: map[string]any{"icon": "unlink", "relationRole": "unlink"}, Label: T(ec.in, "Unlink"),
 				Weight: "danger", Confirm: T(ec.in, "Remove this link?"), Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock}})
 		}
 	}
@@ -197,7 +197,7 @@ func (ec *entityCtx) edgeActions(pb *pageBuild, sr sectionRel, section, label, p
 		pb.links = map[string]sectionRel{}
 	}
 	pb.links[section] = sr
-	pb.page.Actions = append(pb.page.Actions, withForm(halyard.Action{ID: actLink + ":" + section, Props: map[string]any{"icon": "plus"}, Label: T(ec.in, "Link"),
+	pb.page.Actions = append(pb.page.Actions, withForm(halyard.Action{ID: actLink + ":" + section, Props: map[string]any{"icon": "plus", "relationRole": "link"}, Label: T(ec.in, "Link"),
 		Kind:  halyard.KindSubmit,
 		Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: section}},
 	}, formInput{Name: "target", Label: label, Type: "relation",

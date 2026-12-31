@@ -46,11 +46,7 @@ private struct SailPreferences: View {
 @main
 struct SailApp: App {
     #if PERSONAL
-    @State private var library = AppLibrary(
-        legacyServer: ServerSettings(keychain: KeychainStore(service: "com.sourcehaven.sail.token"),
-                                     endpoint: SailConnection.endpoint).server,
-        personalExists: FileManager.default.fileExists(atPath: URL.applicationSupportDirectory
-            .appending(path: "Sail/Personal/Personal.rela").path(percentEncoded: false)))
+    @State private var library = AppLibrary()
 
     var body: some Scene {
         #if os(macOS)

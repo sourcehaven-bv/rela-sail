@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/localproject"
+	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/Sourcehaven-BV/rela/pkg/replica"
 )
 
@@ -19,41 +20,6 @@ func openReplica(t *testing.T, path string) documentSession {
 	}
 	t.Cleanup(func() { _ = p.Close() })
 	return documentSession{path: path, project: p}
-}
-
-func TestMigratePersonal(t *testing.T) {
-	dir := t.TempDir()
-	const id = "ABCDEF0123456789ABCDEF0123456789"
-	one := replica.Fields{"title": "Trip", "text": "One", "archive": "yes"}
-	two := replica.Fields{"title": "Trip", "text": "Two", "archive": "yes"}
-	three := replica.Fields{"title": "Trip", "text": "Three", "archive": "yes"}
-	for _, c := range []command{{Op: "open", Path: dir}, {Op: "receive", ID: id, Fields: one, Token: "v1"}, {Op: "save", ID: id, Expected: one, Fields: two}, {Op: "receive", ID: id, Fields: three, Token: "v2"}, {Op: "close"}} {
-		if _, err := run(c); err != nil {
-			t.Fatal(err)
-		}
-	}
-	dest := filepath.Join(dir, "converted")
-	for range 2 {
-		if err := migratePersonal(filepath.Join(dir, "Personal.rela"), dest); err != nil {
-			t.Fatal(err)
-		}
-	}
-	s := openReplica(t, filepath.Join(dest, "App.rela"))
-	result, err := syncGraph(s, syncRequest{Op: "status"})
-	if err != nil || len(result.Conflicts) != 1 {
-		t.Fatalf("%+v %v", result, err)
-	}
-	f := result.Conflicts[0]
-	if f.Local.Fields["body"] != `"Two"` || f.Local.Fields["p:archived"] != "true" || f.Remote.Fields["body"] != `"Three"` {
-		t.Fatal(f)
-	}
-	if _, err = syncGraph(s, syncRequest{Op: "resolve", Shape: result.Shape, Choice: &f, Keys: []string{"body"}}); err != nil {
-		t.Fatal(err)
-	}
-	_, rows, err := graph(s)
-	if err != nil || rows[f.Name].Fields["body"] != `"Three"` {
-		t.Fatal(rows, err)
-	}
 }
 
 func TestReplicaRoundTrip(t *testing.T) {
@@ -110,6 +76,9 @@ func TestReplicaRoundTrip(t *testing.T) {
 		t.Fatal(status, err)
 	}
 	f := status.Conflicts[0]
+	if f.Title != "Test" || f.Labels["p:status"] != "Status" {
+		t.Fatalf("missing conflict metadata: %+v", f)
+	}
 	if _, err = syncGraph(s, syncRequest{Op: "resolve", Shape: shape, Choice: &f, Keys: f.Keys}); err != nil {
 		t.Fatal(err)
 	}
@@ -120,5 +89,23 @@ func TestReplicaRoundTrip(t *testing.T) {
 	_, rows, err = graph(s)
 	if err != nil || len(rows) != 1 {
 		t.Fatal(rows, err)
+	}
+}
+
+func TestConflictPresentation(t *testing.T) {
+	schema := v1.Schema{Entities: map[string]v1.EntityType{"member": {Primary: "callsign", Properties: map[string]v1.PropertyDef{"callsign": {Label: "Radio name"}}}}}
+	local := syncChange{address: address{Type: "member"}, Fields: replica.Fields{"p:callsign": "\"North\""}}
+	deleted := syncChange{address: local.address}
+	link := local
+	link.To = "other"
+	items := []conflict{{Local: local}, {Local: deleted, Remote: local}, {Local: link}}
+	describeRows(items, schema)
+	for _, f := range items[:2] {
+		if f.Title != "North" || f.Labels["p:callsign"] != "Radio name" {
+			t.Fatal(f)
+		}
+	}
+	if items[2].Title != "" || items[2].Labels != nil {
+		t.Fatal("relation borrowed entity metadata")
 	}
 }

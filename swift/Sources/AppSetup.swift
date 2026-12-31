@@ -317,9 +317,9 @@ struct AppSetup: View {
     }
 
     @ViewBuilder private var creationOptions: some View {
-        if case .create(.tasks) = page {
-            setupOption("Include an example project", isOn: $example,
-                        detail: "Explore three linked tasks on the board, calendar and timeline.")
+        if case .create(let template) = page, let option = template.starter?.example,
+           !cloud || pairing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            setupOption(option.label, isOn: $example, detail: option.detail)
         }
         #if SAIL_CLOUD
         setupOption("Sync with iCloud", isOn: $cloud,
@@ -441,14 +441,10 @@ struct AppSetup: View {
                     app.syncEnabled = cloud
                     if cloud && app.cloudZone == nil {
                         let code = pairing.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if code == "PersonalV1" && icon == .notes {
-                            app.cloudZone = code
-                        } else {
-                            guard let zone = code.isEmpty ? app.id : UUID(uuidString: code) else {
-                                throw WorkspaceError(message: "Check the pairing code in App Settings.")
-                            }
-                            app.cloudZone = zone.uuidString
+                        guard let zone = code.isEmpty ? app.id : UUID(uuidString: code) else {
+                            throw WorkspaceError(message: "Check the pairing code in App Settings.")
                         }
+                        app.cloudZone = zone.uuidString
                         guard !library.entries.contains(where: { $0.cloudZone == app.cloudZone }) else {
                             throw WorkspaceError(message: "Another app on this device already uses this code.")
                         }

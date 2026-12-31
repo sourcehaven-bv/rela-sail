@@ -147,7 +147,9 @@ func (e *Editor) scriptPage(p screen, x []string) (*h.Page, error) {
 		p.row("Read a sample record", `local item = rela.get_entity("SAMPLE")
 return item.properties.title`, "")
 		p.row("Show a message", `print("Hello")`, "")
-		p.row("Ask for input", scriptStarter("task"), "")
+		if entities := d.result.options("entity"); len(entities) > 0 {
+			p.row("Ask for input", scriptStarter(entities[0]), "")
+		}
 		p.row("Test limits", "Uses synthetic records. Loops, functions, concatenation and external APIs are unavailable.", "")
 	case "new":
 		p.Title = "New script"

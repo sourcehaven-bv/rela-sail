@@ -58,10 +58,10 @@ final class CloudWorkspace {
     }
 
     #if SAIL_CLOUD
+    private static let containerID = "iCloud.com.sourcehaven.sail"
     private func exchange(_ app: LibraryApp, session: String, zone: CKRecordZone.ID) async throws {
-        let container = CKContainer(identifier: NoteRecord.container)
-        let accountURL = app.legacyNotes == true
-            ? LibraryApp.oldFolder.appending(path: "account") : app.folder.appending(path: "cloud-account")
+        let container = CKContainer(identifier: Self.containerID)
+        let accountURL = app.folder.appending(path: "cloud-account")
         let user = try await container.userRecordID().recordName
         let db = container.privateCloudDatabase
         if FileManager.default.fileExists(atPath: accountURL.path(percentEncoded: false)) {
@@ -69,7 +69,6 @@ final class CloudWorkspace {
                 throw WorkspaceError(message: "Sign in with the original iCloud account to sync this app.")
             }
         } else {
-            guard zone != NoteRecord.zone || app.legacyNotes != true else { throw WorkspaceError(message: "The original iCloud account is unknown.") }
             try user.write(to: accountURL, atomically: true, encoding: .utf8)
         }
         let ready = app.folder.appending(path: "zone-ready")
@@ -125,7 +124,7 @@ final class CloudWorkspace {
     private func pull(_ db: CKDatabase, session: String, zone: CKRecordZone.ID, account: String) async throws {
         var next = cursor
         var latest: [String: SyncRecord] = [:]
-        var verified = cursor != nil || zone == NoteRecord.zone
+        var verified = cursor != nil
         do {
             while true {
                 try Task.checkCancellation()
@@ -154,7 +153,7 @@ final class CloudWorkspace {
             throw error
         }
         try Task.checkCancellation()
-        guard try await CKContainer(identifier: NoteRecord.container).userRecordID().recordName == account else {
+        guard try await CKContainer(identifier: Self.containerID).userRecordID().recordName == account else {
             throw WorkspaceError(message: "Your iCloud account changed. Sync paused.")
         }
         guard verified else { throw WorkspaceError(message: "Waiting for the first device to finish setting up sync.") }
@@ -180,11 +179,11 @@ struct SyncReview: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(choice.local.fields?["p:title"] == nil ? choice.local.id : choice.local.display("p:title")).font(.headline)
+                    Text(choice.title ?? choice.local.id).font(.headline)
                     Text("Choose the value to keep for each change.").foregroundStyle(.secondary)
                 }
                 ForEach(choice.keys, id: \.self) { key in
-                    Section(choice.local.label(key)) {
+                    Section(choice.labels?[key] ?? choice.local.label(key)) {
                         option(key, cloud: false)
                         option(key, cloud: true)
                     }
@@ -230,7 +229,7 @@ struct SyncReview: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Label(cloud ? "iCloud" : "This device", systemImage: cloud ? "icloud" : "internaldrive")
                         .foregroundStyle(.secondary).font(.subheadline)
-                    Text(verbatim: (cloud ? choice.remote : choice.local).display(key)).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: (cloud ? choice.remote : choice.local).display(key, labels: choice.labels)).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(selected ? Color.accentColor : .secondary)

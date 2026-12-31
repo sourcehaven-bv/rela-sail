@@ -71,7 +71,7 @@ contain sensitive values. Only pair projects you trust.
 | Threat | Controls | Remaining risk |
 | --- | --- | --- |
 | Data crosses Apple Accounts. | Bind each app to the initial CloudKit user record name and check before applying changes and uploading. | A sign-out leaves the local document, sync metadata and history on disk. |
-| Cloud data exposure. | Use encrypted Bytes in `rowV2` through [CKRecord.encryptedValues](https://developer.apple.com/documentation/cloudkit/ckrecord/encryptedvalues). Clear legacy fields on rewrite. | IDs and timing remain visible. Untouched legacy records retain old fields. Local data and compromised endpoints remain exposed. |
+| Cloud data exposure. | Use encrypted Bytes in `rowV2` through [CKRecord.encryptedValues](https://developer.apple.com/documentation/cloudkit/ckrecord/encryptedvalues). | IDs and timing remain visible. Local data and compromised endpoints remain exposed. |
 | Stale or malformed changes overwrite edits. | Validate zone, record identity and shape. Use conditional saves and version checks, field merges and conflict review. | Peers can submit bad data. An invalid change can pause sync. Multi-row application is incremental. |
 
 CloudKit is a development preview. Use synthetic data with dedicated
@@ -85,7 +85,7 @@ entitlements do not grant organizational approval for production use.
 | Threat | Controls | Remaining risk |
 | --- | --- | --- |
 | Someone reads the stored token. | Tokens are in the Keychain by server origin and, for new library entries, by app ID. They are not synced. On iOS they are readable only while the device is unlocked. The app shows the token in a secure field. | On macOS the login keychain protects the item, so the iOS unlock rule does not apply. The apps have no lock of their own. |
-| A token goes to a new server. | Each request reads the token of the connected origin. Library entries have separate Keychain services except for the migrated server entry. | Changing an address or hiding an entry can leave a token for the old origin in the Keychain. Clear the token before changing servers. |
+| A token goes to a new server. | Each request reads the token of the connected origin. Library entries have separate Keychain services. | Changing an address or hiding an entry can leave a token for the old origin in the Keychain. Clear the token before changing servers. |
 | A `rela-sail://` link from another app misleads the user. | A link can choose a page, never a server or credentials. The app checks the path and asks before opening it. | The prompt does not show the path. Opening the page discards unsaved changes, which the prompt says. |
 | Data stays on the device. | The network session keeps no cache or cookies. macOS saves a download only where the user chooses. | iOS writes a download to its temporary folder with file protection and shares it. The app does not delete that copy; iOS clears the folder at a time of its choosing. The server address is stored in the app preferences. |
 | A crafted image or response exhausts memory. | Page, image and download responses stop at 8 MiB. Images over 50 million pixels are not decoded. SVG is drawn without scripts or references. | A flaw in Apple's image decoder. Keep the OS up to date. |

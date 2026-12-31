@@ -220,6 +220,9 @@ func TestLinkedCompletion(t *testing.T) {
 		return b
 	}
 	b := build()
+	if a := actionByID(b.Page, completeLinked); a == nil || a.Props["relationRole"] != "complete" {
+		t.Fatal("missing completion role")
+	}
 	tick := halyard.Submit{Action: completeLinked, Subject: "r:items:T-2"}
 	if out := submit(t, t.Context(), b, tick); out.Outcome != halyard.Stored {
 		t.Fatal(out)
@@ -231,7 +234,7 @@ func TestLinkedCompletion(t *testing.T) {
 	if out := submit(t, t.Context(), b, tick); out.Outcome == halyard.Stored {
 		t.Fatal("accepted stale status")
 	}
-	if actionByID(build().Page, reopenLinked) == nil {
+	if a := actionByID(build().Page, reopenLinked); a == nil || a.Props["relationRole"] != "reopen" {
 		t.Fatal("no reopen action")
 	}
 	current.Properties["status"] = "cancelled"

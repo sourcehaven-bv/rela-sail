@@ -229,7 +229,7 @@ struct LibraryWindow: View {
 
     @ViewBuilder private func content(_ app: LibraryApp) -> some View {
         switch app.source {
-        case .personal, .document: DocumentHost(app: app, activeSession: $documentSession)
+        case .document: DocumentHost(app: app, activeSession: $documentSession)
         case .remote:
             if let server = app.endpoint {
                 HalyardApp(server: server, renderers: .components(), token: tokenProvider(app.keychain, server: server),
@@ -477,7 +477,6 @@ struct LibraryWindow: View {
         Task {
             defer { copying = false }
             do {
-                try await app.prepareDocument()
                 let reopen = current?.id == app.id && documentSession != nil
                 defer { if reopen { session = UUID() } }
                 try await closeCurrentDocument(app)
@@ -565,10 +564,9 @@ private struct DocumentHost: View {
             if let activeSession { SyncReview(choice: conflict, workspace: workspace, session: activeSession) }
         }
         .task(id: "\(activeSession ?? "")-\(phase == .active)-\(app.cloudZone ?? "")-\(syncing)") {
-            guard phase == .active, let activeSession, syncing || app.legacyNotes == true else { return }
+            guard phase == .active, let activeSession, syncing else { return }
             while !Task.isCancelled {
                 await workspace.refresh(app, session: activeSession)
-                guard syncing else { return }
                 try? await Task.sleep(for: .seconds(5))
             }
         }
@@ -576,7 +574,6 @@ private struct DocumentHost: View {
             let id = UUID().uuidString.lowercased()
             problem = nil
             do {
-                try await app.prepareDocument()
                 try await DocumentCommand(op: "open", path: app.file.path(percentEncoded: false), session: id).execute()
                 defer { Task.detached { _ = try? DocumentCommand(op: "close", session: id).run() } }
                 try Task.checkCancellation()

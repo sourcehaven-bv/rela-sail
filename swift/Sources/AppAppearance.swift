@@ -2,18 +2,6 @@
 import SwiftUI
 
 extension AppIcon {
-    var defaultAccent: AppAccent {
-        switch self {
-        case .notes: .orange
-        case .tasks: .blue
-        case .recipes: .pink
-        case .inventory: .indigo
-        case .contacts: .green
-        case .document: .teal
-        case .remote: .purple
-        }
-    }
-
     var tint: Color { defaultAccent.color }
 }
 

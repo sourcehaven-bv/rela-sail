@@ -31,7 +31,7 @@ forms:
     body: true
     fields:
       - {property: title, placeholder: Recipe name}
-      - {property: stage, default: try}
+      - {property: stage}
       - {property: servings}
       - {property: minutes}
       - {property: ingredients, widget: textarea, help: Enter one ingredient per line.}

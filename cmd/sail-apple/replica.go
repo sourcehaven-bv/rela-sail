@@ -4,15 +4,19 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/Sourcehaven-BV/rela/pkg/relaapp"
 	"github.com/Sourcehaven-BV/rela/pkg/replica"
 )
@@ -34,12 +38,14 @@ type record struct {
 	Data  syncChange `json:"data"`
 }
 type conflict struct {
-	Name    string     `json:"name"`
-	Token   string     `json:"token"`
-	Version string     `json:"version"`
-	Local   syncChange `json:"local"`
-	Remote  syncChange `json:"remote"`
-	Keys    []string   `json:"keys"`
+	Title   string            `json:"title,omitempty"`
+	Labels  map[string]string `json:"labels,omitempty"`
+	Name    string            `json:"name"`
+	Token   string            `json:"token"`
+	Version string            `json:"version"`
+	Local   syncChange        `json:"local"`
+	Remote  syncChange        `json:"remote"`
+	Keys    []string          `json:"keys"`
 }
 type syncRequest struct {
 	Op       string
@@ -70,11 +76,12 @@ type localRow struct {
 }
 
 func (a address) name() string {
-	// Keep the original CloudKit address for imported PersonalV1 records.
-	if a.Type == "note" && a.To == "" && strings.HasPrefix(a.ID, "NOT-") && validID.MatchString(a.ID[4:]) {
-		return a.ID[4:]
-	}
 	return fingerprint(replica.Fields{"id": a.ID, "type": a.Type, "to": a.To})
+}
+
+func fingerprint(fields replica.Fields) string {
+	data, _ := json.Marshal(fields) // string map; JSON sorts keys
+	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
 
 func snapshotRow(r relaapp.ReplicaRow) (localRow, error) {
@@ -267,6 +274,42 @@ func resolveChoice(c syncRequest, a anchor, local localRow) (syncChange, error) 
 	return target, nil
 }
 
+// Resolve presentation hints on demand. They never enter the sync ledger or
+// participate in a merge, and a missing schema cannot block resolution.
+func (s documentSession) describeConflicts(items []conflict) {
+	if len(items) == 0 {
+		return
+	}
+	response := httptest.NewRecorder()
+	s.project.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/_schema", nil))
+	var schema v1.Schema
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &schema) != nil {
+		return
+	}
+	describeRows(items, schema)
+}
+
+func describeRows(items []conflict, schema v1.Schema) {
+	for i := range items {
+		f := &items[i]
+		entity, ok := schema.Entities[f.Local.Type]
+		if !ok || f.Local.To != "" {
+			continue
+		}
+		for _, fields := range []replica.Fields{f.Local.Fields, f.Remote.Fields} {
+			if raw := fields["p:"+entity.Primary]; raw != "" && json.Unmarshal([]byte(raw), &f.Title) == nil && f.Title != "" {
+				break
+			}
+		}
+		f.Labels = map[string]string{}
+		for key, prop := range entity.Properties {
+			if prop.Label != "" {
+				f.Labels["p:"+key] = prop.Label
+			}
+		}
+	}
+}
+
 func syncGraph(s documentSession, c syncRequest) (syncResult, error) {
 	shape, rows, err := graph(s)
 	out := syncResult{Shape: shape, Pending: []record{}, Conflicts: []conflict{}}
@@ -302,6 +345,7 @@ func syncGraph(s documentSession, c syncRequest) (syncResult, error) {
 				out.Pending = append(out.Pending, record{name, a.Token, r.syncChange})
 			}
 		}
+		s.describeConflicts(out.Conflicts)
 		return out, nil
 	case "resolve":
 		if c.Choice == nil {

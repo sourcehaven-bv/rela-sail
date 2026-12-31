@@ -1,0 +1,34 @@
+order: 2
+symbol: checklist
+accent: blue
+description: Plan projects with a board, calendar and timeline.
+example:
+  label: Include an example project
+  detail: Explore three linked tasks on the board, calendar and timeline.
+  rows:
+    - id: PRJ-WKND
+      type: project
+      properties: {title: Weekend on the water}
+      dates: {start: -3, deadline: 5}
+      body: Plan a two-day sailing trip with friends.
+    - id: TAS-BOAT
+      type: task
+      properties: {title: Reserve a boat, status: done}
+      dates: {start: -3, deadline: -1}
+      body: Pick up the keys at **pier 4**.
+    - id: TAS-PLAN
+      type: task
+      properties: {title: Plan the route, status: in_progress}
+      dates: {start: -1, deadline: 1}
+      body: Check the tide tables and choose a sheltered anchorage.
+    - id: TAS-PACK
+      type: task
+      properties: {title: Pack for the trip, status: todo}
+      dates: {start: 2, deadline: 5}
+      body: |-
+        - Life jackets
+        - Waterproof bags
+        - Lunch and water
+    - {id: PRJ-WKND, type: contains, to: TAS-BOAT, properties: {_order_out: 1}}
+    - {id: PRJ-WKND, type: contains, to: TAS-PLAN, properties: {_order_out: 2}}
+    - {id: PRJ-WKND, type: contains, to: TAS-PACK, properties: {_order_out: 3}}

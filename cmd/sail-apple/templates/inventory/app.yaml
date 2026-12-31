@@ -33,7 +33,7 @@ forms:
     body: true
     fields:
       - {property: title, placeholder: Item name}
-      - {property: quantity, default: "1"}
+      - {property: quantity}
       - {property: location, placeholder: Garage}
       - {property: photo}
       - {property: serial}

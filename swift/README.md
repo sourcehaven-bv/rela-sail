@@ -32,7 +32,7 @@ On first launch choose one of four ways to add an app.
 
 - **Create an app** makes a local SQLite document from Notes, Tasks,
   Recipes, Contacts or Inventory. Each template opens on its own list.
-  In Tasks, **Include example project** adds a sailing trip with three
+  In Tasks, **Include an example project** adds a sailing trip with three
   linked tasks. Open Menu to explore the board, projects, due dates or
   timeline. Leave this option off for an empty document. Projects are
   optional. Recipes has a cookbook board, Contacts and Inventory have
@@ -53,8 +53,7 @@ Use the app name to switch apps or open **My apps** (Shift-Command-L).
 Choose **Add app** in the header or **App settings** from the ellipsis
 on a tile. Choose **Icon and color** to search the symbol library and
 set the accent used by that app. Appearance is local to this library,
-including for remote apps. Sail remembers the last app or the library if you returned there. Previous
-server and Personal settings are picked up on first launch. The library
+including for remote apps. Sail remembers the last app or the library if you returned there. The library
 menu on each tile lets you change its name or icon, hide and restore it,
 or open another window on supported devices. Hiding keeps the data and
 credentials. Close a document in every window before duplicating or
@@ -99,20 +98,12 @@ private container `iCloud.com.sourcehaven.sail` for both. Enable iCloud
 (CloudKit) and Push Notifications on both app IDs. The iOS app also uses
 the remote notification background mode. The supplied entitlements are
 for development. Provision both targets before running. The development
-schema needs an **encrypted Bytes** field named `rowV2` on `SailRow`
-and, for upgraded records, on `SailNote`. Let the development client create it on first
+schema needs an **encrypted Bytes** field named `rowV2` on `SailRow`.
+Let the development client create it on first
 write. Never create it as an ordinary Bytes field. [CloudKit fixes field
 encryption at creation](https://developer.apple.com/documentation/cloudkit/ckrecord/encryptedvalues).
 No production schema deployment is part of this preview. Cloud service
 approval and registration are pending.
-
-Upgrade all development clients together. Sail reads the earlier ordinary
-`payload` field only when the encrypted field is absent. On the next save
-it writes the encrypted field and removes the old value in the same record
-update. This does not rewrite untouched notes. Older builds cannot read
-the new format. For a migration check with synthetic data, edit a legacy
-note, sync, then verify the peer reads the new body and CloudKit reports
-the old field as unset. Confirm a fresh note also uses the encrypted field.
 
 ### Simulator accounts
 
@@ -154,8 +145,18 @@ A schema mismatch, unsupported locked or faced rows, externally deleted
 records or an account change can stop sync. Use small test projects with
 matching schemas. Structural changes are not synchronized.
 
-On first open, Sail imports a copy of the earlier Personal Notes document
-into a standard Notes app. The original, including its history, remains
-in `Sail/Personal`. Connected entries keep the PersonalV1 zone. Use
-`PersonalV1` as the code on a fresh Notes template to join that zone.
-Upgrade all peers before editing. Old clients cannot read rewritten rows.
+### Bundled starters
+
+Each folder in cmd/sail-apple/templates contains schema.yaml, app.yaml and
+starter.yaml. The folder name is the starter key. The catalog reads order,
+symbol, accent and description from starter.yaml.
+
+Use an initial list for records every new document needs. For optional
+sample data, supply an example with label, detail and rows. Both lists
+accept id, type, properties, body and dates. Dates map properties to day
+offsets relative to creation. For links, id is the source and to is the
+target. Place entities before their links. See the Tasks starter.
+
+Sail stages the document privately and publishes it only after rela accepts
+the rows. Pairing during creation skips both lists. Importing, reopening
+or upgrading a document never replays starter data.

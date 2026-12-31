@@ -18,7 +18,7 @@ for group in "$@"; do
         *) echo "Use batch, stages, focused, mixed, routed or replay" >&2; exit 1 ;;
     esac
     swiftc -swift-version 6 -D PERSONAL -import-objc-header .build/core/macosx/libsail.h \
-      Sources/{DesignPlan,Personal,DocumentTransport}.swift Experiments/{Benchmark,Wizard}.swift "${flags[@]}" \
+      Sources/{DesignPlan,DocumentTransport}.swift Experiments/{Benchmark,Wizard}.swift "${flags[@]}" \
       .build/core/macosx/libsail.a -framework Security -framework CoreFoundation -lresolv -o .build/benchmark-"$group"
     .build/benchmark-"$group"
 done

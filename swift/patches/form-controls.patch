@@ -1,0 +1,81 @@
+--- a/halyard/swift/Sources/HalyardUI/Renderers.swift
++++ b/halyard/swift/Sources/HalyardUI/Renderers.swift
+@@ -42,4 +42,5 @@
+     var actions: [String: LocalKind] = [:]
+     var regionTypes: [String: RegionStyle] = [:]
++    var formControls: [String: (InputControl) -> AnyView?] = [:]
+     var inputs: [String: (InputControl) -> AnyView] = [:]
+     var placements: [String: (Markup, [TreeNode], PageContext) -> AnyLayout?] = [:]
+@@ -231,4 +232,10 @@
+     }
+
++    /// Override a named text field in a local form, including its help.
++    /// Returning nil retains the ordinary renderer and its help.
++    public mutating func formControl(_ name: String, _ view: @escaping (InputControl) -> AnyView?) {
++        formControls[name] = view
++    }
++
+     /// The registered control for an input with props p, if any.
+     func inputFor(_ p: Baseline.InputV1) -> ((InputControl) -> AnyView)? {
+--- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
++++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
+@@ -38,4 +38,6 @@
+         let readonly = input.readonly || form == nil || context.held
+         let autosave = !readonly && form.map { context.autosaveAction($0) != nil } == true
++        let custom = !readonly && (input.type == "text" || input.type == "longtext")
++            ? context.renderers.formControls[input.name]?(control(form, autosave: autosave)) : nil
+         VStack(alignment: .leading, spacing: 4) {
+             // `input.type` is "text" for an app type; the app type is props.input.
+@@ -52,4 +54,7 @@
+                     Text(verbatim: name)
+                 }
++            } else if let custom {
++                custom
++                if autosave { AutosaveMark(state: context.auto[block.id]) }
+             } else if autosave {
+                 field(form, autosave: true)
+@@ -59,5 +64,5 @@
+                 field(form, autosave: false)
+             }
+-            if !input.props.help.isEmpty {
++            if custom == nil && !input.props.help.isEmpty {
+                 Text(verbatim: input.props.help)
+                     .font(pane == .settings ? .callout : .caption)
+@@ -425,4 +430,9 @@
+         labelHidden: repeatsFormLabel(context, block: block, required: required && !readonly), required: required, readonly: readonly,
+         props: input.props,
++        siblingText: { name in
++            guard let form, let other = context.resolver?.form(form)?.first(where: { $0.name == name }),
++                  context.presentation(form)[name] != .hidden else { return nil }
++            return other.value(context.typed[other.id]).stringValue
++        },
+         value: Binding(get: { ((readonly ? nil : context.typed[id]) ?? input.initial).stringValue ?? "" }, set: { v in
+             // A read-only input takes no edit; loading or reformatting the shown text is not one either.
+@@ -467,4 +477,6 @@
+     /// The decoded props of the input block.
+     public let props: Baseline.InputV1
++    /// Current text or choice of another visible input in this form.
++    public let siblingText: (String) -> String?
+     /// The draft, else the server value. It changes when the draft is dropped
+     /// (Escape), cleared after a save, or the page changes: replace the
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -6,4 +6,5 @@
+
+ public extension EnvironmentValues {
++    @Entry var paneFormWidth: CGFloat = 660
+     @Entry var paneInspectorTitle: String?
+     @Entry var panePresentation: PanePresentation = .standard
+@@ -580,4 +581,5 @@
+ /// A list that takes a multiple selection while the page is selecting (spec 6.8).
+ public struct SelectableList<Content: View>: View {
++    @Environment(\.paneFormWidth) private var formWidth
+     @Environment(\.paneInspectorTitle) private var inspectorTitle
+     @Environment(\.panePresentation) private var pane
+@@ -608,5 +610,5 @@
+             } else if pane == .settings {
+                 Form(content: content).formStyle(.grouped)
+-                    .frame(maxWidth: 660)
++                    .frame(maxWidth: formWidth)
+                     .frame(maxWidth: .infinity)
+                     .background(Color(nsColor: .windowBackgroundColor))

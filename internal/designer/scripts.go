@@ -123,6 +123,9 @@ func (e *Editor) scriptPage(p screen, x []string) (*h.Page, error) {
 			p.row(k, compact(text(scripts[k])), studio("scripts", "file", k))
 		}
 		p.row("New script", "Blank Lua file", studio("scripts", "new", ""))
+		if e.apple {
+			p.row("Create with Apple Intelligence", "Describe the record a form should create", "/design/assistant/script")
+		}
 		p.group(0, "Scripts")
 		start := len(p.Blocks)
 		for _, k := range d.result.options("entity") {

@@ -153,7 +153,7 @@ struct AppearancePicker: View {
             icons
             Button("Restore defaults", action: restore).foregroundStyle(.tint)
         }
-        .padding().buttonStyle(.plain).navigationTitle("Icon and color")
+        .padding().buttonStyle(.plain)
     }
     #endif
 

@@ -116,7 +116,10 @@ func (e *Editor) Page(ctx context.Context, path string, caps manifest.Caps) (*h.
 	return e.page(ctx, path, caps)
 }
 
-type screen struct{ *h.Page }
+type screen struct {
+	*h.Page
+	apple bool
+}
 
 func (p screen) row(label, detail, to string) {
 	id := fmt.Sprintf("row-%d", len(p.Blocks))
@@ -156,7 +159,7 @@ func label(m object, key string) string {
 
 func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.Page, error) {
 	d := e.current
-	p := screen{&h.Page{Halyard: h.Version, Title: d.Name, Path: path, Position: strconv.Itoa(e.revision), Blocks: []h.Block{}}}
+	p := screen{apple: e.apple, Page: &h.Page{Halyard: h.Version, Title: d.Name, Path: path, Position: strconv.Itoa(e.revision), Blocks: []h.Block{}}}
 	entities := obj(d.result.schema["entities"])
 	keys := slices.Sorted(maps.Keys(entities))
 	if path == "/design/done" && e.exported {
@@ -180,7 +183,6 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		}
 		p.row("App settings", d.Name, "/design/settings")
 		if e.apple {
-			p.row("Icon and color", "", "/design/appearance")
 			if len(keys) == 0 {
 				p.row("Start with an example", "Library, Trips or Garden", "/design/examples")
 			}
@@ -202,8 +204,13 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 		}
 		return p.Page, nil
 	}
-	if e.apple && (path == "/design/assistant" || path == "/design/appearance" || path == "/design/examples") {
-		p.Title = map[string]string{"/design/assistant": "Apple Intelligence", "/design/appearance": "Appearance", "/design/examples": "Examples"}[path]
+	if e.apple && path == "/design/assistant/script" {
+		p.Title = "Create a form script"
+		p.row(p.Title, "", "")
+		return p.Page, nil
+	}
+	if e.apple && (path == "/design/assistant" || path == "/design/examples") {
+		p.Title = map[string]string{"/design/assistant": "Apple Intelligence", "/design/examples": "Examples"}[path]
 		p.row(p.Title, "", "")
 		return p.Page, nil
 	}
@@ -214,11 +221,11 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 	}
 	if path == "/design/new" {
 		p.Title = "New entity"
-		fields := []input{nameInput("Book"), keyInput(), {Name: "body", Label: "Notes section", Help: notesHelp, Type: "boolean", Value: true}}
+		fields := []input{nameInput("Book"), {Name: "body", Label: "Notes section", Help: notesHelp, Type: "boolean", Value: true}}
 		if field := d.result.spacePicker(); field != nil {
 			fields = append(fields, *field)
 		}
-		pages.EditorForm(p.Page, "Add entity", fields)
+		pages.EditorForm(p.Page, "Add entity", append(fields, keyInput()))
 		return p.Page, nil
 	}
 	if path == "/design/view" || strings.HasPrefix(path, "/design/view/") {

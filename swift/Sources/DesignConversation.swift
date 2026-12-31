@@ -233,17 +233,23 @@ struct DesignPanel: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var scripting: Bool { chat.scope == .configuration(["scripts", "forms"]) }
+
     private var introduction: some View {
         let empty = draft.schema.isEmpty
         return VStack(alignment: .leading, spacing: 12) {
             Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(.indigo.gradient)
                 .accessibilityHidden(true)
-            Text(empty ? "Describe your app" : "Refine your app").font(.title2.bold())
-            Text(empty ? "What would you like to keep track of?" :
+            Text(scripting ? "Create a form script" : empty ? "Describe your app" : "Refine your app").font(.title2.bold())
+            Text(scripting ? "Name the record type and give the script a title. Review the generated Lua before adding it to your draft." :
+                    empty ? "What would you like to keep track of?" :
                     "Choose a target to design a view, refine a field or change how your app works.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button {
-                if empty {
+                if scripting {
+                    let entity = draft.schema.keys.sorted().first ?? "record"
+                    chat.request = "Create a Lua form for \(entity) called Quick Entry"
+                } else if empty {
                     chat.request = "Create a Book entity (book). Add author (text), published (date) and status (choice: unread, reading, read)."
                 } else {
                     if let selected { chat.scope = .entity(selected) }
@@ -251,7 +257,7 @@ struct DesignPanel: View {
                 }
                 composing = true
             } label: {
-                Label(empty ? "Try a reading list" : "Try adding a date", systemImage: "arrow.down.left")
+                Label(scripting ? "Try a quick entry form" : empty ? "Try a reading list" : "Try adding a date", systemImage: "arrow.down.left")
             }.buttonStyle(.borderless)
         }
     }

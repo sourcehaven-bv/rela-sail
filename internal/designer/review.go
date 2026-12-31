@@ -62,7 +62,8 @@ func (e *Editor) review(p screen) (*h.Page, error) {
 	d := e.current
 	p.Title = "Review changes"
 	if p.Path == "/design/review" {
-		if len(d.Changes) == 0 && d.Name == e.source.AppName {
+		// An Apple document copy can change only its local icon and accent.
+		if len(d.Changes) == 0 && d.Name == e.source.AppName && !(e.apple && e.source.Path != "") {
 			return nil, server.ErrNotFound
 		}
 		destination := d.Name

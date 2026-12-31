@@ -335,6 +335,7 @@ struct AppSetup: View {
                     .font(.headline)
                 NavigationLink {
                     AppearancePicker(icon: icon, symbol: $customSymbol, accent: $accent)
+                        .navigationTitle("Icon and color")
                 } label: {
                     HStack(spacing: 14) {
                         AppTile(symbol: customSymbol ?? icon.symbol, tint: (accent ?? icon.defaultAccent).color, side: 46)

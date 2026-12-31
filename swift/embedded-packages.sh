@@ -76,6 +76,7 @@ cp patches/PaneLoading.swift "$tmp/halyard/swift/Sources/HalyardUI/"
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/editor.patch
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/patterns.patch
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/mac-review.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/form-controls.patch
 for package in halyard components; do
     rm -rf "$dest/$package"
     mv "$tmp/$package" "$dest/"

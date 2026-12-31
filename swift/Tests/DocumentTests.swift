@@ -6,6 +6,17 @@ import HalyardComponents
 import HalyardUI
 import Testing
 
+@Test @MainActor func designerInputRules() {
+    #expect(DesignerKey.preview("  Due date (UTC) ") == "due_date_utc")
+    #expect(DesignerKey.valid("due_date_utc"))
+    #expect(!DesignerKey.valid("123"))
+    #expect(!DesignerKey.valid(String(repeating: "a", count: 41)))
+    let stages = ["todo", "in_progress", "done"]
+    #expect(WorkflowStages.reordered(stages, from: 0, to: 2) == ["in_progress", "done", "todo"])
+    #expect(WorkflowStages.reordered(stages, from: 2, to: 1) == ["todo", "done", "in_progress"])
+    #expect(WorkflowStages.reordered(stages, from: 1, to: 3) == stages)
+}
+
 @Test @MainActor func conversationLifecycle() async throws {
     let chat = DesignConversation()
     let plan = DesignPlan(changes: [SchemaChange(kind: "addEntity", entity: "book", label: "Book")])

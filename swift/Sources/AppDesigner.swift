@@ -187,7 +187,7 @@ struct AppDesigner: View {
     private func presentation(_ route: String) -> PanePresentation {
         if route == "/design" { return .sidebar }
         if route.hasPrefix("/design/preview/") && path != route { return .inspector }
-        if isAssistant(route) || route == "/design/appearance" || route == "/design/examples" { return .canvas }
+        if isAssistant(route) || route == "/design/examples" { return .canvas }
         return .settings
     }
 
@@ -211,7 +211,6 @@ struct AppDesigner: View {
         case "/design/examples": "square.grid.2x2"
         case "/design/view": "rectangle.split.3x1"
         case "/design/settings": "gearshape"
-        case "/design/appearance": "paintpalette"
         case "/design/config": "slider.horizontal.3"
         case "/design/review": "checklist"
         default:
@@ -248,7 +247,7 @@ struct AppDesigner: View {
                     ChoiceDivider()
                     shortcut("/design/assistant", "Apple Intelligence", "Describe the changes you want to make.")
                 }
-                if !draft.plan.changes.isEmpty || (!draft.schema.isEmpty && name != initialName) {
+                if !draft.schema.isEmpty && hasChanges && !chat.pending {
                     ChoiceGroup {
                         shortcut("/design/review", "Review changes", "Check your edits before saving a new app.")
                     }
@@ -289,14 +288,55 @@ struct AppDesigner: View {
                         navigate: { to, _ in navigate(to, fromSidebar: fromSidebar) })
             #if os(macOS)
             .environment(\.panePresentation, presentation(route))
+            .environment(\.paneFormWidth, studioPath(route).first == "scripts" ? .infinity : 660)
             .environment(\.defaultMinListRowHeight, route == "/design" ? 30 : 38)
             .textFieldStyle(.roundedBorder)
             #endif
     }
 
+    private func studioPath(_ route: String) -> [String] {
+        guard route.hasPrefix("/design/config/studio/") else { return [] }
+        var encoded = String(route.split(separator: "/").last ?? "")
+            .replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while !encoded.count.isMultiple(of: 4) { encoded.append("=") }
+        guard let data = Data(base64Encoded: encoded) else { return [] }
+        return (try? JSONDecoder().decode([String].self, from: data)) ?? []
+    }
+
     // Only the private designer provider can request these local renderers.
     private func renderers(_ route: String) -> Renderers {
         var r = Renderers.components()
+        let studio = studioPath(route)
+        r.formControl("key") { control in
+            guard !control.required, control.siblingText("label") != nil else { return nil }
+            let source = route.hasPrefix("/design/link/") ? String(route.dropFirst("/design/link/".count)) : nil
+            return AnyView(AutomaticKey(control: control, source: source))
+        }
+        if route == "/design/settings" {
+            r.formControl("name") { control in
+                AnyView(VStack(alignment: .leading, spacing: 16) {
+                    Text("App name").font(.headline)
+                    control.textField(TextField("App name", text: control.value).labelsHidden())
+                    Divider()
+                    AppearancePicker(icon: original?.icon ?? .document, symbol: $symbol, accent: $accent)
+                        .frame(maxWidth: .infinity).frame(height: 440)
+                }.padding(.vertical, 6))
+            }
+        }
+        if studio.first == "scripts", studio.count == 3, ["new", "edit"].contains(studio[1]) {
+            r.formControl("code") { AnyView(ScriptEditor(control: $0)) }
+        }
+        if studio.count == 3, studio[0] == "automation", ["flow", "trigger"].contains(studio[1]) {
+            let fields = draft.schema[studio[2]]?.properties
+            r.formControl("stages") { control in
+                AnyView(WorkflowStages(control: control, field: fields?[control.siblingText("field") ?? ""]))
+            }
+            for (name, source) in [("becomes", "field"), ("value", "target")] {
+                r.formControl(name) { control in
+                    AnyView(AutomationValue(control: control, field: fields?[control.siblingText(source) ?? ""]))
+                }
+            }
+        }
         switch route {
         #if os(macOS)
         case "/design":
@@ -331,12 +371,6 @@ struct AppDesigner: View {
                 #else
                 .frame(minHeight: 450)
                 #endif
-            }
-        case "/design/appearance":
-            r.block(Baseline.EntryV1.self, ownControls: true) { _ in
-                AppearancePicker(icon: original?.icon ?? .document, symbol: $symbol, accent: $accent)
-                    .frame(maxWidth: 540, minHeight: 440)
-                    .frame(maxWidth: .infinity)
             }
         case "/design/examples":
             r.block(Baseline.EntryV1.self, ownControls: true) { _ in
@@ -392,7 +426,9 @@ struct AppDesigner: View {
                 return
             }
             if isAssistant(to) {
-                if to.hasPrefix("/design/config/assistant/") {
+                if to == "/design/assistant/script" {
+                    chat.scope = .configuration(["scripts", "forms"])
+                } else if to.hasPrefix("/design/config/assistant/") {
                     var key = String(to.split(separator: "/").last ?? "").replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
                     while !key.count.isMultiple(of: 4) { key.append("=") }
                     if let data = Data(base64Encoded: key) {
@@ -411,7 +447,12 @@ struct AppDesigner: View {
             } else if path != to && path != "/design" && !isAssistant(path) {
                 trail.append(path)
             }
-            path = to
+            // Icon and color are library metadata, outside the schema change list.
+            if path == "/design/settings", to == "/design", original != nil, hasChanges {
+                path = "/design/review"
+            } else {
+                path = to
+            }
         }
     }
 
@@ -427,7 +468,7 @@ struct AppDesigner: View {
     }
 
     private func isAssistant(_ path: String) -> Bool {
-        path == "/design/assistant" || path.hasPrefix("/design/config/assistant/")
+        path == "/design/assistant" || path == "/design/assistant/script" || path.hasPrefix("/design/config/assistant/")
     }
 
     private func back() {

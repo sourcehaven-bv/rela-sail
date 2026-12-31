@@ -24,7 +24,7 @@ import (
 	"github.com/Sourcehaven-BV/rela/pkg/localbackend"
 )
 
-// Managed documents use a separate runtime from the synchronized notes store.
+// Managed documents share the same runtime for browsing and sync.
 // Handles are random per open window. No HTTP request can open a file.
 type documentCommand struct {
 	Capabilities       string
@@ -206,6 +206,23 @@ func handleDocument(c documentCommand) (documentReply, error) {
 		return editorCommand(c)
 	}
 	switch c.Op {
+	case "migrate-personal":
+		return empty, migratePersonal(c.Path, c.Destination)
+	case "sync":
+		session := documents.open[c.Session]
+		if session.project == nil {
+			return empty, errors.New("document closed")
+		}
+		var req syncRequest
+		if err := json.Unmarshal(c.Body, &req); err != nil {
+			return empty, err
+		}
+		result, err := syncGraph(session, req)
+		if err != nil {
+			return empty, err
+		}
+		empty.Data, err = json.Marshal(result)
+		return empty, err
 	case "design":
 		return designDocument(c)
 	case "copy":

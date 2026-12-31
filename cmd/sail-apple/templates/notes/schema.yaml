@@ -9,3 +9,4 @@ entities:
       title: {type: string, label: Title, required: true}
       topic: {type: string, label: Topic}
       pinned: {type: boolean, label: Pin to top}
+      archived: {type: boolean, label: Archived}

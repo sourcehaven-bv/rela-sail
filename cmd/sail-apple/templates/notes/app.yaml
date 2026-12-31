@@ -10,12 +10,14 @@ spaces:
     home: {list: notes}
     navigation:
       - {label: Notes, list: notes}
-      - {label: Pinned, list: pinned}
+      - {label: Pinned, weight: main, icon: star, list: pinned}
+      - {label: Archive, list: archive}
 lists:
   notes:
     title: Notes
     entity_type: note
     create_form: entry
+    where: ["archived != true"]
     empty_message: Write your first note.
     columns:
       - {property: title, sortable: true}
@@ -29,11 +31,18 @@ lists:
   pinned:
     title: Pinned
     entity_type: note
-    where: ["pinned = true"]
+    where: ["pinned = true", "archived != true"]
     empty_message: Pin a note to keep it here.
     columns:
       - {property: title, sortable: true}
       - {property: topic, sortable: true}
+  archive:
+    title: Archive
+    entity_type: note
+    where: ["archived = true"]
+    empty_message: No archived notes.
+    columns:
+      - {property: title, sortable: true}
 views:
   note:
     title: Note
@@ -46,6 +55,7 @@ views:
         fields:
           - {property: topic}
           - {property: pinned}
+          - {property: archived}
 forms:
   entry:
     title: New note
@@ -55,6 +65,7 @@ forms:
       - {property: title, placeholder: Give your note a title}
       - {property: topic, placeholder: Ideas}
       - {property: pinned}
+      - {property: archived}
 
 ui:
   sail:

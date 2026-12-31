@@ -197,10 +197,24 @@ private struct NoteEditor: View {
             .disabled(saving)
             .navigationTitle(note.state.conflicts == nil ? (note.fields["title"]?.isEmpty == false ? "Edit Note" : "New Note") : "Resolve Changes")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: {
+                        #if os(iOS)
+                        Label("Cancel", systemImage: "xmark").labelStyle(.iconOnly)
+                        #else
+                        Text("Cancel")
+                        #endif
+                    }.disabled(saving)
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save(copy: false) }
-                        .disabled(saving || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button { save(copy: false) } label: {
+                        #if os(iOS)
+                        Label("Save", systemImage: "checkmark").labelStyle(.iconOnly)
+                        #else
+                        Text("Save")
+                        #endif
+                    }
+                    .disabled(saving || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }

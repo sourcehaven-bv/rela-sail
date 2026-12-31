@@ -165,3 +165,22 @@ func TestListReader(t *testing.T) {
 		t.Fatalf("missing list metadata: %+v", b.Page)
 	}
 }
+
+func TestEmptyListCreation(t *testing.T) {
+	const path = "/api/v1/tickets?field_verdicts=flag&list_id=t&per_page=2&sort=-status"
+	r, err := New(&fakeAPI{schema: navSchema(), gets: map[string]any{path: v1.ListResponse{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.SetSail(func() *sailconf.Config {
+		return &sailconf.Config{Creation: "inline", Lists: map[string]sailconf.ListStyle{"t": {AfterCreate: "open"}}}
+	})
+	target, _ := ParseTarget("/list/t?sort=-status")
+	b, err := r.Build(t.Context(), listCfg(), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Page.Props["presentation"] == nil || actionByID(b.Page, "new").To != "/form/new_ticket?after_create=open" {
+		t.Fatalf("missing first-record settings %+v", b.Page)
+	}
+}

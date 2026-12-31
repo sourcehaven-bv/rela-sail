@@ -60,5 +60,5 @@ ui:
   sail:
     version: 1
     lists:
-      notes: {layout: split, subtitle: topic, preview: body}
+      notes: {creation: inline, layout: split, subtitle: topic, preview: body}
       pinned: {layout: split, subtitle: topic, preview: body}

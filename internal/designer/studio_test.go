@@ -223,10 +223,10 @@ func TestWorkflowStageOrderAndTriggerValues(t *testing.T) {
 
 func TestListPresentation(t *testing.T) {
 	e, send := studioFixture(t)
-	send(studio("presentation", ""), "save", object{"layout": "split"})
-	send(studio("presentation", "tasks"), "save", object{"layout": "comparison", "badges": []any{"status"}, "trailing": "deadline"})
+	send(studio("presentation", ""), "save", object{"layout": "split", "creation": "form"})
+	send(studio("presentation", "tasks"), "save", object{"layout": "comparison", "creation": "inline", "quick": []any{"status"}, "after_create": "open", "badges": []any{"status"}, "trailing": "deadline"})
 	style, _ := e.current.result.resolve([]string{"sail", "lists", "tasks"})
-	if obj(style)["layout"] != "comparison" {
+	if obj(style)["layout"] != "comparison" || obj(style)["after_create"] != "open" || len(seq(obj(style)["quick"])) != 1 {
 		t.Fatal(style)
 	}
 	send(studio("presentation", "tasks"), "save", object{"layout": "inherit"})

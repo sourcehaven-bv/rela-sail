@@ -556,6 +556,13 @@ type listBuild struct {
 	pileIn *formInput
 }
 
+func (lb *listBuild) createPath(q url.Values) string {
+	if lb.in.Sail.List(lb.l.id).AfterCreate == "open" {
+		q.Set("after_create", "open")
+	}
+	return queryWith(inSpace(lb.in.Target.Space, EntryPath("form", lb.l.cfg.CreateForm)), q)
+}
+
 func (lb *listBuild) here() string { return lb.in.Target.Query.Get("deleted") }
 
 // selfPath is the page's own path with q.
@@ -621,6 +628,12 @@ func (lb *listBuild) build() {
 	for _, c := range cols {
 		props.Columns = append(props.Columns, vocab.Column{Field: colKey(c), Label: l.label(c)})
 	}
+	if len(lb.res.Data) == 0 {
+		// An empty list has no rows, not a fake one: the message goes under
+		// the table, and the page's New action creates the first row.
+		msg := orStr(l.cfg.EmptyMessage, Tf(lb.in, "No %s match.", pluralCaption(l.def.LabelPlural, l.plural)))
+		props.Footer = joinMarkdown(msg, props.Footer)
+	}
 	lb.page.Props = props.Encode()
 	style := lb.in.Sail.List(l.id)
 	if l.named == nil && l.id != "" {
@@ -628,7 +641,9 @@ func (lb *listBuild) build() {
 			lb.page.Props = halyard.Props{}
 		}
 		lb.page.Props["presentation"] = halyard.Props{
-			"id": l.id, "layout": style.Layout, "heading": style.Heading,
+			"creation": style.Creation, "primary": style.Primary, "notes": style.Notes, "quick": style.Quick, "after": style.AfterCreate,
+			"form": inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)),
+			"id":   l.id, "layout": style.Layout, "heading": style.Heading,
 			"subtitle": style.Subtitle, "trailing": style.Trailing, "badges": style.Badges,
 			"preview": style.Preview, "thumbnail": style.Thumbnail,
 		}
@@ -704,13 +719,6 @@ func (lb *listBuild) build() {
 	}
 	if len(classes) > 0 {
 		lb.page.Classes = classes
-	}
-	if len(lb.res.Data) == 0 {
-		// An empty list has no rows, not a fake one: the message goes under
-		// the table, and the page's New action creates the first row.
-		msg := orStr(l.cfg.EmptyMessage, Tf(lb.in, "No %s match.", pluralCaption(l.def.LabelPlural, l.plural)))
-		props.Footer = joinMarkdown(msg, props.Footer)
-		lb.page.Props = props.Encode()
 	}
 	if l.grouped() {
 		lb.groupMarkup(secs)
@@ -898,7 +906,7 @@ func (lb *listBuild) groupAdd(s listSection) {
 	}
 	lb.page.Actions = append(lb.page.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new:" + s.id, Label: orStr(lb.in.Sail.List(l.id).AddLabel, T(lb.in, "Add")),
 		Help: T(lb.in, "Create an item in this group"), Intent: "task",
-		To:    queryWith(inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)), q),
+		To:    lb.createPath(q),
 		Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: s.id}}})
 }
 
@@ -923,7 +931,7 @@ func (lb *listBuild) actions(cols []listColumn, manual bool) {
 	if l.cfg.CreateForm != "" {
 		p.Actions = append(p.Actions, halyard.Action{Kind: halyard.KindOpen, ID: "new", Label: orStr(lb.in.Sail.List(l.id).AddLabel, T(lb.in, "New")), Weight: "main", Key: "n",
 			Scope: halyard.Scope{Level: halyard.LevelPage},
-			To:    inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)), Intent: "task"})
+			To:    lb.createPath(url.Values{}), Intent: "task"})
 		describeCreate(&p.Actions[len(p.Actions)-1], lb.in, l.cfg.CreateForm, "")
 	}
 	for _, a := range l.cfg.ToolbarActions {

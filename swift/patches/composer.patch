@@ -1,0 +1,145 @@
+--- a/halyard/swift/Sources/HalyardUI/Navigator.swift
++++ b/halyard/swift/Sources/HalyardUI/Navigator.swift
+@@ -13,4 +13,5 @@
+     // from a covered screen still goes through apply's ordinary top check.
+     var collection: (path: String, id: String, layout: String)?
++    var creationStyle: Props?
+     var reading = false
+
+@@ -755,4 +756,5 @@
+         if index == 0 {
+             if let style = page.props?["presentation"]?.objectValue, let id = style["id"]?.stringValue {
++                creationStyle = style
+                 collection = (stack[0].path, id, style["layout"]?.stringValue ?? "")
+             } else if collection != nil { collection = nil }
+@@ -1028,6 +1030,16 @@
+     func body(content: Content) -> some View {
+         let nav = host.navigator
+-        content.sheet(
+-            isPresented: Binding(get: { on && end < nav.onView.count }, set: { if !$0, on { nav.truncate(to: end) } }),
++        let style = on && end == 1 ? nav.inlineStyle : nil
++        content.disabled(style != nil)
++            .safeAreaInset(edge: .top, spacing: 0) {
++                if let style, let task = nav.onView[safe: end] {
++                    ScreenPage(host: host, index: end, path: task.path)
++                        .id(ScreenKey(ref: ScreenRef(index: end, path: task.path), renewal: nav.renewal(end)))
++                        .environment(\.inlineCreation, style)
++                        .modifier(TaskSheet(host: host, end: end + 1, on: true))
++                }
++            }
++        .sheet(
++            isPresented: Binding(get: { on && end < nav.onView.count && !(end == 1 && nav.inlineStyle != nil) }, set: { if !$0, on { nav.truncate(to: end) } }),
+             onDismiss: { if on { nav.settleGone() } }
+         ) {
+@@ -1080,5 +1092,8 @@
+         .overlay(alignment: .top) { LoadingBar(on: held && nav.arriving?.slow == true) }
+         .modifier(MoveDestination(source: nav.moves[index], namespace: host.moves))
+-        .onChange(of: nav.leaving == index, initial: true) { _, now in if now { dismiss() } }
++        .onChange(of: nav.leaving == index, initial: true) { _, now in if now {
++            if index == 1 && nav.inlineStyle != nil { nav.truncate(to: index) }
++            else { dismiss() }
++        } }
+     }
+ }
+--- a/halyard/swift/Sources/HalyardUI/PageContext.swift
++++ b/halyard/swift/Sources/HalyardUI/PageContext.swift
+@@ -767,5 +767,5 @@
+                 for id in clear { typed[id] = nil }
+                 updateDirty()
+-                NotificationCenter.default.post(name: .halyardStored, object: nil)
++                NotificationCenter.default.post(name: .halyardStored, object: session)
+                 if let sent = perf.subjects {
+                     // Keep the subjects the server warned about (spec 6.8).
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -35,4 +35,5 @@
+     /// False when another view of the same session follows its stream.
+     private let watches: Bool
++    @Environment(\.collectionReader) private var reader
+     @Environment(\.halyardActive) private var active
+     @Environment(\.halyardMenuHead) private var menuHead
+@@ -102,5 +103,5 @@
+
+
+-    public var body: some View {
++    @ViewBuilder private var decorated: some View {
+         @Bindable var context = context
+         let session = context.session
+@@ -197,4 +198,16 @@
+         }
+         #endif
++    }
++
++    public var body: some View {
++        @Bindable var context = context
++        let session = context.session
++        Group {
++            #if os(macOS)
++            CreationPresentation { decorated }
++            #else
++            decorated
++            #endif
++        }
+         .interactiveDismissDisabled(context.taskSave != nil && (!context.typed.isEmpty || !context.uploading.isEmpty))
+         .task(id: TaskKey(epoch: epoch, active: active)) {
+@@ -217,6 +230,15 @@
+         .onAppear { reloadIfStatic() }
+         // No stream shows a write on a static region page (spec 10.2.5).
+-        .onReceive(NotificationCenter.default.publisher(for: .halyardStored)) { _ in
++        .onReceive(NotificationCenter.default.publisher(for: .halyardStored)) { note in
+             if context.region != nil { reloadIfStatic() }
++            // An inline task or detail never hides its list. Refresh this
++            // window's list after writes, including on static transports.
++            #if os(macOS)
++            if let source = note.object as? PageSession, source.submits === session.submits,
++               let form = session.page?.props?["presentation"]?.objectValue?["form"]?.stringValue,
++               source.path == reader?.selected || source.path.split(separator: "?").first.map(String.init) == form {
++                Task { _ = try? await session.load() }
++            }
++            #endif
+         }
+         // A held page does not choose the regions.
+--- a/components/Sources/HalyardComponents/MarkdownEditor.swift
++++ b/components/Sources/HalyardComponents/MarkdownEditor.swift
+@@ -359,4 +359,5 @@
+     @Environment(\.halyardStrings) private var strings
+     @State private var model = MarkdownEditorModel()
++    @Environment(\.compactNotes) private var compact
+     #if os(macOS)
+     @State private var expanded = false
+@@ -399,4 +400,5 @@
+     var body: some View {
+         VStack(alignment: .leading) {
++            if !compact {
+             HStack {
+                 if !c.labelHidden { Text(verbatim: c.label + (c.required ? " *" : "")) }
+@@ -411,11 +413,18 @@
+             }
+             if !c.readonly { formatting }
++            }
+             MarkdownTextEditor(model: model, c: c)
+                 #if os(macOS)
+-                .frame(height: expanded ? 280 : (c.value.wrappedValue.isEmpty ? 88 : 144))
++                .task {
++                    if compact, c.value.wrappedValue.isEmpty {
++                        await Task.yield()
++                        model.view?.focusEditor()
++                    }
++                }
++                .frame(height: compact ? 72 : expanded ? 280 : (c.value.wrappedValue.isEmpty ? 88 : 144))
+                 #else
+                 .frame(minHeight: 120, maxHeight: 320)
+                 #endif
+-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
++                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator).opacity(compact ? 0 : 1))
+             if let q = model.query, let s = c.suggest {
+                 SuggestionList(model: model)
+--- a/components/Sources/HalyardComponents/Item.swift
++++ b/components/Sources/HalyardComponents/Item.swift
+@@ -96,5 +96,5 @@
+                 VStack(alignment: .leading, spacing: 18) {
+                     if readingDetail {
+-                        Text(verbatim: item.page.title).font(.title.bold()).textSelection(.enabled)
++                        ReadingTitle(item: item).font(.title.bold())
+                             .frame(maxWidth: 900, alignment: .leading)
+                     }

@@ -1052,11 +1052,17 @@ func (ec *entityCtx) fieldActions(pb *pageBuild) {
 		if f.kind == kindLongText {
 			in.Type = "longtext"
 		}
-		pb.page.Actions = append(pb.page.Actions, editForm(halyard.Action{
+		a := halyard.Action{
 			ID: "set:" + name, Label: Tf(ec.in, "Set %s", propLabel(f.prop, name)),
 			Scope:   halyard.Scope{Level: halyard.LevelField, Field: name},
 			Touches: []string{name}, Optimistic: "set", Kind: halyard.KindSubmit,
-		}, in))
+		}
+		// Only a literal primary title can safely be edited as the heading.
+		if ec.libraryPanel && name == ec.def.Primary && f.kind == kindText && ec.e.Properties[name] == ec.title() {
+			pb.page.Actions = append(pb.page.Actions, inlineForm(a, vocab.Edit{Input: "text"}, in))
+		} else {
+			pb.page.Actions = append(pb.page.Actions, editForm(a, in))
+		}
 	}
 }
 

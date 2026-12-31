@@ -894,3 +894,16 @@ func TestOwnPersonHasNoDelete(t *testing.T) {
 		t.Fatalf("self delete = %+v", out)
 	}
 }
+
+func TestLibraryPanelHeadingEdit(t *testing.T) {
+	ctx := WithAppLibrary(t.Context())
+	b := entityBuild(t, newFakeAPI(), testConfig(), ctx, "/entity/ticket/TKT-1?panel=1")
+	a := actionByID(b.Page, "set:title")
+	if a == nil || a.Kind != halyard.KindSubmit || a.Props["edit"] == nil {
+		t.Fatalf("expected inline title action, got %+v", a)
+	}
+	out := submit(t, ctx, b, halyard.Submit{Action: "set:title", Subject: entityBlock, Field: "title", Values: map[string]any{"value": "New heading"}, Preconditions: map[string]string{"title": "vt"}})
+	if out.Outcome != halyard.Stored {
+		t.Fatalf("edit: %+v", out)
+	}
+}

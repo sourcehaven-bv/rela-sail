@@ -26,12 +26,18 @@ func (d Draft) presentationFields(id string) []input {
 	layout := input{Name: "layout", Label: "Layout", Type: "choice", Required: true, Choices: []baseline.Choice{
 		{Value: "automatic", Label: "Automatic"}, {Value: "table", Label: "Table"}, {Value: "split", Label: "List & Detail"}, {Value: "comparison", Label: "Table & Detail"},
 	}, Help: "Use a table to compare records, or keep the selected record beside the list. Narrow windows open records one at a time."}
+	creation := input{Name: "creation", Label: "New records", Type: "choice", Value: "form", Choices: []baseline.Choice{
+		{Value: "automatic", Label: "Automatic"}, {Value: "inline", Label: "Inline"}, {Value: "form", Label: "Full form"},
+	}, Help: "On Mac, inline entry starts in the list. Automatic uses it for simple forms."}
 	if id == "" {
+		if v := text(sail["creation"]); v != "" {
+			creation.Value = v
+		}
 		layout.Value = "automatic"
 		if v := text(sail["list_layout"]); v != "" {
 			layout.Value = v
 		}
-		return []input{layout}
+		return []input{layout, creation}
 	}
 	list := obj(obj(d.result.app["lists"])[id])
 	if list == nil {
@@ -94,13 +100,74 @@ func (d Draft) presentationFields(id string) []input {
 	if len(screens) > 0 {
 		add("detail", "Detail screen", "Default", screens)
 	}
+	form := obj(obj(d.result.app["forms"])[text(list["create_form"])])
+	if form == nil {
+		return fields
+	}
+	creation.Choices = append([]baseline.Choice{{Value: "inherit", Label: "App default"}}, creation.Choices...)
+	creation.Value = "inherit"
+	if v := text(style["creation"]); v != "" {
+		creation.Value = v
+	}
+	fields = append(fields, creation)
+	titles, notes, quick := d.composerChoices(form, props)
+	add("primary", "First field", "Automatic", titles)
+	add("notes", "Notes", "Automatic", append([]baseline.Choice{{Value: "none", Label: "None"}}, notes...))
+	if len(quick) > 0 {
+		fields = append(fields, input{Name: "quick", Type: "multichoice", Choices: quick, Label: "Quick actions", Value: style["quick"], Help: "Choose up to three fields to show below the title. Leave blank for automatic choices."})
+	}
+	after := text(style["after_create"])
+	if after == "" {
+		after = "stay"
+	}
+	fields = append(fields, input{Name: "after_create", Label: "After creating", Type: "choice", Value: after, Choices: []baseline.Choice{
+		{Value: "stay", Label: "Stay in list"}, {Value: "open", Label: "Open record"}, {Value: "another", Label: "Add another inline"},
+	}})
 	return fields
+}
+
+func (d Draft) composerChoices(form, props object) (titles, notes, quick []baseline.Choice) {
+	if form["body"] == true {
+		notes = append(notes, baseline.Choice{Value: "body", Label: "Description"})
+	}
+	for _, raw := range seq(form["fields"]) {
+		f := obj(raw)
+		key := text(f["property"])
+		prop := obj(props[key])
+		if rel := text(f["relation"]); rel != "" {
+			key = rel
+			if text(f["direction"]) == "incoming" {
+				r := obj(obj(d.result.schema["relations"])[rel])
+				if inv := text(obj(r["inverse"])["id"]); inv != "" {
+					key = inv
+				}
+			}
+		}
+		if key == "" {
+			continue
+		}
+		opt := baseline.Choice{Value: key, Label: label(f, label(prop, title(key)))}
+		if f["hidden"] == true || prop["list"] == true {
+			continue
+		}
+		switch {
+		case f["relation"] != nil, prop["type"] == "date", prop["type"] == "boolean", len(d.result.values(prop)) > 0:
+			quick = append(quick, opt)
+		case f["widget"] == "markdown", f["widget"] == "textarea", prop["type"] == "markdown":
+			notes = append(notes, opt)
+		case prop["type"] == "string":
+			titles = append(titles, opt)
+			notes = append(notes, opt)
+			quick = append(quick, opt)
+		}
+	}
+	return
 }
 
 func (d Draft) presentationPage(p screen, x []string) (*h.Page, error) {
 	p.Title = "List presentation"
 	if len(x) == 1 {
-		p.row("App default", "Used by lists without a custom layout", studio("presentation", ""))
+		p.row("App default", "Layout and creation style for new lists", studio("presentation", ""))
 		for _, id := range sortedKeys(obj(d.result.app["lists"])) {
 			l := obj(obj(d.result.app["lists"])[id])
 			p.row(listTitle(l, id), title(text(l["entity_type"])), studio("presentation", id))
@@ -148,6 +215,9 @@ func (d Draft) presentationEdit(x []string, v object) (string, []*Setting, error
 		values := []any{raw}
 		if f.Type == "multichoice" {
 			values = seq(raw)
+			if f.Name == "quick" && len(values) > 3 {
+				return "", nil, errors.New("choose up to three quick actions")
+			}
 		}
 		for _, item := range values {
 			if !slices.ContainsFunc(f.Choices, func(c baseline.Choice) bool { return c.Value == text(item) }) {
@@ -168,5 +238,13 @@ func (d Draft) presentationEdit(x []string, v object) (string, []*Setting, error
 	if exists {
 		op = "set"
 	}
-	return studio("presentation"), []*Setting{setting(op, value, path...)}, nil
+	changes := []*Setting{setting(op, value, path...)}
+	if id == "" && style["creation"] != nil {
+		op = "add"
+		if _, ok := d.result.resolve([]string{"sail", "creation"}); ok {
+			op = "set"
+		}
+		changes = append(changes, setting(op, style["creation"], "sail", "creation"))
+	}
+	return studio("presentation"), changes, nil
 }

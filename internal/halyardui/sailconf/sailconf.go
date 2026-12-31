@@ -95,6 +95,7 @@ func init() {
 // Config is `ui.sail:`. Its zero value is an absent block, which keeps
 // today's pages.
 type Config struct {
+	Creation    string                `yaml:"creation"`
 	ListLayout  string                `yaml:"list_layout"`
 	Boards      map[string]BoardStyle `yaml:"boards"`
 	Lists       map[string]ListStyle  `yaml:"lists"`
@@ -381,7 +382,7 @@ const (
 )
 
 var (
-	topKeys    = []string{"list_layout", "version", "requires", "boards", "lists", "forms", "hide_changes", "agendas", "types", "screens", "menu", "groups"}
+	topKeys    = []string{"creation", "list_layout", "version", "requires", "boards", "lists", "forms", "hide_changes", "agendas", "types", "screens", "menu", "groups"}
 	typeKeys   = []string{"tones", "facts", "icon", "relations", "parent_line", "single_column", "task_sections", "marker"}
 	screenKeys = []string{"layout", "title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
 	tabKeys    = []string{"id", "page_tab", "relation_tags", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}

@@ -557,3 +557,42 @@ For `thumbnail`, omit it for the first available image or choose an image
 field, `initials` or `none`. Use `detail` to open an item screen defined
 for the list's entity type. Clients without a reading pane can still use
 the same columns and open actions.
+
+### Creating records on Mac
+
+In **Screens and navigation → List presentation**, choose **New records**
+for the app or an individual list. Layout and creation are independent.
+A table can use inline entry and a split list can open the full form.
+
+```yaml
+ui:
+  sail:
+    version: 1
+    creation: form
+    lists:
+      tasks:
+        creation: inline
+        primary: title
+        notes: body
+        quick: [status, deadline, part_of]
+        after_create: stay
+```
+
+- `form` (the default) opens the existing form. `inline` starts a draft
+  above the rows. `automatic` uses inline entry when the editable fields
+  fit the card. Other clients retain their regular form.
+- `primary` names a one-line text property. By default Sail tries the
+  entity's primary field and then the first text input. `notes` selects
+  the body, a text property, or `none`. For `quick`, choose up to three
+  fields from the create form. Use the inverse key for an incoming
+  relationship. Omit the list to let Sail choose.
+- `after_create` accepts `stay` (default), `open`, or `another`. The last
+  uses the form's Create and add another action for inline entry when
+  available. In the full form the user chooses the action directly.
+
+Use New or ⌘N from a list. Return in the title or ⌘Return in notes
+creates the record. Escape cancels and asks before discarding changes.
+The expand button opens the full form with the same draft. Multi-step
+forms, template selection, missing required details and validation
+problems use the full form. The create action still controls defaults,
+permissions and validation.

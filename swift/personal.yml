@@ -35,8 +35,8 @@ targets:
           UISceneConfigurations: {}
   SailTests:
     sources:
-      - Sources/Personal.swift
       - Sources/NoteRecord.swift
+      - Sources/DocumentSync.swift
       - Sources/DocumentTransport.swift
       - Sources/DesignPlan.swift
       - Sources/DesignSession.swift

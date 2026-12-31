@@ -484,7 +484,8 @@ import Testing
     let server = try LibraryApp.server("https://example.org/team")
     #expect(server.absoluteString == "https://example.org/team/api/halyard")
     let library = AppLibrary(defaults: defaults, legacyServer: server, personalExists: true)
-    #expect(library.apps.map(\.source) == [.remote, .personal])
+    #expect(library.apps.map(\.source) == [.remote, .document])
+    #expect(library.apps.last?.legacyNotes == true)
     #expect(library.apps.first?.legacyToken == true)
     #expect(library.last == library.apps.last?.id)
 

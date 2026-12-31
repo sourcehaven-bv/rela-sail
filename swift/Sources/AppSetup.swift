@@ -18,6 +18,7 @@ struct AppSetup: View {
     @State private var address = ""
     @State private var token = ""
     @State private var cloud = false
+    @State private var pairing = ""
     @State private var importing = false
     @State private var busy = false
     @State private var problem: String?
@@ -45,6 +46,7 @@ struct AppSetup: View {
             trusted = false
             clearToken = false
             cloud = false
+            pairing = ""
             token = ""
             address = ""
             switch page {
@@ -52,6 +54,7 @@ struct AppSetup: View {
             case .install(let url): icon = .document; name = library.uniqueName(url.deletingPathExtension().lastPathComponent)
             case .remote: icon = .remote; name = ""
             case .edit(let app):
+                cloud = app.cloudZone != nil && app.syncEnabled != false
                 customSymbol = app.customSymbol
                 accent = app.accent
                 icon = app.icon; name = app.name; address = app.endpoint?.absoluteString ?? ""
@@ -78,7 +81,7 @@ struct AppSetup: View {
                 MacTemplateChoices { push(.create($0)) }
             }
         case .create:
-            setupSheet("New App", saveTitle: cloud ? "Open iCloud Notes" : "Create App") {
+            setupSheet("New App", saveTitle: "Create App") {
                 MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent)
                 creationOptions
             }
@@ -86,6 +89,7 @@ struct AppSetup: View {
             setupSheet("Install App", saveTitle: "Install App") {
                 MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent)
                 installDetails(file)
+                creationOptions
             }
         case .remote:
             setupSheet("Connect to a Server", detail: "Use an existing online app. You’ll need a network connection.",
@@ -94,14 +98,14 @@ struct AppSetup: View {
                 MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent,
                                suggestedName: suggestedServerName, focusName: false)
             }
-        case .edit(let app):
+        case .edit:
             setupSheet("App Settings", saveTitle: "Save") {
                 MacAppIdentity(name: $name, icon: icon, symbol: $customSymbol, accent: $accent,
                                suggestedName: remote ? suggestedServerName : nil, focusName: true)
                 if remote {
                     serverDetails
-                } else if app.source == .personal {
-                    Text("Use the storage menu in Notes to manage sync.").foregroundStyle(.secondary)
+                } else {
+                    creationOptions
                 }
             }
         case .hidden:
@@ -198,7 +202,7 @@ struct AppSetup: View {
             content().disabled(busy)
             HStack {
                 if saveTitle != nil && !remote {
-                    let inCloud = cloud || (editing?.source == .personal && PersonalWorkspace.shared.connected)
+                    let inCloud = cloud
                     Label(inCloud ? "iCloud" : "On this Mac", systemImage: inCloud ? "icloud" : "internaldrive")
                         .foregroundStyle(.secondary)
                 }
@@ -318,9 +322,16 @@ struct AppSetup: View {
                         detail: "Explore three linked tasks on the board, calendar and timeline.")
         }
         #if SAIL_CLOUD
-        if case .create(.notes) = page, !library.hasPersonal {
-            setupOption("Use iCloud Notes", isOn: $cloud,
-                        detail: "Open your private Sail notes across devices. One shared notes app is available per iCloud account.")
+        setupOption("Sync with iCloud", isOn: $cloud,
+                    detail: "Sync records and links while this app is open. Files, comments and app settings stay on this device.")
+        if cloud {
+            if let code = editing?.cloudZone {
+                LabeledContent("Pairing code") { Text(code).textSelection(.enabled) }
+            } else {
+                TextField("Pairing code (optional)", text: $pairing)
+                Text("Leave blank for a new app. To combine records, enter the code from App Settings on your other device. Use the same iCloud account and app structure.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
         }
         #endif
     }
@@ -383,11 +394,7 @@ struct AppSetup: View {
                     Text("Sail installs a separate copy on this device. Apps can run scripts and background jobs with Sail’s permissions.")
                     Toggle("I trust this app and its source", isOn: $trusted)
                 }
-            } else if editing?.source == .personal {
-                Section {
-                    Label(PersonalWorkspace.shared.connected ? "Connected to iCloud" : "On this device", systemImage: "icloud")
-                    Text("Use the storage menu in Notes to manage sync.")
-                }
+                Section("Storage") { creationOptions }
             } else {
                 Section {
                     creationOptions
@@ -416,7 +423,7 @@ struct AppSetup: View {
         case .edit: "Save"
         case .remote: "Connect"
         case .install: "Install app"
-        default: cloud ? "Open iCloud Notes" : "Create app"
+        default: "Create app"
         }
     }
 
@@ -428,7 +435,26 @@ struct AppSetup: View {
         Task {
             defer { busy = false }
             do {
-                var app = editing ?? LibraryApp(name: clean, icon: icon, source: remote ? .remote : cloud ? .personal : .document)
+                var app = editing ?? LibraryApp(name: clean, icon: icon, source: remote ? .remote : .document)
+                #if SAIL_CLOUD
+                if !remote {
+                    app.syncEnabled = cloud
+                    if cloud && app.cloudZone == nil {
+                        let code = pairing.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if code == "PersonalV1" && icon == .notes {
+                            app.cloudZone = code
+                        } else {
+                            guard let zone = code.isEmpty ? app.id : UUID(uuidString: code) else {
+                                throw WorkspaceError(message: "Check the pairing code in App Settings.")
+                            }
+                            app.cloudZone = zone.uuidString
+                        }
+                        guard !library.entries.contains(where: { $0.cloudZone == app.cloudZone }) else {
+                            throw WorkspaceError(message: "Another app on this device already uses this code.")
+                        }
+                    }
+                }
+                #endif
                 app.name = clean
                 app.icon = icon
                 app.customSymbol = customSymbol
@@ -448,15 +474,9 @@ struct AppSetup: View {
                 }
                 switch page {
                 case .install(let file): try await library.install(app, from: file)
-                case .create(let template) where !cloud: try await library.install(app, template: template, example: example)
+                case .create(let template): try await library.install(app, template: template, example: example)
                 default: library.store(app)
                 }
-                #if SAIL_CLOUD
-                if cloud {
-                    await PersonalWorkspace.shared.open()
-                    if !PersonalWorkspace.shared.connected { await PersonalWorkspace.shared.connect() }
-                }
-                #endif
                 finish(app)
             } catch { problem = error.localizedDescription }
         }

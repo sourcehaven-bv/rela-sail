@@ -24,7 +24,7 @@ permissions of their own.
 | Apple server-only app | One remote Sail server | No |
 | Apple library, remote entry | A server and Keychain identity per entry | No |
 | Apple library, starter or imported document | Embedded rela and a private copy of the project | Yes, including scripts and background jobs |
-| Apple cloud build, optional personal Notes | Embedded rela and the user's private CloudKit database | Bundled Notes configuration only |
+| Apple cloud build, optional document sync | Embedded rela and the user's private CloudKit database | Local project scripts and jobs |
 
 ## Shared threats
 
@@ -60,18 +60,19 @@ code from the rest of the process.
 | A request crosses windows or leaks a remote credential into a local project. | The embedded URL protocol requires an HTTPS UUID host ending in `.sail.invalid` and refuses Authorization headers. The Go bridge maps open session IDs to projects and limits requests to GET and POST under the Halyard prefix. No TCP listener is opened. | A compromised process can reach other sessions. Windows for the same document share a project. |
 | Local records escape through export or persist after hiding. | Import and export use separate copies of closed documents. The bridge refuses an active journal or WAL and creates destinations exclusively. | Exports can contain history and executable configuration. Recipients, temporary files, backups and storage outside the sandbox are separate trust decisions. Hiding an app retains its files and credentials. Large files can exhaust memory or disk. |
 
-## Private iCloud Notes
+## Private document sync
 
-The cloud build adds a signed container entitlement and remote change
-notifications. Selecting iCloud Notes connects the personal workspace.
-After first connection Sail can reconnect on launch. Other library
-documents and remote credentials stay outside this sync path.
+Cloud builds allow users to link local documents with matching schemas
+in a private CloudKit database. Pairing merges records. The code names
+a zone within an account and does not grant access to another account.
+Configuration, credentials and attachments stay local. Fields can still
+contain sensitive values. Only pair projects you trust.
 
 | Threat | Controls | Remaining risk |
 | --- | --- | --- |
-| Notes cross Apple Accounts. | Sail stores the initial CloudKit user record name, checks it on connection and before upload, and pauses on account changes. It uses the private database and the PersonalV1 zone. | Signing out does not erase SQLite, history, account metadata or engine state. Anyone with access to the unlocked app can read local notes. |
-| Note contents are exposed to the provider. | Title, body and archive flag are encoded together in the new encrypted Bytes field `encryptedPayload` using [CKRecord.encryptedValues](https://developer.apple.com/documentation/cloudkit/ckrecord/encryptedvalues). Updates clear the old ordinary `payload` value. | Stable IDs, timing and system metadata remain visible. Exclusive user control of encryption keys depends on Advanced Data Protection. Untouched legacy preview records retain the old field until rewritten. Field encryption does not protect local history or a compromised endpoint. |
-| Stale or malformed cloud data overwrites local edits. | Check record zone, type and payload format. Restore system fields for conditional saves, merge through rela history and stop advancing the cursor after failed application. Conflicting fields block upload. | An authorized peer can submit bad data. Lost connectivity, a format mismatch or an external deletion can pause sync and require user intervention. |
+| Data crosses Apple Accounts. | Bind each app to the initial CloudKit user record name and check before applying changes and uploading. | A sign-out leaves the local document, sync metadata and history on disk. |
+| Cloud data exposure. | Use encrypted Bytes in `rowV2` through [CKRecord.encryptedValues](https://developer.apple.com/documentation/cloudkit/ckrecord/encryptedvalues). Clear legacy fields on rewrite. | IDs and timing remain visible. Untouched legacy records retain old fields. Local data and compromised endpoints remain exposed. |
+| Stale or malformed changes overwrite edits. | Validate zone, record identity and shape. Use conditional saves and version checks, field merges and conflict review. | Peers can submit bad data. An invalid change can pause sync. Multi-row application is incremental. |
 
 CloudKit is a development preview. Use synthetic data with dedicated
 test accounts. Service classification, CISO approval and any required

@@ -57,12 +57,24 @@ struct LibraryApp: Identifiable, Codable, Equatable {
     var id = UUID()
     var name: String
     var icon: AppIcon
-    let source: Source
+    var source: Source
     var endpoint: URL?
     var legacyToken = false
     var hidden = false
     var customSymbol: String?
     var accent: AppAccent?
+    var cloudZone: String?
+    var syncEnabled: Bool?
+    var legacyNotes: Bool?
+    static let oldFolder = URL.applicationSupportDirectory.appending(path: "Sail/Personal")
+
+    func prepareDocument() async throws {
+        guard legacyNotes == true, !FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return }
+        try await DocumentCommand(op: "migrate-personal",
+                                  path: Self.oldFolder.appending(path: "Personal.rela").path(percentEncoded: false),
+                                  destination: folder.path(percentEncoded: false)).execute()
+    }
+
     var symbol: String { customSymbol ?? icon.symbol }
 
     var folder: URL { URL.applicationSupportDirectory.appending(path: "Sail/Apps/" + id.uuidString) }
@@ -93,13 +105,24 @@ final class AppLibrary {
         entries.filter { !$0.hidden && $0.id != current }
     }
     var hidden: [LibraryApp] { entries.filter(\.hidden) }
-    var hasPersonal: Bool { entries.contains { $0.source == .personal } }
+
+    private func upgradeNotes() {
+        for index in entries.indices where entries[index].source == .personal {
+            entries[index].source = .document
+            entries[index].legacyNotes = true
+            if FileManager.default.fileExists(atPath: LibraryApp.oldFolder.appending(path: "account").path(percentEncoded: false)) {
+                entries[index].cloudZone = "PersonalV1"
+            }
+            persist()
+        }
+    }
 
     init(defaults: UserDefaults = .standard, legacyServer: URL?, personalExists: Bool) {
         self.defaults = defaults
         if let data = defaults.data(forKey: key) {
             do {
                 entries = try JSONDecoder().decode([LibraryApp].self, from: data)
+                upgradeNotes()
                 if let id = defaults.string(forKey: "lastSailApp") { last = UUID(uuidString: id) }
             } catch {
                 loadError = "Sail could not read your app library. Your documents are still on this device."
@@ -113,6 +136,7 @@ final class AppLibrary {
         if personalExists {
             entries.append(LibraryApp(name: "Personal notes", icon: .notes, source: .personal))
         }
+        upgradeNotes()
         remember(defaults.bool(forKey: "personalWorkspace") ? apps.last?.id : apps.first?.id)
         persist()
     }

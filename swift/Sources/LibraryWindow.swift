@@ -25,7 +25,7 @@ extension LibraryApp {
     @MainActor @ViewBuilder var sourceLabel: some View {
         switch source {
         case .remote: Label(endpoint?.host ?? "Remote", systemImage: "network")
-        case .personal where PersonalWorkspace.shared.connected: Label("iCloud", systemImage: "icloud")
+        case .document where cloudZone != nil && syncEnabled != false: Label("iCloud", systemImage: "icloud")
         #if os(macOS)
         default: Text("On this Mac")
         #else
@@ -145,6 +145,8 @@ struct LibraryWindow: View {
                 VStack(spacing: 0) {
                     if !tabSwitcher {
                         switcher(app)
+                            .padding(.horizontal, 16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Divider()
                     }
                     content(app).id(session).tint(app.tint)
@@ -227,12 +229,7 @@ struct LibraryWindow: View {
 
     @ViewBuilder private func content(_ app: LibraryApp) -> some View {
         switch app.source {
-        case .personal:
-            PersonalView()
-                #if os(macOS)
-                .toolbar { ToolbarItem(placement: .navigation) { switcher(app).fixedSize() } }
-                #endif
-        case .document: DocumentHost(app: app, activeSession: $documentSession)
+        case .personal, .document: DocumentHost(app: app, activeSession: $documentSession)
         case .remote:
             if let server = app.endpoint {
                 HalyardApp(server: server, renderers: .components(), token: tokenProvider(app.keychain, server: server),
@@ -310,9 +307,6 @@ struct LibraryWindow: View {
         #if os(macOS)
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
-        #else
-        .padding(.horizontal, 16)
-        .background(.bar)
         #endif
     }
 
@@ -483,6 +477,7 @@ struct LibraryWindow: View {
         Task {
             defer { copying = false }
             do {
+                try await app.prepareDocument()
                 let reopen = current?.id == app.id && documentSession != nil
                 defer { if reopen { session = UUID() } }
                 try await closeCurrentDocument(app)
@@ -528,6 +523,10 @@ private struct DocumentHost: View {
     @Environment(\.libraryTab) private var library
     let app: LibraryApp
     @Binding var activeSession: String?
+    @Environment(\.scenePhase) private var phase
+    @State private var choice: SyncConflict?
+    private var workspace: CloudWorkspace { CloudWorkspace.shared(app) }
+    private var syncing: Bool { app.cloudZone != nil && app.syncEnabled != false }
     @State private var base: URL?
     @State private var problem: String?
     @State private var retry = UUID()
@@ -549,10 +548,35 @@ private struct DocumentHost: View {
                 }
             } else { DelayedProgress { ProgressView("Opening \(app.name)…") } }
         }
+        .safeAreaInset(edge: .top) {
+            if let activeSession {
+                if let conflict = workspace.conflicts.first {
+                    Button("Resolve changes (\(workspace.conflicts.count))") { choice = conflict }
+                        .padding(8)
+                } else if syncing, let issue = workspace.issue {
+                    HStack {
+                        Text(issue).font(.callout)
+                        Button("Retry") { Task { await workspace.refresh(app, session: activeSession, force: true) } }
+                    }.padding(8)
+                }
+            }
+        }
+        .sheet(item: $choice) { conflict in
+            if let activeSession { SyncReview(choice: conflict, workspace: workspace, session: activeSession) }
+        }
+        .task(id: "\(activeSession ?? "")-\(phase == .active)-\(app.cloudZone ?? "")-\(syncing)") {
+            guard phase == .active, let activeSession, syncing || app.legacyNotes == true else { return }
+            while !Task.isCancelled {
+                await workspace.refresh(app, session: activeSession)
+                guard syncing else { return }
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
         .task(id: retry) {
             let id = UUID().uuidString.lowercased()
             problem = nil
             do {
+                try await app.prepareDocument()
                 try await DocumentCommand(op: "open", path: app.file.path(percentEncoded: false), session: id).execute()
                 defer { Task.detached { _ = try? DocumentCommand(op: "close", session: id).run() } }
                 try Task.checkCancellation()

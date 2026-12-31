@@ -140,6 +140,7 @@ struct AppDesigner: View {
             do {
                 symbol = original?.customSymbol
                 accent = original?.accent
+                try await original?.prepareDocument()
                 try await DocumentCommand(op: "designer-open", path: original?.file.path(percentEncoded: false),
                     destination: session.destination.path(percentEncoded: false), session: session.id,
                     appName: library.uniqueName(original?.name ?? "My app"),

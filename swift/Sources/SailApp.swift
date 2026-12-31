@@ -70,9 +70,6 @@ struct SailApp: App {
 
     private func libraryWindow(_ requested: UUID?) -> some View {
         LibraryWindow(library: library, requested: requested)
-            #if SAIL_CLOUD
-            .task { await PersonalWorkspace.shared.restore() }
-            #endif
     }
     #else
     @State private var settings = ServerSettings(

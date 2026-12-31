@@ -21,6 +21,8 @@ permissions of their own.
 | --- | --- | --- |
 | Terminal, `--server` | One remote Sail server | No |
 | Terminal, `--project` | A local project, inside the same process | Yes |
+| Terminal, `--project` with `--design-output` | In-process designer for a closed local document | Treat the configuration as trusted local code |
+| Browser, `sail-design` | Password-protected loopback session for a blank draft only | No existing project |
 | Apple server-only app | One remote Sail server | No |
 | Apple library, remote entry | A server and Keychain identity per entry | No |
 | Apple library, starter or imported document | Embedded rela and a private copy of the project | Yes, including scripts and background jobs |
@@ -60,6 +62,13 @@ code from the rest of the process.
 | A request crosses windows or leaks a remote credential into a local project. | The embedded URL protocol requires an HTTPS UUID host ending in `.sail.invalid` and refuses Authorization headers. The Go bridge maps open session IDs to projects and limits requests to GET and POST under the Halyard prefix. No TCP listener is opened. | A compromised process can reach other sessions. Windows for the same document share a project. |
 | Local records escape through export or persist after hiding. | Import and export use separate copies of closed documents. The bridge refuses an active journal or WAL and creates destinations exclusively. | Exports can contain history and executable configuration. Recipients, temporary files, backups and storage outside the sandbox are separate trust decisions. Hiding an app retains its files and credentials. Large files can exhaust memory or disk. |
 
+## App designer
+
+- Existing documents stay in process. The terminal runs the provider through the desktop transport without a bearer token. Apple windows use private design sessions. Only open trusted, closed documents. Configuration can carry scripts into the copy. A second writer can race the check for pending SQLite journals.
+- Source and output paths come from the host or CLI. The designer copies to a temporary directory, exports configuration there, applies edits and opens the result with rela before installation. It refuses nonempty WAL and rollback journals when copying. New files use exclusive creation with mode 0600. A crash can leave temporary data or a partial output. Use a private destination directory and keep the original.
+- The standalone browser command cannot load a source. It binds IPv4 loopback, checks Host and Origin, denies framing and requires a fresh random Basic password on every request. It strips credentials before dispatch. The operator fixes the output path before startup. The browser can write the new document there after confirmation. The password appears in terminal output and may remain cached in the browser. Use a trusted machine, keep the output private and stop the process after use. Loopback HTTP does not protect against privileged local observers.
+- Treat Apple Intelligence suggestions as untrusted input. The on-device model receives the user request and schema metadata, which may themselves contain sensitive or misleading text. Record contents are excluded. Review suggestions before accepting them into the draft. The model cannot select file paths or install a document. Rela validation does not detect every unintended change, including loss of access to data after removing a field.
+
 ## Private document sync
 
 Cloud builds allow users to link local documents with matching schemas
@@ -92,6 +101,11 @@ entitlements do not grant organizational approval for production use.
 | The macOS app reaches files it does not need. | The app sandbox allows outgoing connections and files the user selects. | A file picked for an upload field goes to the server at once, before the form is submitted. This also applies on iOS. |
 
 ## Dependencies and distribution
+
+The embedded designer includes `swift/patches/PagePane.swift` from Halyard
+Components commit `3993c8555f6079b41c218000fefaaa3cada302a1` with its MIT
+license. Review the local source and its session routing in Sail. No
+additional upstream checkout or prior approval is assumed.
 
 The library build also trusts `swift/embedded-packages.sh` and
 the patches in `swift/patches/`. They rewrite temporary copies of the pinned

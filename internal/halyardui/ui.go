@@ -117,7 +117,7 @@ func (u *UI) Root() http.Handler { return u.root }
 func (u *UI) EditorBundle() (js, css []byte) { return nil, nil }
 
 // DesignerHandler mounts a single local draft without the project's API.
-// The caller supplies the loopback transport and origin checks.
+// Existing projects must only use the in-process transport.
 func DesignerHandler(p server.Provider) (http.Handler, error) {
 	binding, err := server.Handler(p, serverOptions(&server.Hub{}, heartbeat, slog.Default(), nil))
 	if err != nil {

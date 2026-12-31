@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import type { Page } from "@sourcehaven/halyard";
+import { decorateRows, followRow } from "./collection";
+
+describe("collection presentation", () => {
+  it("moves through records while leaving controls and ordinary tables alone", () => {
+    const list = document.createElement("div");
+    list.className = "sail-collection";
+    list.innerHTML = '<table><tbody><tr tabindex="0" data-hy-block="a"><td><button>More</button></td></tr><tr tabindex="0" data-hy-block="b"><td><a class="hy-title-link">Next</a></td></tr></tbody></table>';
+    let opens = 0;
+    list.querySelector("a")!.onclick = () => { opens++; };
+    list.addEventListener("keydown", followRow);
+    const down = () => new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true });
+    list.querySelector("tr")!.dispatchEvent(down());
+    list.dataset.layout = "split";
+    list.querySelector("button")!.dispatchEvent(down());
+    expect(opens).toBe(0);
+    list.querySelector("tr")!.dispatchEvent(down());
+    expect(opens).toBe(1);
+  });
+
+  it("reflows existing cells and clears stale excerpts when switching views", () => {
+    const node = document.createElement("div");
+    node.innerHTML = '<table class="hy-table"><tbody><tr data-hy-block="T-1"><th class="hy-col-title">Trip</th><td data-field="status">Open</td><td data-field="due">Today</td></tr></tbody></table>';
+    const page: Page = { halyard: "1", path: "/list/trips", title: "Trips", position: "1", blocks: [{ id: "T-1", type: "entry@1", label: "Boat trip", props: { text: "<em>New</em>" } }] };
+    const title = node.querySelector<HTMLElement>("th")!;
+    decorateRows(node, page, { id: "trips", badges: ["status"], trailing: "due", preview: "body", thumbnail: "initials" });
+    expect(title.dataset.initials).toBe("BT");
+    expect(title.dataset.excerpt).toBe("<em>New</em>");
+    expect(title.innerHTML).toBe("Trip");
+    expect(node.querySelector('[data-role="badge"]')?.textContent).toBe("Open");
+    expect(node.querySelector('[data-role="trailing"]')?.textContent).toBe("Today");
+    decorateRows(node, page, { id: "trips" });
+    expect(title.dataset.excerpt).toBe("");
+    expect(title.dataset.initials).toBe("");
+    expect(node.querySelector('[data-role="badge"]')).toBeNull();
+  });
+});

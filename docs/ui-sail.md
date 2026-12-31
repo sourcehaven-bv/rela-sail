@@ -514,3 +514,46 @@ ui:
 The Atlas web theme uses the Harbor component styles. Build with
 `VITE_SAIL_THEME=atlas just build` for the compact inspector, the shared
 empty-field divider on autosave forms and the quieter toolbar.
+
+## List presentation
+
+In the designer, open **Screens and navigation → List presentation**.
+Set the app default first. Select a list to change its layout or customize
+what appears in each row.
+
+```yaml
+ui:
+  sail:
+    version: 1
+    list_layout: table
+    lists:
+      tasks:
+        layout: split
+        badges: [status]
+        trailing: deadline
+      notes:
+        layout: split
+        subtitle: topic
+        preview: body
+      inventory:
+        layout: comparison
+        thumbnail: photo
+```
+
+Omit a list's `layout` to inherit `list_layout`. Use `automatic` for the
+client's standard presentation, `table` to compare columns, `split` for a
+list with a reading pane, or `comparison` for a table with a reading pane.
+On Mac, choose a layout from the toolbar or View menu. Sail remembers that
+choice locally for the app and list. **App Default** clears the override.
+Narrow windows open one record at a time. On the web, the reading pane
+uses Sail's existing inspector. In either detail layout, click a row or
+use the arrow keys to move between records.
+
+Use column keys for `heading`, `subtitle`, `trailing`, `badges` and
+`preview`. A relationship column can supply the subtitle. The heading
+falls back to the record title. For a notes excerpt, `preview: body`
+requests body content with the list and shows up to 180 characters.
+For `thumbnail`, omit it for the first available image or choose an image
+field, `initials` or `none`. Use `detail` to open an item screen defined
+for the list's entity type. Clients without a reading pane can still use
+the same columns and open actions.

@@ -556,3 +556,21 @@ ui:
 		}
 	}
 }
+
+func TestListLayouts(t *testing.T) {
+	const doc = "lists:\n  tasks: {entity_type: task}\nui:\n  sail:\n    version: 1\n    list_layout: split\n    lists:\n      tasks: {layout: comparison}\n"
+	cfg, sec := parse(t, doc)
+	if errs := validate(sec, cfg); len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	c, err := Of(cfg)
+	if err != nil || c.List("tasks").Layout != "comparison" || c.List("other").Layout != "split" {
+		t.Fatalf("invalid defaults %v %v", c, err)
+	}
+	for _, bad := range []string{"layout: bogus", "detail: unknown"} {
+		cfg, sec = parse(t, strings.Replace(doc, "layout: comparison", bad, 1))
+		if len(validate(sec, cfg)) == 0 {
+			t.Fatal(bad)
+		}
+	}
+}

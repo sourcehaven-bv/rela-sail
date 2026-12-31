@@ -55,3 +55,10 @@ forms:
       - {property: title, placeholder: Give your note a title}
       - {property: topic, placeholder: Ideas}
       - {property: pinned}
+
+ui:
+  sail:
+    version: 1
+    lists:
+      notes: {layout: split, subtitle: topic, preview: body}
+      pinned: {layout: split, subtitle: topic, preview: body}

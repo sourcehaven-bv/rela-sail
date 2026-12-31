@@ -237,6 +237,7 @@ struct LibraryWindow: View {
             if let server = app.endpoint {
                 HalyardApp(server: server, renderers: .components(), token: tokenProvider(app.keychain, server: server),
                            start: start)
+                    .environment(\.collectionScope, app.id.uuidString)
                     .environment(\.recordKeysVisible, false)
             }
         }
@@ -520,6 +521,7 @@ private struct DocumentHost: View {
         Group {
             if let base {
                 HalyardApp(server: base, renderers: .components())
+                    .environment(\.collectionScope, app.id.uuidString)
                     .environment(\.recordKeysVisible, false)
             } else if let problem {
                 ContentUnavailableView {

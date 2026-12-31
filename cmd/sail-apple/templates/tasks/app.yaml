@@ -86,6 +86,9 @@ gantts:
 ui:
   sail:
     version: 1
+    lists:
+      tasks: {layout: split, badges: [status], trailing: deadline}
+      projects: {layout: table}
     types:
       task:
         tones: {status: {todo: neutral, in_progress: active, done: success}}

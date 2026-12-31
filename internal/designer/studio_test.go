@@ -220,3 +220,18 @@ func TestWorkflowStageOrderAndTriggerValues(t *testing.T) {
 		}
 	}
 }
+
+func TestListPresentation(t *testing.T) {
+	e, send := studioFixture(t)
+	send(studio("presentation", ""), "save", object{"layout": "split"})
+	send(studio("presentation", "tasks"), "save", object{"layout": "comparison", "badges": []any{"status"}, "trailing": "deadline"})
+	style, _ := e.current.result.resolve([]string{"sail", "lists", "tasks"})
+	if obj(style)["layout"] != "comparison" {
+		t.Fatal(style)
+	}
+	send(studio("presentation", "tasks"), "save", object{"layout": "inherit"})
+	style, _ = e.current.result.resolve([]string{"sail", "lists", "tasks"})
+	if obj(style)["layout"] != nil || obj(style)["trailing"] != "deadline" {
+		t.Fatal(style)
+	}
+}

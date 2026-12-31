@@ -307,6 +307,9 @@ struct AppDesigner: View {
     private func renderers(_ route: String) -> Renderers {
         var r = Renderers.components()
         let studio = studioPath(route)
+        if studio.first == "presentation" {
+            r.formControl("layout") { AnyView(ListPresentationControl(control: $0)) }
+        }
         r.formControl("key") { control in
             guard !control.required, control.siblingText("label") != nil else { return nil }
             let source = route.hasPrefix("/design/link/") ? String(route.dropFirst("/design/link/".count)) : nil

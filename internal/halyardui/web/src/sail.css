@@ -150,3 +150,69 @@ hy-area .hy-table :is(td, th):first-child { padding-left: var(--hy-theme-space-2
   font-size: 0.875rem;
   line-height: 1.4;
 }
+
+.sail-layout {
+  display: flex;
+  gap: .55rem;
+  justify-content: flex-end;
+  align-items: center;
+  font-size: .875rem;
+  margin: .5rem 1rem;
+}
+.sail-layout select { font: inherit; color: inherit; background: transparent; padding: .3rem; border: 1px solid var(--hy-theme-color-border); border-radius: .45rem; }
+.sail-collection[data-layout="split"] .hy-table {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  & :is(thead, tbody) { display: block; }
+  & tr {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem .65rem;
+    padding: .8rem 1rem;
+    border-bottom: 1px solid var(--hy-theme-color-border);
+  }
+  & tr > :is(td, th):not([hidden]) {
+    position: static;
+    width: auto !important;
+    min-width: 0;
+    max-width: 100%;
+    border: 0;
+    padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & thead tr { flex-wrap: nowrap; overflow-x: auto; font-size: .85rem; }
+  & thead tr > th { flex: none; }
+  & .hy-column-grip { display: none; }
+  & tbody .hy-col-title { display: block; flex: 1 1 70%; }
+  & tbody .hy-col-title[data-initials]:not([data-initials=""])::before {
+    content: attr(data-initials);
+    display: inline-grid;
+    place-items: center;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    border-radius: 50%;
+    width: 2rem;
+    height: 2rem;
+    margin-right: .5rem;
+  }
+  & tbody .hy-col-title[data-excerpt]:not([data-excerpt=""])::after {
+    content: attr(data-excerpt);
+    display: block;
+    font-weight: normal;
+    opacity: .8;
+    margin-top: .25rem;
+  }
+  & .hy-row-actions { margin-inline-start: auto; }
+  & td[data-role] { order: 2; font-size: .9rem; }
+  & td[data-role="heading"] { order: -1; flex-basis: 100%; font-weight: bold; }
+  & td[data-role="trailing"] { margin-inline-start: auto; }
+  & td[data-role="other"]:not(:has(button, input, a, select, hyc-cell-edit)) { display: none; }
+  & td[data-role="preview"] { flex-basis: 100%; opacity: .8; }
+}
+@media (min-width: 65rem) {
+  halyard-app .hy-main-area:has(.sail-collection[data-layout="split"]) ~ .hy-regions-trailing {
+    flex: 0 0 min(48vw, 56rem);
+  }
+}

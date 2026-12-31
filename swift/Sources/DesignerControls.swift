@@ -66,6 +66,61 @@ struct AutomaticKey: View {
     }
 }
 
+struct ListPresentationControl: View {
+    let control: InputControl
+
+    private func field(_ name: String, fallback: String = "") -> String {
+        guard let value = control.siblingText(name), !value.isEmpty, value != "default" else { return fallback }
+        return value.replacingOccurrences(of: "_", with: " ").capitalized
+    }
+
+    var body: some View {
+        let mode = control.value.wrappedValue
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Layout", selection: control.value) {
+                ForEach(control.props.choices, id: \.value) { option in
+                    Text(verbatim: option.label).tag(option.value)
+                }
+            }.pickerStyle(.menu)
+            Text(control.props.help).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if control.siblingText("thumbnail") != nil {
+                let name = field("heading", fallback: "Record title")
+                let trailing = field("trailing")
+                let badges = field("badges")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("List row preview").font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        if !field("thumbnail").isEmpty && field("thumbnail") != "None" {
+                            Image(systemName: field("thumbnail") == "Initials" ? "person.crop.circle.fill" : "photo")
+                                .font(.largeTitle).foregroundStyle(.secondary)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(name).font(.headline)
+                            if !field("subtitle").isEmpty { Text(field("subtitle")) }
+                            if !field("preview").isEmpty { Text(field("preview") == "Body" ? "Notes excerpt…" : field("preview")).foregroundStyle(.secondary) }
+                            if !badges.isEmpty || !trailing.isEmpty {
+                                HStack {
+                                    if !badges.isEmpty {
+                                        Text(badges).foregroundStyle(.tint).padding(.horizontal, 7).padding(.vertical, 2)
+                                            .background(.tint.opacity(0.13), in: Capsule())
+                                    }
+                                    Spacer()
+                                    Text(trailing).foregroundStyle(.secondary)
+                                }.font(.callout)
+                            }
+                        }
+                    }.frame(maxWidth: 340, alignment: .leading).padding(12)
+                        .background(.background, in: .rect(cornerRadius: 9))
+                    if mode == "table" || mode == "comparison" {
+                        Text("These fields appear when someone switches to List & Detail.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }.padding(.vertical, 5)
+    }
+}
+
 struct AutomationValue: View {
     let control: InputControl
     let field: DesignEntity.Field?

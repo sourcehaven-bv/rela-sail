@@ -139,3 +139,29 @@ func TestListedGroupsAndSelection(t *testing.T) {
 		t.Fatal(b.Page.Actions)
 	}
 }
+
+func TestListReader(t *testing.T) {
+	const path = "/api/v1/tickets?field_verdicts=flag&include_content=true&list_id=t&per_page=2&sort=-status"
+	row := ticketRow("T-1", "doing", true)
+	row.Content = "First\n\nsecond"
+	api := &fakeAPI{schema: navSchema(), gets: map[string]any{path: v1.ListResponse{Data: []v1.Entity{row}}}}
+	r, err := New(api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.SetSail(func() *sailconf.Config {
+		return &sailconf.Config{ListLayout: "split", Lists: map[string]sailconf.ListStyle{"t": {Preview: "body", Badges: []string{"status"}}}}
+	})
+	target, _ := ParseTarget("/list/t?sort=-status")
+	b, err := r.Build(t.Context(), listCfg(), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := page.Validate(b.Page); err != nil {
+		t.Fatal(err)
+	}
+	rows := contentBlocks(b.Page)
+	if len(rows) != 1 || rows[0].Props["text"] != "First second" || len(rows[0].Decor) == 0 || b.Page.Props["presentation"] == nil {
+		t.Fatalf("missing list metadata: %+v", b.Page)
+	}
+}

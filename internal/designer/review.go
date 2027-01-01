@@ -135,6 +135,8 @@ func (e *Editor) review(p screen) (*h.Page, error) {
 	}
 	if path[0] == "scripts" {
 		p.row("Lua scripts", "Inspect and test", studio("scripts"))
+	} else if isDetailPath(path) && entities[path[2]] != nil {
+		p.row("Edit detail layout", title(path[2]), studio("detail", path[2]))
 	} else if c.Setting != nil || c.Relation != nil {
 		for len(path) > 1 {
 			if node, ok := d.result.resolve(path); ok || node != nil {

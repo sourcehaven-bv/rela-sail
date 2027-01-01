@@ -121,6 +121,7 @@ type Agenda struct {
 
 // TypeStyle is how records of one entity type look wherever they appear.
 type TypeStyle struct {
+	Detail       []DetailField          `yaml:"detail"`
 	Marker       string                 `yaml:"marker"`
 	TaskSections map[string]TaskSection `yaml:"task_sections"`
 	ParentLine   string                 `yaml:"parent_line"`
@@ -383,7 +384,7 @@ const (
 
 var (
 	topKeys    = []string{"creation", "list_layout", "version", "requires", "boards", "lists", "forms", "hide_changes", "agendas", "types", "screens", "menu", "groups"}
-	typeKeys   = []string{"tones", "facts", "icon", "relations", "parent_line", "single_column", "task_sections", "marker"}
+	typeKeys   = []string{"detail", "tones", "facts", "icon", "relations", "parent_line", "single_column", "task_sections", "marker"}
 	screenKeys = []string{"layout", "title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
 	tabKeys    = []string{"id", "page_tab", "relation_tags", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
@@ -466,6 +467,10 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 		}
 	}
 	for _, typ := range slices.Sorted(maps.Keys(c.Types)) {
+		errs = append(errs, uiconf.UnknownKeysInList("types."+typ+".detail", asMap(asMap(raw["types"])[typ])["detail"], []string{"property", "place", "edit", "hide_empty", "section", "collapsed"})...)
+		if err := CheckDetail(c.Types[typ].Detail); err != nil {
+			errs = append(errs, "types."+typ+".detail: "+err.Error())
+		}
 		for _, source := range slices.Sorted(maps.Keys(c.Types[typ].Relations)) {
 			widget := c.Types[typ].Relations[source]
 			if source == "" || source == "entry" || (widget != "inline" && widget != "list") {
@@ -611,10 +616,13 @@ func (c *Config) UnknownNames(sum uihost.SchemaSummary) []string {
 	for _, t := range slices.Sorted(maps.Keys(c.Types)) {
 		style := c.Types[t]
 		facts := style.Facts
+		for i, f := range style.Detail {
+			prop(fmt.Sprintf("types.%s.detail[%d]", t, i), f.Property)
+		}
 		if style.Marker != "" {
 			prop("types."+t+".marker", style.Marker)
 		}
-		if len(facts) > 0 || style.Marker != "" || style.ParentLine != "" || len(style.TaskSections) > 0 || style.SingleColumn {
+		if len(style.Detail) > 0 || len(facts) > 0 || style.Marker != "" || style.ParentLine != "" || len(style.TaskSections) > 0 || style.SingleColumn {
 			typ("types."+t, t)
 		}
 		for i, f := range facts {

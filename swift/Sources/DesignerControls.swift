@@ -66,6 +66,89 @@ struct AutomaticKey: View {
     }
 }
 
+/// The field's location is independent of permission to change its value.
+struct DetailPlacement: View {
+    let control: InputControl
+    let name: String
+
+    var body: some View {
+        let place = control.value.wrappedValue
+        let section = control.siblingText("section") ?? ""
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Show in", selection: control.value) {
+                ForEach(control.props.choices, id: \.value) { choice in
+                    Text(verbatim: choice.label).tag(choice.value)
+                }
+            }.pickerStyle(.menu)
+            Text(control.props.help).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Placement preview").font(.caption).foregroundStyle(.secondary)
+                Text("Record title").font(.title3.bold())
+                if place == "summary" {
+                    Text(verbatim: name).font(.caption.weight(.medium))
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(Color.accentColor.opacity(0.12), in: Capsule())
+                }
+                Text("Record description").foregroundStyle(.secondary)
+                if place == "section" {
+                    Label(section.isEmpty ? "Section" : section, systemImage: "chevron.down").font(.headline)
+                }
+                if place == "quick" || place == "section" {
+                    LabeledContent(name) { Text("Value").foregroundStyle(.secondary) }
+                }
+                if place == "edit" { Text("Only shown in the edit form").font(.callout) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14).background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 10))
+        }
+    }
+}
+
+struct DetailOrder: View {
+    let control: InputControl
+    let labels: [String: String]
+    @State private var dragID = UUID()
+
+    private var keys: [String] {
+        control.value.wrappedValue.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    private func move(_ from: Int, _ to: Int) {
+        control.value.wrappedValue = WorkflowStages.reordered(keys, from: from, to: to).joined(separator: ", ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Drag a field or use the arrows. Each section follows this order.")
+                .font(.callout).foregroundStyle(.secondary)
+            ForEach(Array(keys.enumerated()), id: \.element) { index, key in
+                HStack(spacing: 10) {
+                    Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
+                    Text(verbatim: labels[key].flatMap { $0.isEmpty ? nil : $0 } ?? key)
+                    Spacer()
+                    Button("Move earlier", systemImage: "chevron.up") { move(index, index - 1) }
+                        .disabled(index == 0)
+                    Button("Move later", systemImage: "chevron.down") { move(index, index + 1) }
+                        .disabled(index + 1 == keys.count)
+                }
+                .labelStyle(.iconOnly).buttonStyle(.borderless)
+                .padding(10).background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 8))
+                .contentShape(Rectangle())
+                .draggable(dragID.uuidString + "/" + key)
+                .dropDestination(for: String.self) { payloads, _ in
+                    let prefix = dragID.uuidString + "/"
+                    guard let payload = payloads.first, payload.hasPrefix(prefix),
+                          let from = keys.firstIndex(of: String(payload.dropFirst(prefix.count))),
+                          let to = keys.firstIndex(of: key) else { return false }
+                    move(from, to)
+                    return true
+                }
+            }
+        }
+    }
+}
+
 struct ListPresentationControl: View {
     let control: InputControl
 

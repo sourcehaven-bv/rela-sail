@@ -143,9 +143,20 @@ func (d design) configure(c *Setting) error {
 	if path[0] == "schema" && path[1] == "entities" && len(path) == 5 && path[3] == "properties" && path[4] == "title" && c.Operation == "remove" {
 		return errors.New("keep the title field")
 	}
+	if isDetailPath(path) && c.Operation == "set" {
+		types := obj(root["types"])
+		if types != nil && types[path[2]] == nil {
+			types[path[2]] = object{}
+		}
+	}
 	updated, err := mutate(root, path[1:], c.Operation, value)
 	if err != nil {
 		return err
+	}
+	if len(path) >= 3 && path[0] == "sail" && path[1] == "types" {
+		if _, err := d.detailFields(path[2]); err != nil {
+			return err
+		}
 	}
 	if c.Navigate {
 		return d.addNavigation(c, value)

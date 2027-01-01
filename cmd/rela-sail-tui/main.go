@@ -116,6 +116,17 @@ func (t originTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 func sailRecord(it tui.Item[vocab.RecordV1]) string {
 	it.Props.Key = "" // technical identifier
 	fs := it.Props.Fields
+	if it.Titled && (it.Block.Class == "detail:subject" || strings.HasPrefix(it.Block.ID, "detail:section:")) && len(fs) > 0 {
+		if fs[0].Field == "_kind" && len(fs) > 1 {
+			it.Props.Fields = fs[1:]
+		}
+		// The pane or group already names this record. Keep the original
+		// renderer's field colours and links, without repeating its title.
+		_, body, ok := strings.Cut(tuilens.ViewRecord(it), "\n")
+		if ok {
+			return strings.ReplaceAll(strings.TrimPrefix(body, "  "), "\n  ", "\n")
+		}
+	}
 	if it.Titled && len(fs) == 1 && fs[0].Field == "_kind" && fs[0].Value != "" {
 		b := *it.Block
 		b.Label = fs[0].Value

@@ -308,6 +308,17 @@ struct AppDesigner: View {
     private func renderers(_ route: String) -> Renderers {
         var r = Renderers.components()
         let studio = studioPath(route)
+        if studio.count == 3, studio.first == "detail" {
+            let fields = draft.schema[studio[1]]?.properties ?? [:]
+            let labels = fields.mapValues { $0.label ?? "" }
+            r.formControl("order") { control in
+                AnyView(DetailOrder(control: control, labels: labels))
+            }
+            let name = fields[studio[2]]?.label ?? studio[2]
+            r.formControl("place") { control in
+                AnyView(DetailPlacement(control: control, name: name))
+            }
+        }
         if studio.first == "presentation" {
             r.formControl("layout") { AnyView(ListPresentationControl(control: $0)) }
         }

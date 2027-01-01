@@ -76,6 +76,8 @@ var widths = []string{"slim", "compact", "medium", "expanded", "wide"}
 func (d Draft) studio(p screen, x []string) (*h.Page, error) {
 	sail := obj(d.result.roots()["sail"])
 	switch x[0] {
+	case "detail":
+		return d.detailPage(p, x)
 	case "presentation":
 		return d.presentationPage(p, x)
 	case "tabs":
@@ -275,6 +277,9 @@ func references(v any, key string) bool {
 }
 
 func (d Draft) studioEdit(x []string, s *h.Submit) (string, []*Setting, error) {
+	if x[0] == "detail" {
+		return d.detailEdit(x, s)
+	}
 	if x[0] == "presentation" {
 		return d.presentationEdit(x, s.Values)
 	}

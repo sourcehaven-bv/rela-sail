@@ -154,6 +154,7 @@ type fieldRef struct {
 
 // pageBuild collects the parts of an entity page.
 type pageBuild struct {
+	detail  detailLayout
 	toggles map[string]linkedToggle
 	ordered map[string]sectionPosition
 	page    *halyard.Page
@@ -224,7 +225,7 @@ func (ec *entityCtx) versions() map[string]string {
 
 func (ec *entityCtx) page(ctx context.Context) *pageBuild {
 	title := ec.title()
-	pb := &pageBuild{
+	pb := &pageBuild{detail: ec.detailLayout(),
 		page: &halyard.Page{
 			Title: title, Subject: entityBlock, Lens: vocab.TypeItemV1,
 			Classes: map[string]halyard.Class{},
@@ -311,6 +312,17 @@ func (ec *entityCtx) header(pb *pageBuild) halyard.Block {
 	if o := ec.view.Entry.World; o != nil && o.Via == "fallback-default" {
 		h.field("_face", T(ec.in, "Face"), T(ec.in, "Shown from the default face"))
 	}
+	if len(pb.detail.summary) > 0 {
+		ec.addDetailFields(pb, &b, &h, pb.detail.summary)
+	}
+	if len(ec.in.Sail.Style(ec.typ).Detail) > 0 {
+		// A named class lets presentation clients distinguish a reading
+		// header even when its optional values are all empty.
+		const reading = "detail:subject"
+		pb.page.Classes[reading] = pb.page.Classes[entityBlock]
+		delete(pb.page.Classes, entityBlock)
+		b.Class = reading
+	}
 	b.Props, b.Decor = h.props(), h.decor()
 	return b
 }
@@ -388,6 +400,10 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 		}
 		switch {
 		case s.Display == "properties":
+			s.Fields = pb.detail.remaining(i, s.Fields)
+			if len(s.Fields) == 0 && len(ec.view.Sections[i].Fields) > 0 {
+				continue
+			}
 			blocks, forms = ec.propertiesBlocks(pb, i, s)
 		case entryBody && ec.editingBody():
 			blocks, forms = ec.bodyEditor(pb, s)
@@ -438,6 +454,7 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 		}
 		pb.tabs = append(pb.tabs, t)
 	}
+	ec.appendDetails(pb, &props)
 	if len(props.blocks) > 0 {
 		pb.tabs = append([]tabBuild{props}, pb.tabs...)
 	}
@@ -584,6 +601,13 @@ func (ec *entityCtx) propertiesBlock(pb *pageBuild, id string, fields []v1.Secti
 	// value shows as its colored tag, as in the SPA. It falls back to
 	// entry@1.
 	entry := rec{Fields: []baseline.Field{}}
+	b := halyard.Block{ID: id, Label: T(ec.in, "Properties"), Type: vocab.TypeRecordV1}
+	ec.addDetailFields(pb, &b, &entry, fields)
+	b.Props, b.Decor = entry.props(), entry.decor()
+	return b
+}
+
+func (ec *entityCtx) addDetailFields(pb *pageBuild, b *halyard.Block, entry *rec, fields []v1.SectionField) {
 	vals := newValuesIn(ec.schema, ec.in)
 	keyed := map[string]bool{}
 	var lk FieldLook
@@ -606,7 +630,17 @@ func (ec *entityCtx) propertiesBlock(pb *pageBuild, id string, fields []v1.Secti
 		if f.Property != "" && !keyed[f.Property] {
 			keyed[f.Property] = true
 			bf.Field = f.Property
-			vals.Decorate(ec.typ, f.Property, ec.e.Properties[f.Property], &lk)
+			before := len(lk.Looks)
+			value := ec.e.Properties[f.Property]
+			vals.Decorate(ec.typ, f.Property, value, &lk)
+			if len(lk.Looks) == before && len(f.Values) > 0 && (b.ID == entityBlock || strings.HasPrefix(b.ID, "detail:")) {
+				prop := ec.def.Properties[f.Property]
+				if choices := propValues(ec.schema, prop); !prop.List && len(choices) > 0 {
+					look := vocab.ColorLook(f.Property, vocab.SlotOf(choices, scalarText(value)))
+					look.Tone = vals.Tone(ec.typ, f.Property, value)
+					lk.Looks = append(lk.Looks, look)
+				}
+			}
 		}
 		if bf.Field != "" && f.Render != "display" && ec.editable(f.Property) && pb.addField(ec, f.Property, f.Widget) {
 			edit = append(edit, f.Property)
@@ -617,15 +651,19 @@ func (ec *entityCtx) propertiesBlock(pb *pageBuild, id string, fields []v1.Secti
 		entry.Fields = append(entry.Fields, bf)
 	}
 	entry.look(lk)
-	b := entry.block(id, T(ec.in, "Properties"))
 	if len(edit) > 0 {
-		b.Class = id
-		pb.page.Classes[id] = halyard.Class{Edit: edit}
+		b.Class = b.ID
+		class := pb.page.Classes[b.ID]
+		class.Edit = append(class.Edit, edit...)
+		pb.page.Classes[b.ID] = class
 	}
 	if len(v) > 0 {
-		b.V = v
+		if b.V == nil {
+			b.V = v
+		} else {
+			maps.Copy(b.V, v)
+		}
 	}
-	return b
 }
 
 // fieldText is the display text of a section field: enum values as their
@@ -696,7 +734,7 @@ func (ec *entityCtx) bodyBlock(pb *pageBuild, s v1.ViewSection) halyard.Block {
 	}
 	b := halyard.Block{ID: bodyBlock, Type: vocab.TypeTextV1, Label: orStr(label, T(ec.in, "Description")),
 		Props: text.Encode()}
-	if b.Label == s.Heading {
+	if b.Label == s.Heading || label == "" && !empty && len(ec.in.Sail.Style(ec.typ).Detail) > 0 {
 		b.Label = ""
 	}
 	if ec.e.Versions != nil && ec.e.Versions.Content != "" {

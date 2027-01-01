@@ -118,4 +118,8 @@ ui:
         task_sections:
           tasks: {status: status, done: [done], complete: done, reopen: todo, date: deadline, add_label: Add task}
       task:
+        detail:
+          - {property: status, place: summary, edit: true}
+          - {property: start, place: summary, hide_empty: true}
+          - {property: deadline, place: summary, hide_empty: true}
         tones: {status: {todo: neutral, in_progress: active, done: success}}

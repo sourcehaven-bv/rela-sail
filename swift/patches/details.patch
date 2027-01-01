@@ -1,0 +1,106 @@
+--- a/components/Sources/HalyardComponents/Blocks.swift
++++ b/components/Sources/HalyardComponents/Blocks.swift
+@@ -202,18 +202,28 @@
+         let kind = showKeys ? nil : p.fields.first { $0.field == "_kind" && item.fieldActions($0.field).isEmpty }
+         let fields = p.fields.filter { $0 != kind }
++        let summary = item.block.class == "detail:subject"
++        let grouped = item.block.id.string.hasPrefix("detail:section:")
+         VStack(alignment: .leading, spacing: 8) {
+             if let kind, item.block.id != "entity" {
+                 Text(verbatim: kind.value).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+             }
+-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+-                if decor.tone != "neutral" { ToneDot(tone: decor.tone) }
+-                Thumb(path: decor.thumb)
+-                KeyText(key: p.key)
+-                if item.block.id != "entity" || item.name != item.page?.title {
+-                    NameText(item.name).font(.headline).fixedSize(horizontal: false, vertical: true)
++            if (!summary && !grouped && (item.block.id != "entity" || item.name != item.page?.title)) || showKeys || !decor.thumb.isEmpty || decor.tone != "neutral" {
++                HStack(alignment: .firstTextBaseline, spacing: 8) {
++                    if decor.tone != "neutral" { ToneDot(tone: decor.tone) }
++                    Thumb(path: decor.thumb)
++                    KeyText(key: p.key)
++                    if !grouped && !summary && (item.block.id != "entity" || item.name != item.page?.title) {
++                        NameText(item.name).font(.headline).fixedSize(horizontal: false, vertical: true)
++                    }
+                 }
+             }
+             if !p.text.isEmpty { Text(verbatim: p.text).foregroundStyle(.secondary) }
+-            if !fields.isEmpty {
++            if summary && !fields.isEmpty {
++                ViewThatFits(in: .horizontal) {
++                    HStack(spacing: 16) { summaryValues(fields) }.fixedSize(horizontal: true, vertical: false)
++                    VStack(alignment: .leading, spacing: 8) { summaryValues(fields) }
++                }
++                .font(.callout)
++            } else if !fields.isEmpty {
+                 let symbols = labelSymbols(decor.looks, fields)
+                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
+@@ -221,5 +231,9 @@
+                         GridRow {
+                             FieldLabel(text: f.label, symbol: symbols[f.field]).foregroundStyle(.secondary)
+-                            EditableField(item: item, field: f, look: fieldLook(looks: decor.looks, links: p.fieldLinks, tags: p.fieldTags, field: f.field))
++                            if item.block.id == "detail:quick" || grouped {
++                                detailValue(f)
++                            } else {
++                                EditableField(item: item, field: f, look: fieldLook(looks: decor.looks, links: p.fieldLinks, tags: p.fieldTags, field: f.field))
++                            }
+                         }
+                     }
+@@ -229,4 +243,21 @@
+         }
+         .frame(maxWidth: .infinity, alignment: .leading)
++    }
++
++    private func detailValue(_ f: Baseline.Field) -> some View {
++        let p = item.props
++        let look = fieldLook(looks: decor.looks, links: p.fieldLinks, tags: p.fieldTags, field: f.field)
++        return FieldValue(item: item, field: f, chip: false, look: look)
++            .foregroundStyle(item.fieldActions(f.field).isEmpty ? Color.primary : Color.accentColor)
++    }
++
++    private func summaryValues(_ fields: [Baseline.Field]) -> some View {
++        ForEach(Array(fields.enumerated()), id: \.offset) { _, f in
++            HStack(alignment: .firstTextBaseline, spacing: 5) {
++                let look = fieldLook(looks: decor.looks, links: item.props.fieldLinks, tags: item.props.fieldTags, field: f.field)
++                if look.look == nil { Text(verbatim: f.label).foregroundStyle(.secondary) }
++                detailValue(f)
++            }
++        }
+     }
+ }
+--- a/components/Sources/HalyardComponents/Item.swift
++++ b/components/Sources/HalyardComponents/Item.swift
+@@ -95,11 +95,15 @@
+             ScrollView {
+                 VStack(alignment: .leading, spacing: 18) {
+-                    if readingDetail {
++                    #if os(macOS)
++                    if readingDetail || item.page.blocks.contains(where: { $0.class == "detail:subject" }) {
+                         ReadingTitle(item: item).font(.title.bold())
+-                            .frame(maxWidth: 900, alignment: .leading)
+-                    }
++                            .frame(maxWidth: item.page.subject == "entity" ? 740 : 900, alignment: .leading)
++                    }
++                    #endif
+                     // Notices are read first, then the side column, then the body.
+-                    Notices(problems: item.problems, warnings: item.warnings)
+-                        .frame(maxWidth: side ? 1212 : 900, alignment: .leading)
++                    if !item.problems.isEmpty || !item.warnings.isEmpty {
++                        Notices(problems: item.problems, warnings: item.warnings)
++                            .frame(maxWidth: side ? 1212 : 900, alignment: .leading)
++                    }
+                     HStack(alignment: .top, spacing: 32) {
+                         VStack(alignment: .leading, spacing: 18) {
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -127,5 +127,9 @@
+         .environment(\.editMode, .constant(context.selecting ? .active : .inactive))
+         #endif
++        #if os(macOS)
++        .modifier(PaneTitle(title: session.page?.blocks.contains(where: { $0.class == "detail:subject" }) == true ? "" : session.page?.title ?? ""))
++        #else
+         .modifier(PaneTitle(title: session.page?.title ?? ""))
++        #endif
+         // Page decorations go with the title where it heads the screen, not
+         // in a region (spec 20.4).

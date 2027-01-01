@@ -363,7 +363,11 @@ func TestListPage(t *testing.T) {
 func TestListUndoAndQuery(t *testing.T) {
 	rest := "/api/v1/tickets?field_verdicts=flag&list_id=t&per_page=2&q=x&sort=title"
 	api := &fakeAPI{schema: navSchema(), gets: map[string]any{rest: v1.ListResponse{}}}
-	b := build(t, api, listCfg(), "/list/t?q=x&deleted=T-2")
+	cfg := listCfg()
+	l := cfg.Lists["t"]
+	l.EmptyMessage = "Create your first ticket"
+	cfg.Lists["t"] = l
+	b := build(t, api, cfg, "/list/t?q=x&deleted=T-2")
 	// A search watches the rows without q; each frame reads with q again.
 	if len(b.Live) != 1 || strings.Contains(b.Live[0].Path, "q=") {
 		t.Errorf("a search is not live without q: %+v", b.Live)

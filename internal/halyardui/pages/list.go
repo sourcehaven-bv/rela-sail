@@ -631,7 +631,16 @@ func (lb *listBuild) build() {
 	if len(lb.res.Data) == 0 {
 		// An empty list has no rows, not a fake one: the message goes under
 		// the table, and the page's New action creates the first row.
-		msg := orStr(l.cfg.EmptyMessage, Tf(lb.in, "No %s match.", pluralCaption(l.def.LabelPlural, l.plural)))
+		msg := l.cfg.EmptyMessage
+		for key, values := range t.Query {
+			if (key == "q" || strings.HasPrefix(key, "filter_")) && len(nonEmpty(values)) > 0 {
+				msg = ""
+				break
+			}
+		}
+		if msg == "" {
+			msg = Tf(lb.in, "No %s match.", pluralCaption(l.def.LabelPlural, l.plural))
+		}
 		props.Footer = joinMarkdown(msg, props.Footer)
 	}
 	lb.page.Props = props.Encode()

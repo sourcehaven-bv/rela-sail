@@ -143,7 +143,7 @@ func buildRemotes(ctx context.Context, in Input) (Built, error) {
 		p.Actions = append(p.Actions, admOpen("open:"+id, Tf(ctx, "Conflicts on %s", r.Name), id, remotePath(r.Name)))
 	}
 	if len(res.Data) == 0 {
-		p.Blocks = append(p.Blocks, admEntry("empty", T(ctx, "Remotes"), T(ctx, "No remotes are set up. Add one to .rela/remotes.yaml.")))
+		p = admNoticePage(T(ctx, "Remotes"), T(ctx, "No remotes are set up. Add one to .rela/remotes.yaml."))
 	}
 	return Built{Page: p}, nil
 }

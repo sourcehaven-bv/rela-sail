@@ -336,3 +336,13 @@ func TestViewToday_LocalZone(t *testing.T) {
 		t.Errorf("calendar today = %+v", a)
 	}
 }
+
+func TestEmptyGantt(t *testing.T) {
+	f, cfg := ganttFixture()
+	f.answers["/api/v1/_gantts/plan"] = v1.GanttResponse{}
+	p := buildAt(t, f, cfg, "/gantt/plan").Page
+	viewCheckLens(t, p, vocab.TypeTimelineV1)
+	if len(contentBlocks(p)) != 0 || p.Props["footer"] != "Nothing to show on this timeline." {
+		t.Fatalf("expected a message without bars, got %+v", p)
+	}
+}

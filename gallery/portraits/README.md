@@ -1,0 +1,1 @@
+These three profile illustrations use [Open Peeps by Pablo Stanley](https://www.dicebear.com/styles/open-peeps/) (CC0), rendered by DiceBear 9.x with seeds travel1 through travel3, size 160 and backgroundColor c8e3f5,fde3bd,e3daf7. Gallery runs read the bundled PNGs offline.

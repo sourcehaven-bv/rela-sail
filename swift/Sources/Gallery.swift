@@ -1,11 +1,13 @@
 #if SAIL_GALLERY && PERSONAL
 import SwiftUI
+import HalyardComponents
 
 /// Only compiled by the gallery runner. Each run has its own library,
 /// separate bundle identifier, and copies of synthetic documents.
 struct Gallery: View {
     private struct Story: Decodable {
         let id, app, fixture, route: String
+        let reader: String?
     }
 
     #if os(macOS)
@@ -17,6 +19,7 @@ struct Gallery: View {
     static var loaded = Set<String>()
     @State private var library = AppLibrary(defaults: UserDefaults(suiteName: UUID().uuidString)!)
     @State private var current: LibraryApp?
+    @State private var detail: String?
     @State private var route = ""
 
     var body: some View {
@@ -24,6 +27,9 @@ struct Gallery: View {
             if let current {
                 LibraryWindow(library: library, requested: current.id)
                     .environment(\.galleryRoute, route)
+                    #if os(macOS)
+                    .environment(\.gallerySelection, detail)
+                    #endif
                     .id(route)
             } else {
                 Color.clear
@@ -51,11 +57,16 @@ struct Gallery: View {
                     installed[story.fixture] = app
                 }
                 Self.loaded.removeAll()
+                #if os(macOS)
+                detail = story.reader == nil ? nil : story.route
+                route = story.reader.map { "/s/main/list/" + $0 } ?? story.route
+                #else
                 route = story.route
+                #endif
                 current = installed[story.fixture]
                 // Wait for this route, then let navigation and layout settle.
                 let deadline = ContinuousClock.now + .seconds(20)
-                while !Self.loaded.contains(route) {
+                while !Self.loaded.contains(where: { $0 == story.route || $0.hasPrefix(story.route + "?") }) {
                     guard ContinuousClock.now < deadline else {
                         throw WorkspaceError(message: "Timed out on " + story.id + ", loaded " + Self.loaded.sorted().joined(separator: ", "))
                     }

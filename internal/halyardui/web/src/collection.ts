@@ -88,6 +88,25 @@ export function collectionLayouts(r: Renderers) {
 }
 
 export function decorateRows(node: Element, page: Page, style: Presentation) {
+  const toolbar = node.querySelector(".hyc-toolbar");
+  if (toolbar) {
+    const extra = toolbar.querySelectorAll<HTMLInputElement>(".hyc-search ~ .hyc-search input");
+    const existing = toolbar.querySelector<HTMLButtonElement>(".sail-fields");
+    if (!extra.length) existing?.remove();
+    else if (!existing) {
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "sail-fields";
+      toggle.textContent = "Filter";
+      toggle.setAttribute("aria-expanded", String([...extra].some(input => input.value)));
+      toggle.onclick = () => {
+        const show = toggle.getAttribute("aria-expanded") !== "true";
+        toggle.setAttribute("aria-expanded", String(show));
+        if (show) toolbar.querySelector<HTMLInputElement>(".hyc-search ~ .hyc-search input")?.focus();
+      };
+      toolbar.querySelector(".hyc-search")?.after(toggle);
+    }
+  }
   const blocks = new Map(page.blocks.map(b => [b.id, b]));
   for (const row of node.querySelectorAll<HTMLElement>(".hy-table tbody tr[data-hy-block]")) {
     const block = blocks.get(row.dataset.hyBlock ?? "");
@@ -96,7 +115,7 @@ export function decorateRows(node: Element, page: Page, style: Presentation) {
     if (title) {
       const text = block.props?.text;
       title.dataset.excerpt = style.preview === "body" && typeof text === "string" ? text : "";
-      title.dataset.initials = style.thumbnail === "initials" ? (block.label ?? "").split(/\s+/).slice(0, 2).map(s => s[0]).join("").toUpperCase() : "";
+      title.dataset.initials = style.thumbnail && style.thumbnail !== "none" && !title.querySelector("img.hy-thumb") ? (block.label ?? "").split(/\s+/).slice(0, 2).map(s => s[0]).join("").toUpperCase() : "";
     }
     for (const cell of row.querySelectorAll<HTMLElement>("td[data-field]")) {
       const key = cell.dataset.field;

@@ -395,7 +395,8 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 		// Only entry content owns the body editor and its actions.
 		// Content collected by a traversal belongs to the related rows.
 		entryBody := s.Display == "content" && (s.Source == "" || s.Source == "entry")
-		if entryBody && !bodyEnabled(ec.in.Config, ec.typ) && s.Content == "" && ec.e.Content == "" {
+		if entryBody && strings.TrimSpace(s.Content) == "" && strings.TrimSpace(ec.e.Content) == "" &&
+			(!ec.editingBody() || !bodyEnabled(ec.in.Config, ec.typ)) {
 			continue
 		}
 		switch {
@@ -449,16 +450,14 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 			t.count = -1
 		}
 		if len(blocks) == 0 {
-			placeholder := emptyBlock(ec.in.Lang, t.id, s.EmptyMessage)
-			// A compact reader may omit a default placeholder. Never make
-			// the client infer emptiness from translated text.
-			if s.Source != "" && s.Source != "entry" && s.EmptyMessage == "" &&
-				!s.Incomplete && !s.Truncated && len(ec.in.Sail.Style(ec.typ).Detail) > 0 &&
-				(s.Display == "cards" || s.Display == "list" || s.Display == "table") {
-				placeholder.Class = "detail:empty"
-				pb.page.Classes[placeholder.Class] = halyard.Class{}
+			// Hide unfilled relations in every reader. Preserve explicit
+			// guidance, incomplete results and sections that offer linking.
+			_, linkable := pb.links[t.id]
+			if !linkable && s.Source != "" && s.Source != "entry" && s.EmptyMessage == "" &&
+				!s.Incomplete && !s.Truncated && (s.Display == "cards" || s.Display == "list" || s.Display == "table") {
+				continue
 			}
-			t.blocks = []halyard.Block{placeholder}
+			t.blocks = []halyard.Block{emptyBlock(ec.in.Lang, t.id, s.EmptyMessage)}
 			t.count = 0
 		}
 		pb.tabs = append(pb.tabs, t)
@@ -733,33 +732,23 @@ func (ec *entityCtx) bodyBlock(pb *pageBuild, s v1.ViewSection) halyard.Block {
 		content = ec.e.Content
 	}
 	label, shown := leadHeading(content)
-	empty := strings.TrimSpace(content) == ""
 	text := vocab.TextV1{Text: shown, Markdown: shown}
-	if empty {
-		// A placeholder in place of an empty body, so the block says what
-		// is missing rather than showing only its menu.
-		none := T(ec.in, "No description yet")
-		text = vocab.TextV1{Text: none, Markdown: "_" + none + "_"}
-	}
 	b := halyard.Block{ID: bodyBlock, Type: vocab.TypeTextV1, Label: orStr(label, T(ec.in, "Description")),
 		Props: text.Encode()}
-	if b.Label == s.Heading || label == "" && !empty && len(ec.in.Sail.Style(ec.typ).Detail) > 0 {
+	if b.Label == s.Heading || label == "" && len(ec.in.Sail.Style(ec.typ).Detail) > 0 {
 		b.Label = ""
 	}
 	if ec.e.Versions != nil && ec.e.Versions.Content != "" {
 		b.V = map[string]string{"content": ec.e.Versions.Content}
 	}
 	var acts []string
-	if ec.quotable() && !empty {
+	if ec.quotable() {
 		b.Marks = ec.commentMarks(pb.page, content, shown)
 		acts = append(acts, actQuote)
 		pb.page.Actions = append(pb.page.Actions, ec.quoteActions()...)
 	}
 	if !ec.past && ec.e.Actions["update"] {
 		editLabel := T(ec.in, "Edit description")
-		if empty {
-			editLabel = T(ec.in, "Add description")
-		}
 		acts = append(acts, "body")
 		if sameTasks(shown, ec.e.Content) && len(vocab.Tasks(shown)) > 0 {
 			// Task ticks (vocabulary 5.3): the boxes the client draws are

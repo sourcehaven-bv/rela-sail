@@ -41,6 +41,13 @@ type calendarEvent struct {
 	startDay, endDay time.Time
 }
 
+type compactCalendarKey struct{}
+
+// WithCompactCalendar prefers a week on small screens when opening a calendar.
+func WithCompactCalendar(ctx context.Context) context.Context {
+	return context.WithValue(ctx, compactCalendarKey{}, true)
+}
+
 // viewNow is the clock of the views' default anchors; tests replace it.
 var viewNow = time.Now
 
@@ -70,6 +77,9 @@ func buildCalendar(ctx context.Context, in Input) (Built, error) {
 	view := q.Get("view")
 	if view != vocab.CalendarV1ViewMonth && view != vocab.CalendarV1ViewWeek && view != vocab.CalendarV1ViewDay {
 		view = cfg.DefaultView
+		if ctx.Value(compactCalendarKey{}) == true && (view == "" || view == vocab.CalendarV1ViewMonth) {
+			view = vocab.CalendarV1ViewWeek
+		}
 		if view == "" {
 			view = vocab.CalendarV1ViewMonth
 		}
@@ -324,10 +334,10 @@ func calendarRows(ctx context.Context, in Input, plural string, params url.Value
 func calendarBar(l Lang, row v1.Entity, src uiconf.CalendarSource, color *vocab.Swatch, cfg uiconf.Calendar,
 	def v1.EntityType, address string, vals Values,
 	included map[string]v1.Entity) (halyard.Block, calendarEvent, bool) {
-	start := viewValue(row.Properties[src.Date])
+	start := calendarValue(def.Properties[src.Date].Type, viewValue(row.Properties[src.Date]))
 	end := start
 	if src.EndDate != "" {
-		if e := viewValue(row.Properties[src.EndDate]); e != "" {
+		if e := calendarValue(def.Properties[src.EndDate].Type, viewValue(row.Properties[src.EndDate])); e != "" {
 			end = e
 		}
 	}

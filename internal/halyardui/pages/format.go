@@ -79,6 +79,17 @@ func isDateType(typ string) bool {
 	return typ == "date" || typ == "datetime"
 }
 
+// YAML imports may encode a calendar date as a midnight timestamp.
+// A date is a civil day in its source zone. Never shift it to the viewer's zone.
+func calendarValue(typ, value string) string {
+	if typ == "date" && len(value) > len(time.DateOnly) {
+		if day, err := time.Parse(time.RFC3339Nano, value); err == nil {
+			return day.Format(time.DateOnly)
+		}
+	}
+	return value
+}
+
 // typedField is a field with label label and stored value s: a date or
 // instant field with its raw value when s is one, else text.
 func typedField(l Lang, key, label, s string) baseline.Field {
@@ -98,7 +109,7 @@ func withRaw(l Lang, f baseline.Field, typ string, values []string) baseline.Fie
 	if len(values) != 1 || !isDateType(typ) {
 		return f
 	}
-	if kind, raw, _, ok := dateValue(l, values[0]); ok && kind != "" {
+	if kind, raw, _, ok := dateValue(l, calendarValue(typ, values[0])); ok && kind != "" {
 		f.Kind, f.Raw = kind, raw
 	}
 	return f

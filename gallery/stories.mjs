@@ -30,7 +30,11 @@ export function catalog() {
   function install(app, density, rows, configure) {
     const fixture = app + "-" + density;
     fixtures.set(fixture, { app, rows, configure });
+    const config = read(app, "app");
+    configure?.(config);
+    const split = Object.keys(config.lists ?? {}).filter(id => config.ui?.sail?.lists?.[id]?.layout === "split");
     return (key, name, path, expect) => stories.push({
+      reader: path.startsWith("entity/") ? split.find(id => config.lists[id].entity_type === path.split("/")[1]) : undefined,
       id: app + "-" + key, app, fixture, density, name, route: "/s/main/" + path, expect,
       count: rows.filter(r => !r.to).length,
     });
@@ -90,8 +94,12 @@ export function catalog() {
   const contacts = install("contacts", "sample", people.map((name, i) => row("contact", "CON-" + number(i), name, i ? {} : {
     email: "renee.vandermeer@example.com", organization: "North Sea Maritime Education and Research Cooperative",
     phone: "+1 202 555 0146", birthday: "1986-03-27", followup: "2027-01-21",
-  })));
-  contacts("people", "Names and missing details", "list/contacts");
+  })).map((person, i) => {
+    const portrait = [2, 3, 5].indexOf(i);
+    if (portrait >= 0) person.portrait = portrait + 1;
+    return person;
+  }));
+  contacts("people", "Profile pictures, initials and missing details", "list/contacts");
   contacts("full", "Long organization and contact links", "entity/contact/CON-0001", people[0]);
   contacts("name", "Name only", "entity/contact/CON-0002", people[1]);
 
@@ -114,10 +122,16 @@ export function materialize(root, key, { app, rows, configure }, day) {
   const save = (path, text) => writeFileSync(join(dir, path), text);
   save("schema.yaml", readFileSync(join(templates, app, "schema.yaml")));
   save("app.yaml", stringify(config));
-  for (const { id, type, to, properties, dates, body = "" } of rows) {
+  for (const { id, type, to, properties, dates, portrait, body = "" } of rows) {
     const fields = to ? { from: id, relation: type, to, ...properties } : { id, type, ...properties };
     for (const [k, offset] of Object.entries(dates ?? {})) {
       fields[k] = new Date(Date.parse(day) + offset * 86400000).toISOString().slice(0, 10);
+    }
+    if (portrait) {
+      const folder = "attachments/" + id + "/photo";
+      mkdirSync(join(dir, folder), { recursive: true });
+      fields.photo = folder + "/portrait.png";
+      save(fields.photo, readFileSync(new URL("./portraits/" + portrait + ".png", import.meta.url)));
     }
     const folder = to ? "relations" : "entities/" + type + "s";
     mkdirSync(join(dir, folder), { recursive: true });

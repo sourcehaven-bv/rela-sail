@@ -1,0 +1,30 @@
+--- a/components/Sources/HalyardComponents/Toolbar.swift
++++ b/components/Sources/HalyardComponents/Toolbar.swift
+@@ -295,7 +295,7 @@
+     func body(content: Content) -> some View {
+         let inline = item.region != nil
+         let searchable = inline ? nil : toolbar.searches.first
+-        let fields = inline || !compact ? toolbar.searches.filter { $0.id != searchable?.id } : []
++        let fields = inline ? toolbar.searches : []
+         let chips = filters.filter(\.isSet)
+         content
+             .modifier(SearchableIf(item: item, input: searchable, drawer: toolbar.period != nil))
+@@ -349,15 +349,11 @@
+             }
+     }
+
+-    @Environment(\.horizontalSizeClass) private var sizeClass
+-
+-    private var compact: Bool { sizeClass == .compact }
+-
+-    // Only the primary search needs a permanent field on a phone. Keep
+-    // extra text criteria editable with the filters, including active chips.
++    // Keep one list search. Scoped text criteria use the existing filter
++    // editor and removable chips on desktop and compact screens alike.
+     private var filters: [ToolbarInput] {
+-        guard compact, item.region == nil else { return toolbar.filters }
++        guard item.region == nil else { return toolbar.filters }
+         return toolbar.filters + toolbar.searches.dropFirst()
+     }
+
+     @ViewBuilder private var menus: some View {

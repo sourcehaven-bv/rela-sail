@@ -1,3 +1,4 @@
+import { linkedActions } from "./linked-actions";
 import { groupEmptyFields } from "./atlas";
 import { navigationTools } from "./navigation";
 import type {} from "@sourcehaven/halyard/lit/app";
@@ -20,6 +21,7 @@ if (import.meta.env.VITE_SAIL_THEME === "atlas") document.documentElement.classL
 const inspect = inspectorEnabled();
 const w = wire(location, globalThis.fetch.bind(globalThis));
 const app = document.querySelector("halyard-app")!;
+linkedActions(app);
 if (import.meta.env.VITE_SAIL_THEME === "atlas") groupEmptyFields(app);
 app.navigationTools = navigationTools();
 app.setAttribute("data-table-preferences", "");

@@ -10,6 +10,7 @@ require (
 	github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20270101081608-7b82821d3845
 	github.com/wailsapp/wails/v3 v3.3.0-nightly.20261226
 	github.com/yuin/gopher-lua v1.1.2
+	golang.org/x/term v0.49.0
 	golang.org/x/text v0.45.0
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -175,7 +176,6 @@ require (
 	golang.org/x/oauth2 v0.35.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
-	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/ini.v1 v1.67.3 // indirect

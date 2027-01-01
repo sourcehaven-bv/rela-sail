@@ -832,17 +832,11 @@ func TestEntityPage_EmptyDescription(t *testing.T) {
 	ctx := WithLang(context.Background(), LangNL)
 	built := entityBuild(t, f, testConfig(), ctx, "/entity/ticket/TKT-1")
 	p := built.Page
-	b := block(p, bodyBlock)
-	if b == nil {
-		t.Fatal("no body block")
+	if block(p, bodyBlock) != nil || actionByID(p, "body") != nil {
+		t.Error("an empty description should not render a block or its menu")
 	}
-	if tx := dec(t, b.Props, vocab.DecodeTextV1); tx.Text != "Nog geen beschrijving" || !strings.Contains(tx.Markdown, "Nog geen beschrijving") {
-		t.Errorf("empty body = %+v, want the placeholder", tx)
-	}
-	if a := actionByID(p, "body"); a == nil || a.Label != "Beschrijving toevoegen" {
-		t.Errorf("body action = %+v, want Beschrijving toevoegen", a)
-	} else if in := declared(built, "body"); len(in) != 1 || in[0].Value != "" {
-		t.Errorf("body input = %+v, want an empty value, not the placeholder", in)
+	if actionByID(p, "edit") == nil {
+		t.Error("missing record edit action")
 	}
 	if actionByID(p, actQuote) != nil {
 		t.Error("an empty body offers quotes")

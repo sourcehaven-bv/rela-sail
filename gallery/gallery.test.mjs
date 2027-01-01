@@ -25,6 +25,15 @@ test("every template has empty and populated stories with distinct capture paths
   }
 });
 
+test("only records with a configured split list start inside that list", () => {
+  const { stories } = catalog();
+  const reader = id => stories.find(s => s.id === id).reader;
+  assert.equal(reader("tasks-summary"), "tasks");
+  assert.equal(reader("contacts-name"), "contacts");
+  assert.equal(reader("tasks-project"), undefined);
+  assert.equal(reader("tasks-new"), undefined);
+});
+
 test("busy project crosses month boundaries and keeps its linked tasks", t => {
   const root = temporary(t);
   const key = "tasks-busy";
@@ -50,4 +59,18 @@ test("reports reject missing captures and escape terminal data", t => {
   assert.ok(html.includes(`data-copy="${story.id} / Terminal"`));
   assert.match(readFileSync(join(dir, "tui", story.id + ".html"), "utf8"), /rgb\(101,\s*213,\s*194\)/);
   assert.match(JSON.parse(readFileSync(join(dir, "manifest.json"))).shots[file], /^[a-f0-9]{64}$/);
+});
+
+test("contacts mix real image attachments with initials", t => {
+  const root = temporary(t);
+  const key = "contacts-sample";
+  materialize(root, key, catalog().fixtures.get(key), "2027-01-01");
+  const dir = join(root, key);
+  assert.equal(readdirSync(join(dir, "attachments")).length, 3);
+  assert.doesNotMatch(readFileSync(join(dir, "entities/contacts/CON-0002.md"), "utf8"), /photo:/);
+  for (const id of readdirSync(join(dir, "attachments"))) {
+    const path = "attachments/" + id + "/photo/portrait.png";
+    assert.ok(readFileSync(join(dir, "entities/contacts", id + ".md"), "utf8").includes(path));
+    assert.equal(readFileSync(join(dir, path)).subarray(1, 4).toString(), "PNG");
+  }
 });

@@ -70,3 +70,15 @@ func TestValuesFieldFormats(t *testing.T) {
 		t.Errorf("displayValue = %q", got)
 	}
 }
+
+func TestCalendarValuePreservesLocalDay(t *testing.T) {
+	for _, stamp := range []string{"2027-01-02T00:00:00Z", "2027-01-02T00:00:00+09:00", "2027-01-02T23:00:00-07:00"} {
+		if calendarValue("date", stamp) != "2027-01-02" || calendarValue("datetime", stamp) != stamp {
+			t.Errorf("wrong calendar conversion for %q", stamp)
+		}
+		f := withRaw(LangEN, baseline.Field{}, "date", []string{stamp})
+		if f.Kind != baseline.FieldKindDate || f.Raw != "2027-01-02" {
+			t.Errorf("wrong raw field: %+v", f)
+		}
+	}
+}

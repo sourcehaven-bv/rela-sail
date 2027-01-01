@@ -143,6 +143,7 @@ func cellField(l Lang, schema *v1.Schema, name string, col v1.PropertyDef, val a
 			f.Value = valueLabel(schema, col, t)
 		}
 		if isDateType(col.Type) {
+			t = calendarValue(col.Type, t)
 			f = withRaw(l, baseline.Field{Field: name, Label: f.Label, Value: shownDate(l, t)}, col.Type, []string{t})
 		}
 	default:

@@ -41,11 +41,17 @@ func (ec *entityCtx) fileBlocks(pb *pageBuild, i int, f v1.SectionField) []halya
 	if ec.e.Attachments != nil {
 		files = (*ec.e.Attachments)[f.Property]
 	}
+	prop := ec.def.Properties[f.Property]
+	// The generated edit form includes image inputs. Keep inline upload
+	// available for custom edit forms which may omit the field.
+	if len(files) == 0 && prop.Display != nil && prop.Display.Image && !prop.Required &&
+		formOf(ec.in, ec.typ, "edit") == "" {
+		return nil
+	}
 	text := ""
 	if len(files) == 0 {
 		text = T(ec.in, "No files")
 	}
-	prop := ec.def.Properties[f.Property]
 	if prop.Max != nil {
 		text += " (" + strconv.Itoa(len(files)) + " / " + strconv.Itoa(*prop.Max) + ")"
 	}

@@ -17,3 +17,4 @@ entities:
       organization: {type: string, label: Organization}
       birthday: {type: date, label: Birthday}
       followup: {type: date, label: Next follow-up}
+      photo: {type: file, label: Photo, display: {image: true}}

@@ -40,9 +40,10 @@ struct LinkedTaskRow: View {
                 .fontWeight(.medium)
                 .strikethrough(done)
                 .foregroundStyle(done ? .secondary : .primary)
-                .layoutPriority(1)
+                .lineLimit(2)
+                .help(item.name ?? "")
             Spacer(minLength: 0)
-            metadata(color)
+            HStack(spacing: 10) { metadata(color) }.fixedSize()
             #endif
         }
         .padding(.vertical, 3)

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"path/filepath"
 	"time"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
@@ -39,9 +40,20 @@ const maxStreams = 1024
 const maxStreamsPerPrincipal = 8
 
 // Builder returns the [uihost.Builder] of the Halyard UI.
-func Builder() uihost.Builder {
+func Builder() uihost.Builder { return ProjectBuilder(func() string { return "" }) }
+
+// ProjectBuilder scopes personal view options to the opened project.
+func ProjectBuilder(project func() string) uihost.Builder {
 	return func(h uihost.Host) uihost.UI {
 		ui, err := New(h)
+		if path := project(); err == nil && path != "" {
+			if root, e := filepath.Abs(path); e == nil {
+				handler := ui.api
+				ui.api = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					handler.ServeHTTP(w, r.WithContext(pages.WithListOptions(r.Context(), root)))
+				})
+			}
+		}
 		// coverage-ignore-start: panic-invariant: the server sets every Host field
 		if err != nil {
 			panic(err)

@@ -99,3 +99,9 @@ func TestDesktopStreamCloses(t *testing.T) {
 		t.Fatal("handler did not stop when the stream was closed")
 	}
 }
+
+func TestSummaryText(t *testing.T) {
+	if got := summaryText("  Renée\n\x1b[31mvan\x1b[0m der Meer", 10); got != "Renée van\nder Meer" {
+		t.Errorf("summary = %q", got)
+	}
+}

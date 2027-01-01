@@ -3,7 +3,9 @@ module github.com/Sourcehaven-BV/rela-sail
 go 1.27.5
 
 require (
+	charm.land/lipgloss/v2 v2.1.1
 	github.com/Sourcehaven-BV/rela v0.0.0-20261231141315-76d73e836f15
+	github.com/charmbracelet/x/ansi v0.12.2
 	github.com/sourcehaven-bv/halyard-components/go v0.0.0-20261230122203-ee50bd096c0d
 	github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20270101081608-ac54035a3cfa
 	github.com/sourcehaven-bv/halyard/go v0.0.0-20261230140341-bd269ebd8840
@@ -19,7 +21,6 @@ require (
 	charm.land/bubbles/v2 v2.2.2 // indirect
 	charm.land/bubbletea/v2 v2.4.1 // indirect
 	charm.land/glamour/v2 v2.1.0 // indirect
-	charm.land/lipgloss/v2 v2.1.1 // indirect
 	dario.cat/mergo v1.0.2 // indirect
 	github.com/JohannesKaufmann/dom v0.3.2 // indirect
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.3 // indirect
@@ -66,7 +67,6 @@ require (
 	github.com/charmbracelet/huh v1.0.1 // indirect
 	github.com/charmbracelet/lipgloss v1.1.1 // indirect
 	github.com/charmbracelet/ultraviolet v0.0.0-20261204153200-39a299002c94 // indirect
-	github.com/charmbracelet/x/ansi v0.12.2 // indirect
 	github.com/charmbracelet/x/cellbuf v0.0.15 // indirect
 	github.com/charmbracelet/x/exp/slice v0.0.0-20260122224438-b01af16209d9 // indirect
 	github.com/charmbracelet/x/exp/strings v0.0.0-20260122224438-b01af16209d9 // indirect

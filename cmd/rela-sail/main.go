@@ -29,5 +29,13 @@ func main() {
 		}
 		return
 	}
-	os.Exit(relaserver.Main(context.Background(), os.Args, relaserver.WithProjectCheck(sailversion.Server), relaserver.WithUI(halyardui.Builder())))
+	var project string
+	check := func(ctx context.Context, path string) error {
+		if err := sailversion.Server(ctx, path); err != nil {
+			return err
+		}
+		project = path
+		return nil
+	}
+	os.Exit(relaserver.Main(context.Background(), os.Args, relaserver.WithProjectCheck(check), relaserver.WithUI(halyardui.ProjectBuilder(func() string { return project }))))
 }

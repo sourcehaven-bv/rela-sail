@@ -1,8 +1,8 @@
-import { html } from "lit";
+import { html, render } from "lit";
 import { ref } from "lit/directives/ref.js";
 import type { Page } from "@sourcehaven/halyard";
 import type { Renderers, View } from "@sourcehaven/halyard/lit";
-import { T, checkLens, CHECK_OK, claimedActions, decodeTableV1 } from "@sourcehaven/halyard-components";
+import { T, icon, checkLens, CHECK_OK, claimedActions, decodeTableV1 } from "@sourcehaven/halyard-components";
 
 type Presentation = {
   id: string;
@@ -13,6 +13,9 @@ type Presentation = {
   trailing?: string;
   preview?: string;
   thumbnail?: string;
+  leading?: string;
+  symbol?: string;
+  density?: string;
 };
 
 // Only bare row gestures open the detail. Keep native controls, links,
@@ -66,7 +69,7 @@ export function collectionLayouts(r: Renderers) {
       } catch { /* Keep the local choice until this view is replaced. */ }
     };
     let observer: MutationObserver | undefined;
-    return html`<div class="sail-collection" @click=${followRow} @keydown=${followRow} data-layout=${mode} ${ref((node) => {
+    return html`<div class="sail-collection" @click=${followRow} @keydown=${followRow} data-layout=${mode} data-density=${style.density || "auto"} ${ref((node) => {
       observer?.disconnect();
       if (!node) return;
       const refresh = () => decorateRows(node, it.page, style);
@@ -115,14 +118,28 @@ export function decorateRows(node: Element, page: Page, style: Presentation) {
     if (title) {
       const text = block.props?.text;
       title.dataset.excerpt = style.preview === "body" && typeof text === "string" ? text : "";
-      title.dataset.initials = style.thumbnail && style.thumbnail !== "none" && !title.querySelector("img.hy-thumb") ? (block.label ?? "").split(/\s+/).slice(0, 2).map(s => s[0]).join("").toUpperCase() : "";
+      title.dataset.initials = (style.leading === "image" || (!style.leading && style.thumbnail && style.thumbnail !== "none")) && !title.querySelector("img.hy-thumb") ? (block.label ?? "").split(/\s+/).slice(0, 2).map(s => s[0]).join("").toUpperCase() : "";
+      const symbol = style.leading === "icon" ? style.symbol : "";
+      let mark = title.querySelector<HTMLElement>(".sail-row-icon");
+      if (!symbol) {
+        mark?.remove();
+      } else if (mark?.dataset.name !== symbol) {
+        mark ??= document.createElement("span");
+        mark.className = "sail-row-icon";
+        mark.dataset.name = symbol;
+        render(icon(symbol, 18), mark);
+        title.prepend(mark);
+      }
     }
+    let simple = !title?.dataset.excerpt;
     for (const cell of row.querySelectorAll<HTMLElement>("td[data-field]")) {
       const key = cell.dataset.field;
       if (!key) continue;
       cell.dataset.role = key === style.heading ? "heading" : key === style.trailing ? "trailing" :
         key === style.subtitle ? "subtitle" : key === style.preview ? "preview" :
         Array.isArray(style.badges) && style.badges.includes(key) ? "badge" : "other";
+      if (["badge", "subtitle", "preview"].includes(cell.dataset.role) && cell.textContent?.trim()) simple = false;
     }
+    row.dataset.simple = String(simple);
   }
 }

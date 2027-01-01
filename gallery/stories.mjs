@@ -65,7 +65,17 @@ export function catalog() {
   }));
   const full = install("tasks", "busy", [...sample, ...tasks,
     ...tasks.map((r, i) => ({ id: "PRJ-WKND", type: "contains", to: r.id, properties: { _order_out: i + 4 } }))]);
-  full("list", "Full task list", "list/tasks");
+  full("list", "Tasks by due date", "list/tasks");
+  const rows = fixtures.get("tasks-busy").rows;
+  install("tasks", "status", rows, app => {
+    app.lists.tasks.group_by = { property: "status" };
+    app.ui.sail.lists.tasks.density = "comfortable";
+  })("status", "Tasks by status", "list/tasks");
+  install("tasks", "quiet", rows, app => {
+    delete app.lists.tasks.group_by;
+    delete app.ui.sail.lists.tasks.badges;
+    app.ui.sail.lists.tasks.density = "compact";
+  })("quiet", "Compact checklist", "list/tasks");
   full("long", "Long title and checklist", "entity/task/TAS-0001", titles[0]);
   full("relations", "Project with 27 tasks", "entity/project/PRJ-WKND");
   full("board", "Board with uneven card heights", "kanban/board");

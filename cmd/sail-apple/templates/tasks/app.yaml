@@ -20,6 +20,7 @@ lists:
     entity_type: task
     create_form: entry
     empty_message: Create a task to get started.
+    group_by: {property: deadline, buckets: relative}
     columns:
       - {property: title, sortable: true}
       - {property: status, sortable: true}
@@ -113,7 +114,7 @@ ui:
     boards:
       board: {hide_card_ids: true}
     lists:
-      tasks: {creation: inline, quick: [status, deadline, part_of], layout: split, badges: [status], trailing: deadline}
+      tasks: {leading: toggle, control: status, on: done, off: todo, creation: inline, quick: [status, deadline, part_of], layout: split, badges: [status], trailing: deadline}
       projects: {creation: inline, layout: table}
     types:
       project:

@@ -67,7 +67,12 @@ func open(ctx context.Context, path string, previewOnly bool, expected *relaapp.
 			return nil, errors.Join(err, p.Close())
 		}
 	}
-	handler, err := p.Handler(halyardui.Builder())
+	handler, err := p.Handler(halyardui.ProjectBuilder(func() string {
+		if info.Preview != nil {
+			return ""
+		}
+		return path
+	}))
 	if err != nil {
 		return nil, errors.Join(err, p.Close())
 	}

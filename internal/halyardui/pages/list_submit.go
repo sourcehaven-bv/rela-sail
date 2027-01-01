@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
 	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
@@ -18,6 +19,7 @@ const maxBulk = halyard.MaxSubjects
 // listSubmit performs the actions of one built list page, with the rows
 // and their version tokens the build read.
 type listSubmit struct {
+	style           sailconf.ListStyle
 	orderByRelation *relationOrder
 	positionPages   map[string]int
 	lang            Lang
@@ -44,6 +46,21 @@ func (ls *listSubmit) submit(ctx context.Context, a *halyard.Action, s *halyard.
 		return ls.submitMany(ctx, a, s.Subjects)
 	}
 	switch {
+	case a.ID == "view-options" && ls.l.options != nil:
+		out, err := ls.l.options.save(s)
+		if err == nil && out.Outcome == halyard.Stored {
+			q := cloneQuery(ls.query)
+			q.Del("page")
+			q.Del("sort")
+			// A changed path invalidates the covered list on clients that retain their navigation stack.
+			if q.Has("sail_view") {
+				q.Del("sail_view")
+			} else {
+				q.Set("sail_view", "1")
+			}
+			out.To, out.Intent = ls.self(q), "replace"
+		}
+		return out, err
 	case a.ID == "undo":
 		return ls.undo(ctx, s)
 	case strings.HasPrefix(a.ID, "tool:"):
@@ -57,6 +74,12 @@ func (ls *listSubmit) submit(ctx context.Context, a *halyard.Action, s *halyard.
 		return unknownSubject(langOf(ctx), s.Subject), nil
 	}
 	switch {
+	case a.ID == checkRow || a.ID == uncheckRow:
+		id, value := ls.l.controlFor(ls.style, e)
+		if id != a.ID {
+			return unknownSubject(langOf(ctx), s.Subject), nil
+		}
+		return patchField(ctx, ls.api, ls.l.plural, e, ls.style.Control, value, s, ls.world)
 	case a.ID == "delete":
 		return ls.delete(ctx, rowAddr(e), s.Subject)
 	case a.ID == "assign":

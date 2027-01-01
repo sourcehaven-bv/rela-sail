@@ -13,6 +13,8 @@ import (
 	"os/signal"
 	"strings"
 
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/sourcehaven-bv/halyard-components/go/tuilens"
 	"github.com/sourcehaven-bv/halyard-components/go/vocab"
 	"github.com/sourcehaven-bv/halyard/go/client/tui"
@@ -131,14 +133,25 @@ func sailRecord(it tui.Item[vocab.RecordV1]) string {
 	it.Props.Key = "" // technical identifier
 	fs := it.Props.Fields
 	if it.Titled && (it.Block.Class == "detail:subject" || strings.HasPrefix(it.Block.ID, "detail:section:")) && len(fs) > 0 {
-		if fs[0].Field == "_kind" && len(fs) > 1 {
+		if fs[0].Field == "_kind" {
 			it.Props.Fields = fs[1:]
 		}
-		// The pane or group already names this record. Keep the original
-		// renderer's field colours and links, without repeating its title.
-		_, body, ok := strings.Cut(tuilens.ViewRecord(it), "\n")
-		if ok {
-			return strings.ReplaceAll(strings.TrimPrefix(body, "  "), "\n  ", "\n")
+		// A summary is a reading surface. Keep each label beside its own
+		// value in reading order, independent of the width of other fields.
+		var lines []string
+		width := max(8, it.Width-2)
+		muted := lipgloss.NewStyle().Faint(true)
+		strong := lipgloss.NewStyle().Bold(true)
+		for _, f := range it.Props.Fields {
+			if v := summaryText(f.Value, width); v != "" {
+				if label := summaryText(f.Label, width); label != "" {
+					lines = append(lines, muted.Render(label))
+				}
+				lines = append(lines, strong.Render(v), "")
+			}
+		}
+		if len(lines) > 0 {
+			return strings.Join(lines[:len(lines)-1], "\n")
 		}
 	}
 	if it.Titled && len(fs) == 1 && fs[0].Field == "_kind" && fs[0].Value != "" {
@@ -158,4 +171,8 @@ func sailRecord(it tui.Item[vocab.RecordV1]) string {
 		}
 	}
 	return tuilens.ViewRecord(it)
+}
+
+func summaryText(s string, width int) string {
+	return ansi.Wrap(strings.Join(strings.Fields(tui.Line(ansi.Strip(s))), " "), width, "")
 }

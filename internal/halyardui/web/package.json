@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@sourcehaven/halyard": "github:sourcehaven-bv/halyard#bd269ebd8840ec5bc8b9835f827afa8b47fe2ff5",
-    "@sourcehaven/halyard-components": "github:sourcehaven-bv/halyard-components#8cb21e88694a436c9e96f060f13a0bb1a9c1600f",
+    "@sourcehaven/halyard-components": "github:sourcehaven-bv/halyard-components#47b1e07063caf5aaaac8b87bc131d405e2f707a6",
     "lit": "^3.3.3"
   },
   "devDependencies": {
@@ -23,6 +23,6 @@
   },
   "allowScripts": {
     "github:sourcehaven-bv/halyard#bd269ebd8840ec5bc8b9835f827afa8b47fe2ff5": true,
-    "github:sourcehaven-bv/halyard-components#8cb21e88694a436c9e96f060f13a0bb1a9c1600f": true
+    "github:sourcehaven-bv/halyard-components#47b1e07063caf5aaaac8b87bc131d405e2f707a6": true
   }
 }

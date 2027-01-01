@@ -970,7 +970,7 @@ func (ec *entityCtx) entityRow(prefix string, e v1.ViewEntity, showType bool) ha
 	if showType {
 		r.field("_kind", T(ec.in, "Kind"), labelOfType(ec.schema, e.Type))
 	}
-	r.Tone = ec.statusTone(e.Type, e.Props)
+	r.Tone = ec.markerTone(e.Type, e.Props)
 	return r.block(prefix+e.ID, recordTitle(ec.in, e.Title, e.ID))
 }
 
@@ -1027,7 +1027,7 @@ func (ec *entityCtx) tableRow(prefix string, row v1.ViewRow, cols []v1.ViewColum
 	label = recordTitle(ec.in, label, row.EntityID)
 	r.look(lk)
 	r.Thumb = vals.Thumb(row.EntityType, ec.schema.Entities[row.EntityType].Plural, row.EntityID, row.Props)
-	r.Tone = ec.statusTone(row.EntityType, row.Props)
+	r.Tone = ec.markerTone(row.EntityType, row.Props)
 	return r.block(prefix+row.EntityID, label)
 }
 
@@ -1052,16 +1052,13 @@ func labelOfType(schema *v1.Schema, t string) string {
 	return humanize(t)
 }
 
-// statusTone is the tone of a row from its status property, when the
-// config styles the value and the style means a state (Values.Tone).
-func (ec *entityCtx) statusTone(typ string, props map[string]any) string {
-	if _, ok := ec.schema.Entities[typ]; !ok || ec.in.Config == nil {
+// Use the configured marker for related records, regardless of its field name.
+func (ec *entityCtx) markerTone(typ string, props map[string]any) string {
+	key := ec.in.Sail.Style(typ).Marker
+	if key == "" {
 		return ""
 	}
-	if _, ok := props["status"].(string); !ok {
-		return ""
-	}
-	return newValuesIn(ec.schema, ec.in).Tone(typ, "status", props["status"])
+	return newValuesIn(ec.schema, ec.in).Tone(typ, key, props[key])
 }
 
 // layout lays the sections out on the page, stacked as in the SPA: their

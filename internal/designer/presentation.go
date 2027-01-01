@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/pages"
+	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
 	h "github.com/sourcehaven-bv/halyard/go"
 	"github.com/sourcehaven-bv/halyard/go/domain/baseline"
 	"github.com/sourcehaven-bv/halyard/go/server"
@@ -130,21 +131,29 @@ func (d Draft) presentationFields(id string) []input {
 	add("density", "Row spacing", "Automatic", []baseline.Choice{{Value: "compact", Label: "Compact"}, {Value: "comfortable", Label: "Comfortable"}})
 	leading := []baseline.Choice{{Value: "none", Label: "None"}, {Value: "image", Label: "Image or initials"}, {Value: "icon", Label: "Icon"}}
 	if len(controls) > 0 {
-		leading = append(leading, baseline.Choice{Value: "status", Label: "Status indicator"}, baseline.Choice{Value: "toggle", Label: "Checkbox"})
+		for _, key := range []string{"checkbox", "completion", "favourite", "flag", "pin", "switch"} {
+			leading = append(leading, baseline.Choice{Value: key, Label: title(key)})
+		}
+		if len(states) > 0 {
+			leading = append(leading, baseline.Choice{Value: "pill", Label: "Choice pill"})
+		}
+		leading = append(leading, baseline.Choice{Value: "status", Label: "Status indicator"})
 	}
 	add("leading", "Leading control", "Automatic", leading)
+	fields[len(fields)-1].Help = "Only Completion crosses out the title. A choice pill opens a menu of allowed values."
 	if len(controls) > 0 {
-		add("control", "Status or checkbox field", "None", controls)
+		add("control", "Control field", "None", controls)
 		if len(states) > 0 {
-			add("on", "Checked value", "Use yes for a switch", states)
-			add("off", "Unchecked value", "Use no for a switch", states)
+			add("on", "Checked value", "Yes for a boolean", states)
+			add("off", "Unchecked value", "No for a boolean", states)
 		}
 	}
 	var symbols []baseline.Choice
-	for _, k := range []string{"star", "calendar", "document", "folder", "user", "tag", "bell", "clock"} {
+	for _, k := range rowSymbols {
 		symbols = append(symbols, baseline.Choice{Value: k, Label: title(k)})
 	}
 	add("symbol", "Icon", "None", symbols)
+	fields[len(fields)-1].Format = "symbol"
 	if len(columns) > 1 {
 		add("heading", "Title", "Record title", columns[1:])
 		add("subtitle", "Subtitle", "None", columns[1:])
@@ -224,11 +233,27 @@ func (d Draft) composerChoices(form, props object) (titles, notes, quick []basel
 
 func (d Draft) presentationPage(p screen, x []string) (*h.Page, error) {
 	p.Title = "List presentation"
+	if len(x) == 3 {
+		fields := d.toneFields(x[1], x[2])
+		if len(fields) == 0 {
+			return nil, server.ErrNotFound
+		}
+		p.Title = title(x[1]) + " · " + title(x[2])
+		pages.EditorForm(p.Page, "Apply", fields)
+		return p.Page, nil
+	}
 	if len(x) == 1 {
 		p.row("App default", "Layout and creation style for new lists", studio("presentation", ""))
 		for _, id := range sortedKeys(obj(d.result.app["lists"])) {
 			l := obj(obj(d.result.app["lists"])[id])
 			p.row(listTitle(l, id), title(text(l["entity_type"])), studio("presentation", id))
+		}
+		for _, typ := range sortedKeys(obj(d.result.schema["entities"])) {
+			for _, prop := range sortedKeys(d.properties(typ)) {
+				if len(d.toneFields(typ, prop)) > 0 {
+					p.row(title(typ)+" · "+title(prop), "Choice meanings", studio("presentation", typ, prop))
+				}
+			}
 		}
 		return p.Page, nil
 	}
@@ -248,6 +273,9 @@ func (d Draft) presentationPage(p screen, x []string) (*h.Page, error) {
 }
 
 func (d Draft) presentationEdit(x []string, v object) (string, []*Setting, error) {
+	if len(x) == 3 {
+		return d.toneEdit(x[1], x[2], v)
+	}
 	if len(x) != 2 {
 		return "", nil, server.ErrNotFound
 	}
@@ -293,13 +321,25 @@ func (d Draft) presentationEdit(x []string, v object) (string, []*Setting, error
 			style[f.Name] = raw
 		}
 	}
-	if id != "" && (style["leading"] == "toggle" || style["leading"] == "status") {
+	kind := text(style["leading"])
+	binary := sailconf.BinaryControl(kind)
+	if kind == "icon" && text(style["symbol"]) == "" {
+		return "", nil, errors.New("choose an icon")
+	}
+	if kind != "icon" {
+		delete(style, "symbol")
+	}
+	if !binary {
+		delete(style, "on")
+		delete(style, "off")
+	}
+	if id != "" && (binary || kind == "status" || kind == "pill") {
 		list := obj(obj(d.result.app["lists"])[id])
 		prop := obj(d.properties(text(list["entity_type"]))[text(style["control"])])
-		if prop == nil {
-			return "", nil, errors.New("choose a status or checkbox field")
+		if prop == nil || prop["list"] == true || (len(d.result.values(prop)) == 0 && (kind == "pill" || prop["type"] != "boolean")) {
+			return "", nil, errors.New("choose a compatible field. A choice pill needs a single choice field")
 		}
-		if style["leading"] == "toggle" {
+		if binary {
 			if prop["type"] == "boolean" {
 				delete(style, "on")
 				delete(style, "off")
@@ -310,6 +350,8 @@ func (d Draft) presentationEdit(x []string, v object) (string, []*Setting, error
 				}
 			}
 		}
+	} else {
+		delete(style, "control")
 	}
 	var value any = style
 	if id == "" {

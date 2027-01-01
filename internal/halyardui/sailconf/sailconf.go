@@ -75,6 +75,7 @@ import (
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/sailversion"
 
+	"github.com/sourcehaven-bv/halyard-components/go/vocab"
 	halyard "github.com/sourcehaven-bv/halyard/go"
 	"gopkg.in/yaml.v3"
 
@@ -132,6 +133,9 @@ type TypeStyle struct {
 	Relations map[string]string `yaml:"relations"`
 	// Tones maps a property and one of its values to a tone.
 	Tones map[string]map[string]string `yaml:"tones"`
+	// Colors are recognition palette slots. Symbols are read-only status markers.
+	Colors  map[string]map[string]int    `yaml:"colors"`
+	Symbols map[string]map[string]string `yaml:"symbols"`
 	// Facts are the properties shown with the title of an item's pages.
 	Facts []string `yaml:"facts"`
 }
@@ -384,7 +388,7 @@ const (
 
 var (
 	topKeys    = []string{"creation", "list_layout", "version", "requires", "boards", "lists", "forms", "hide_changes", "agendas", "types", "screens", "menu", "groups"}
-	typeKeys   = []string{"detail", "tones", "facts", "icon", "relations", "parent_line", "single_column", "task_sections", "marker"}
+	typeKeys   = []string{"detail", "tones", "colors", "symbols", "facts", "icon", "relations", "parent_line", "single_column", "task_sections", "marker"}
 	screenKeys = []string{"layout", "title", "header", "mode", "show", "for", "tabs", "open", "replaces", "facts", "badge", "details"}
 	tabKeys    = []string{"id", "page_tab", "relation_tags", "prompt", "label", "show", "dashboard", "gantt", "form", "after_save", "list", "kanban"}
 	showKeys   = []string{"query", "as", "group", "params", "fields", "via"}
@@ -475,6 +479,13 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 			widget := c.Types[typ].Relations[source]
 			if source == "" || source == "entry" || (widget != "inline" && widget != "list") {
 				errs = append(errs, fmt.Sprintf("types.%s.relations.%s: choose inline or list for a related section source", typ, source))
+			}
+		}
+		for prop, values := range c.Types[typ].Colors {
+			for key, slot := range values {
+				if slot < 1 || slot > vocab.MaxSlots {
+					errs = append(errs, fmt.Sprintf("types.%s.colors.%s.%s: choose an available palette color", typ, prop, key))
+				}
 			}
 		}
 		for _, prop := range slices.Sorted(maps.Keys(c.Types[typ].Tones)) {

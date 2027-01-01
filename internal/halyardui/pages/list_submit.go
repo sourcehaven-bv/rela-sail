@@ -74,6 +74,13 @@ func (ls *listSubmit) submit(ctx context.Context, a *halyard.Action, s *halyard.
 		return unknownSubject(langOf(ctx), s.Subject), nil
 	}
 	switch {
+	case strings.HasPrefix(a.ID, "row:choose:"):
+		for _, v := range ls.l.pillValues(ls.style, e) {
+			if choiceID(v) == a.ID {
+				return patchField(ctx, ls.api, ls.l.plural, e, ls.style.Control, v, s, ls.world)
+			}
+		}
+		return unknownSubject(langOf(ctx), s.Subject), nil
 	case a.ID == checkRow || a.ID == uncheckRow:
 		id, value := ls.l.controlFor(ls.style, e)
 		if id != a.ID {

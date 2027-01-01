@@ -321,6 +321,13 @@ struct AppDesigner: View {
         }
         if studio.first == "presentation" {
             r.formControl("layout") { AnyView(ListPresentationControl(control: $0)) }
+            r.formControl("symbol") { AnyView(RowIconChoice(control: $0)) }
+            if studio.count == 3 {
+                let values = (draft.schema[studio[1]]?.properties ?? [:])[studio[2]]?.values ?? ["true", "false"]
+                for key in values {
+                    r.formControl("symbol_" + key) { AnyView(RowIconChoice(control: $0)) }
+                }
+            }
         }
         r.formControl("key") { control in
             guard !control.required, control.siblingText("label") != nil else { return nil }

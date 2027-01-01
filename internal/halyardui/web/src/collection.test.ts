@@ -57,3 +57,22 @@ it("keeps a single scoped search disclosure across row updates and reveals activ
   refresh();
   expect(node.querySelector(".sail-fields")).toBeNull();
 });
+
+it("only strikes out completed records and keeps a separate action target", () => {
+  const node = document.createElement("div");
+  node.innerHTML = '<table class="hy-table"><tbody><tr data-hy-block="id"><th class="hy-col-title">Trip</th><td class="hy-row-actions"><button data-action="row:uncheck"></button></td></tr></tbody></table>';
+  const page: Page = { halyard: "1", path: "/trips", title: "Trips", position: "1", blocks: [{ id: "id", type: "entry@1", label: "Trip", props: { checked: true, controlLabel: "Pinned" } }] };
+  const row = node.querySelector("tr")!;
+  let clicks = 0;
+  row.querySelector("button")!.onclick = () => { clicks++; };
+  for (const leading of ["completion", "checkbox", "flag", "favourite", "pin", "switch"]) {
+    decorateRows(node, page, { id: "trips", leading });
+    expect(row.dataset.completed).toBe(String(leading === "completion"));
+    expect(row.querySelectorAll(".sail-row-control")).toHaveLength(1);
+    row.querySelector<HTMLButtonElement>(".hyc-row-toggle")!.click();
+  }
+  expect(clicks).toBe(6);
+  row.querySelector(".hy-row-actions")!.remove();
+  decorateRows(node, page, { id: "trips", leading: "pin" });
+  expect(row.querySelector<HTMLButtonElement>(".hyc-row-toggle")!.disabled).toBe(true);
+});

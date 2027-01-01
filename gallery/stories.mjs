@@ -31,7 +31,7 @@ export function catalog() {
     const fixture = app + "-" + density;
     fixtures.set(fixture, { app, rows, configure });
     const config = read(app, "app");
-    configure?.(config);
+    configure?.(config, read(app, "schema"));
     const split = Object.keys(config.lists ?? {}).filter(id => config.ui?.sail?.lists?.[id]?.layout === "split");
     return (key, name, path, expect) => stories.push({
       reader: path.startsWith("entity/") ? split.find(id => config.lists[id].entity_type === path.split("/")[1]) : undefined,
@@ -121,16 +121,63 @@ export function catalog() {
     i ? "" : "## Method\n\n1. Roast the tomatoes and garlic.\n2. Simmer with beans and stock.\n3. Blend until smooth and finish with basil.")));
   cookbook("cookbook", "Three collections", "kanban/cookbook");
   cookbook("method", "Ingredients and numbered steps", "entity/recipe/REC-0001", dishes[0]);
+  // The added columns belong to these examples only. Leave installed
+  // templates and the existing photo, board and stock stories unchanged.
+  function binary(app, source, kind, key, label) {
+    const data = fixtures.get(app + "-" + source).rows.map((r, i) => ({
+      ...r, properties: { ...r.properties, [key]: i % 3 === 0 },
+    }));
+    install(app, kind, data, (config, schema) => {
+      const list = config.lists[app];
+      const props = schema.entities[list.entity_type].properties;
+      props[key] = { type: "boolean", label };
+      list.columns.push({ property: key });
+      config.ui ??= {};
+      config.ui.sail ??= { version: 1 };
+      config.ui.sail.lists ??= {};
+      config.ui.sail.lists[app] = { ...config.ui.sail.lists[app], layout: "split", leading: kind, control: key };
+    })(kind, label, "list/" + app);
+  }
+  binary("inventory", "busy", "checkbox", "verified", "Stock verified");
+  binary("inventory", "busy", "switch", "available", "Available to borrow");
+  binary("contacts", "sample", "flag", "important", "Important contacts");
+  binary("recipes", "sample", "favourite", "starred", "Favourite recipes");
+  install("notes", "pin", notes, config => {
+    Object.assign(config.ui.sail.lists.notes, { leading: "pin", control: "pinned" });
+  })("pin", "Pin a note", "list/notes");
+  const phases = ["mistral", "sirocco", "bora"];
+  const checklist = items.slice(0, 9).map((r, i) => ({
+    ...r, properties: { ...r.properties, inspection: phases[i % phases.length] },
+  }));
+  install("inventory", "pill", checklist, (config, schema) => {
+    schema.entities.item.properties.inspection = { type: "enum", values: phases, label: "Inspection",
+      labels: { mistral: "Ready", sirocco: "In review", bora: "Repair" } };
+    config.lists.inventory.columns.push({ property: "inspection" });
+    Object.assign(config.ui.sail.lists.inventory, { layout: "split", leading: "pill", control: "inspection" });
+    config.ui.sail.types ??= {};
+    config.ui.sail.types.item ??= {};
+    config.ui.sail.types.item.tones = { inspection: { mistral: "success", sirocco: "active", bora: "danger" } };
+  })("pill", "Pick an inspection result", "list/inventory");
+  install("inventory", "indicator", checklist, (config, schema) => {
+    fixtures.get("inventory-pill").configure(config, schema);
+    config.ui.sail.lists.inventory.leading = "status";
+    config.ui.sail.lists.inventory.badges = ["inspection"];
+    Object.assign(config.ui.sail.types.item, {
+      symbols: { inspection: { mistral: "checklist", sirocco: "clock", bora: "wrench" } },
+      colors: { inspection: { mistral: 3, sirocco: 2, bora: 5 } },
+    });
+  })("indicator", "Read-only inspection indicators", "list/inventory");
   return { fixtures, stories };
 }
 
 export function materialize(root, key, { app, rows, configure }, day) {
   const dir = join(root, key);
   const config = read(app, "app");
-  configure?.(config);
+  const schema = read(app, "schema");
+  configure?.(config, schema);
   for (const folder of ["entities", "relations"]) mkdirSync(join(dir, folder), { recursive: true });
   const save = (path, text) => writeFileSync(join(dir, path), text);
-  save("schema.yaml", readFileSync(join(templates, app, "schema.yaml")));
+  save("schema.yaml", stringify(schema));
   save("app.yaml", stringify(config));
   for (const { id, type, to, properties, dates, portrait, body = "" } of rows) {
     const fields = to ? { from: id, relation: type, to, ...properties } : { id, type, ...properties };

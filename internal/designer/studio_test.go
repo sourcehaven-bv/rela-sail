@@ -239,7 +239,7 @@ func TestListPresentation(t *testing.T) {
 func TestPresentationListOptions(t *testing.T) {
 	e, send := studioFixture(t)
 	path := studio("presentation", "tasks")
-	send(path, "save", object{"layout": "split", "grouping": "value:status", "density": "compact", "leading": "toggle", "control": "status", "on": "done", "off": "todo"})
+	send(path, "save", object{"layout": "split", "grouping": "value:status", "density": "compact", "leading": "completion", "control": "status", "on": "done", "off": "todo"})
 	group, _ := e.current.result.resolve([]string{"app", "lists", "tasks", "group_by"})
 	if obj(group)["property"] != "status" || obj(group)["buckets"] != nil {
 		t.Fatal(group)
@@ -252,5 +252,25 @@ func TestPresentationListOptions(t *testing.T) {
 	group, _ = e.current.result.resolve([]string{"app", "lists", "tasks", "group_by"})
 	if obj(group)["buckets"] != "relative" {
 		t.Fatal(group)
+	}
+}
+
+func TestListControlDesigner(t *testing.T) {
+	e, send := studioFixture(t)
+	path := studio("presentation", "tasks")
+	send(path, "save", object{"layout": "split", "leading": "pill", "control": "status"})
+	style, _ := e.current.result.resolve([]string{"sail", "lists", "tasks"})
+	if obj(style)["leading"] != "pill" || obj(style)["on"] != nil {
+		t.Fatal(style)
+	}
+	send(path, "save", object{"layout": "split", "leading": "icon", "symbol": "compass"})
+	style, _ = e.current.result.resolve([]string{"sail", "lists", "tasks"})
+	if obj(style)["symbol"] != "compass" || obj(style)["control"] != nil {
+		t.Fatal(style)
+	}
+	send(studio("presentation", "task", "status"), "save", object{"tone_done": "warning", "tone_todo": "default", "color_done": "3", "symbol_done": "bell"})
+	tones, _ := e.current.result.resolve([]string{"sail", "types", "task", "tones", "status"})
+	if obj(tones)["done"] != "warning" || obj(tones)["todo"] != nil || obj(tones)["in_progress"] != "active" {
+		t.Fatal(tones)
 	}
 }

@@ -71,6 +71,17 @@ cp patches/PaneLoading.swift "$tmp/halyard/swift/Sources/HalyardUI/"
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/form-controls.patch
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/reader.patch
 cp patches/CollectionStack.swift "$tmp/halyard/swift/Sources/HalyardUI/"
+# Bring in the shared, standalone controls without changing the base
+# renderer revision or applying the personal-app patches to server builds.
+controlsRev=47b1e07063caf5aaaac8b87bc131d405e2f707a6
+controlsSource=.build/control-source
+git init -q "$controlsSource"
+if ! git -C "$controlsSource" cat-file -e "$controlsRev^{commit}" 2>/dev/null; then
+    git -C "$controlsSource" fetch --quiet --depth=1 https://github.com/sourcehaven-bv/halyard-components.git "$controlsRev"
+fi
+for name in RowControl RowSymbols; do
+    git -C "$controlsSource" show "$controlsRev:swift/Sources/HalyardComponents/$name.swift" > "$tmp/components/Sources/HalyardComponents/$name.swift"
+done
 cp patches/ReadingList.swift "$tmp/components/Sources/HalyardComponents/"
 cp patches/ReadingTitle.swift "$tmp/components/Sources/HalyardComponents/"
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/composer.patch

@@ -87,9 +87,17 @@ struct ReadingList: View {
 
 private struct ReadingRow: View {
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.halyardPalette) private var palette
     let item: LensItem<Components.TableV1>
     let row: TableRowModel
     let style: Props
+
+    private var choiceTint: Color {
+        if let n = row.block.props?["choiceColor"]?.numberValue, (1...12).contains(n) {
+            return palette.slot(Int(n)).text
+        }
+        return palette.tone(row.decor.tone).text
+    }
 
     private var trailing: some View {
         Text(verbatim: value("trailing")).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
@@ -100,12 +108,12 @@ private struct ReadingRow: View {
 
     var body: some View {
         let title = value("heading").isEmpty ? row.block.name ?? "" : value("heading")
-        let badges = style["badges"]?.arrayValue?.compactMap(\.stringValue) ?? []
+        let badges = (style["badges"]?.arrayValue?.compactMap(\.stringValue) ?? []).filter { key("leading") != "pill" || $0 != key("control") }
         let bodyPreview = key("preview") == "body"
         let source = bodyPreview ? row.props?.text ?? "" : value("preview")
         let excerpt = bodyPreview ? (try? AttributedString(markdown: source)).map { String($0.characters) } ?? source : source
         let toggle = item.blockActions(row.id).first { $0.id == "row:check" || $0.id == "row:uncheck" }
-        let done = toggle?.id == "row:uncheck"
+        let done = key("leading") == "completion" && row.block.props?["checked"]?.boolValue == true
         let compact = key("density") == "compact" || (key("density").isEmpty && value("subtitle").isEmpty && excerpt.isEmpty && !badges.contains { !(row.cell($0)?.value ?? "").isEmpty })
         // The middle column in a three-pane Mac window can be narrower
         // than a phone. Give the headline its full width there.
@@ -115,20 +123,19 @@ private struct ReadingRow: View {
         let stacked = size.isAccessibilitySize
         #endif
         HStack(alignment: .center, spacing: 10) {
-            if let action = toggle {
-                Button { item.perform(action, subject: row.id) } label: {
-                    Image(systemName: done ? "checkmark.circle.fill" : row.decor.tone == "active" ? "circle.inset.filled" : "circle")
-                        .font(.title3)
-                        .foregroundStyle(done ? Color.green : row.decor.tone == "active" ? Color.accentColor : Color.secondary)
-                        #if os(iOS)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                        #endif
-                }.buttonStyle(.borderless).help(action.label).accessibilityLabel(action.label)
-            } else if key("leading") == "icon", let name = symbol(key("symbol")) {
+            if let kind = RowControlStyle(rawValue: key("leading")), let checked = row.block.props?["checked"]?.boolValue {
+                RowToggle(style: kind, checked: checked, active: row.decor.tone == "active",
+                          label: row.block.props?["controlLabel"]?.stringValue ?? title,
+                          toggle: toggle.map { action in { item.perform(action, subject: row.id) } })
+            } else if key("leading") == "icon", let name = rowSymbols[key("symbol")] {
                 Image(systemName: name).foregroundStyle(.secondary).accessibilityHidden(true)
-            } else if key("leading") == "status" || key("leading") == "toggle" {
-                ToneIcon(tone: row.decor.tone)
-            } else if key("leading") != "none" && key("thumbnail") != "none" {
+            } else if key("leading") == "status" {
+                if let key = row.block.props?["choiceSymbol"]?.stringValue, let name = rowSymbols[key] {
+                    Image(systemName: name).foregroundStyle(choiceTint)
+                } else {
+                    ToneIcon(tone: row.decor.tone)
+                }
+            } else if (key("leading").isEmpty || key("leading") == "image") && key("thumbnail") != "none" {
                 let initials = Text(title.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased())
                     .font(.headline).frame(width: 36, height: 36).background(.quaternary, in: Circle())
                 if let path = thumbPath(row.decor.thumb) {
@@ -149,6 +156,17 @@ private struct ReadingRow: View {
                     .strikethrough(done).foregroundStyle(done ? Color.secondary : Color.primary)
                 if !value("subtitle").isEmpty { Text(verbatim: value("subtitle")).lineLimit(1) }
                 if !excerpt.isEmpty { Text(verbatim: excerpt).foregroundStyle(.secondary).lineLimit(2) }
+                if key("leading") == "pill", let value = row.block.props?["choiceLabel"]?.stringValue {
+                    let choices = item.blockActions(row.id).filter { $0.id.string.hasPrefix("row:choose:") }
+                    RowChoicePill(label: row.block.props?["controlLabel"]?.stringValue ?? title, value: value,
+                                  enabled: !choices.isEmpty) {
+                        ForEach(choices) { action in
+                            Button { item.perform(action, subject: row.id) } label: {
+                                Text(verbatim: action.props?["choiceLabel"]?.stringValue ?? action.label)
+                            }
+                        }
+                    }.tint(choiceTint)
+                }
                 let hasBadges = badges.contains { !(row.cell($0)?.value ?? "").isEmpty }
                 if hasBadges {
                     let tags = ForEach(badges, id: \.self) { name in

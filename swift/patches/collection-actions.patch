@@ -1,0 +1,43 @@
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -425,6 +425,11 @@
+         #endif
+     }
+
++    private var canStartSelection: Bool {
++        guard !context.bulkActions.isEmpty, let resolver = context.resolver else { return false }
++        return context.session.page?.blocks.contains { resolver.selectKey($0.id) != nil } == true
++    }
++
+     var body: some ToolbarContent {
+         #if os(iOS)
+         if compactActions {
+@@ -461,7 +466,7 @@
+             }
+         }
+         #endif
+-        if compactActions, !context.selecting, !context.bulkActions.isEmpty {
++        if compactActions, !context.selecting, canStartSelection {
+             ToolbarItem(placement: .secondaryAction) {
+                 Button(s(.select)) { context.selecting = true }.disabled(held)
+             }
+@@ -494,8 +499,8 @@
+                         Button { context.perform(a) } label: {
+                             Label(title.isEmpty ? a.label : title, systemImage: "plus")
+                         }
+-                        .labelStyle(.titleAndIcon)
+-                        .buttonStyle(.borderedProminent)
++                        .labelStyle(.iconOnly)
++                        .help(Text(verbatim: title.isEmpty ? a.label : title))
+                         .keyboardShortcut(shortcut(a))
+                     } else {
+                         Button { context.perform(a) } label: { Text(verbatim: a.label) }
+@@ -511,7 +516,7 @@
+                     #endif
+                 }
+             }
+-            if !context.bulkActions.isEmpty, !compactActions || context.selecting {
++            if context.selecting || (!compactActions && canStartSelection) {
+                 Button(context.selecting ? s(.done) : s(.select)) {
+                     context.selecting.toggle()
+                     if !context.selecting { context.setSelection([]) }

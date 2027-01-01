@@ -52,7 +52,7 @@ func TestListGroupedByEnum(t *testing.T) {
 		t.Fatalf("markup = %+v", contentMarkup(p))
 	}
 	g := dec(t, contentMarkup(p)[1].Props, vocab.DecodeGroupV1)
-	if g.Count != 1 || vocab.DecorTone(contentMarkup(p)[1].Decor) != vocab.ToneActive {
+	if g.Count != 1 || vocab.DecorTone(contentMarkup(p)[1].Decor) != vocab.ToneNeutral {
 		t.Errorf("group props = %+v", g)
 	}
 	if a := act(p, "new:value:open"); a == nil || a.Kind != halyard.KindOpen || a.Intent != "task" || !strings.Contains(a.To, "set_status=open") {

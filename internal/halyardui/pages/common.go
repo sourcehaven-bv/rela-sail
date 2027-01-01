@@ -291,6 +291,10 @@ func (v Values) style(typ, name string, val any) (value, class string) {
 // the property's enum values, in schema order. Only a value the config
 // styles gets one; nil for any other value.
 func (v Values) Swatch(typ, name string, val any) *vocab.Swatch {
+	if slot := v.sail.Style(typ).Colors[name][scalarText(val)]; slot > 0 {
+		sw := vocab.Picked(slot)
+		return &sw
+	}
 	s, cls := v.style(typ, name, val)
 	if cls == "" {
 		return nil
@@ -300,43 +304,11 @@ func (v Values) Swatch(typ, name string, val any) *vocab.Swatch {
 	return &sw
 }
 
-// Tone is the tone of val when its style means a state (valueTone), else
-// "".
+// Tone is an explicit semantic annotation. Enum keys and swatches are
+// independent of meaning, including when a key happens to be an English word.
 func (v Values) Tone(typ, name string, val any) string {
 	if s := scalarText(val); s != "" {
-		if t := v.sail.Tone(typ, name, s); t != "" {
-			return t
-		}
-	}
-	s, cls := v.style(typ, name, val)
-	if cls == "" {
-		return ""
-	}
-	return valueTone(s, styleHue(cls))
-}
-
-// valueTone is the tone of a styled value whose color means a state:
-// by the value's name first (done is success, blocked is danger, overdue
-// is a warning), else red is danger and green is success. Any other
-// color only names a color and gives "".
-func valueTone(value, hue string) string {
-	switch strings.NewReplacer("-", "_", " ", "_").Replace(strings.ToLower(value)) {
-	case "done", "completed", "complete", "closed", "resolved", "finished", "approved", "accepted", "passed":
-		return vocab.ToneSuccess
-	case "blocked", "failed", "rejected", "error":
-		return vocab.ToneDanger
-	case "overdue", "late", "at_risk":
-		return vocab.ToneWarning
-	case "on_hold", "waiting", "paused":
-		return vocab.ToneWaiting
-	case "in_progress", "doing", "active":
-		return vocab.ToneActive
-	}
-	switch hue {
-	case "red":
-		return vocab.ToneDanger
-	case "green":
-		return vocab.ToneSuccess
+		return v.sail.Tone(typ, name, s)
 	}
 	return ""
 }

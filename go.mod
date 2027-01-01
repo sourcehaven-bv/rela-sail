@@ -7,7 +7,7 @@ require (
 	github.com/Sourcehaven-BV/rela v0.0.0-20261231141315-76d73e836f15
 	github.com/charmbracelet/x/ansi v0.12.2
 	github.com/sourcehaven-bv/halyard-components/go v0.0.0-20261230122203-ee50bd096c0d
-	github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20270101081608-ac54035a3cfa
+	github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20270101213148-ad72729ce77f
 	github.com/sourcehaven-bv/halyard/go v0.0.0-20261230140341-bd269ebd8840
 	github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20270101081608-7b82821d3845
 	github.com/wailsapp/wails/v3 v3.3.0-nightly.20261226

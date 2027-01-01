@@ -26,6 +26,17 @@ type BoardStyle struct {
 	CardFooter  []string `yaml:"card_footer"`
 	CardAvatar  string   `yaml:"card_avatar"`
 }
+
+// BinaryControl maps a field to a two-state control. Only completion
+// carries the additional meaning of finished work.
+func BinaryControl(kind string) bool {
+	switch kind {
+	case "checkbox", "completion", "favourite", "flag", "pin", "switch":
+		return true
+	}
+	return false
+}
+
 type ListStyle struct {
 	Density string `yaml:"density"`
 	Leading string `yaml:"leading"`
@@ -136,10 +147,10 @@ func (c *Config) validateDisplay(raw map[string]any, cfg *uiconf.Config) []strin
 		if len(style.Quick) > 3 || slices.Contains(style.Quick, "") || len(slices.Compact(slices.Sorted(slices.Values(style.Quick)))) != len(style.Quick) {
 			errs = append(errs, "lists."+id+": choose up to three distinct quick actions")
 		}
-		if !slices.Contains([]string{"", "compact", "comfortable"}, style.Density) || !slices.Contains([]string{"", "image", "icon", "status", "toggle", "none"}, style.Leading) {
+		if !slices.Contains([]string{"", "compact", "comfortable"}, style.Density) || (!BinaryControl(style.Leading) && !slices.Contains([]string{"", "image", "icon", "status", "pill", "none"}, style.Leading)) {
 			errs = append(errs, "lists."+id+": unknown density or leading control")
 		}
-		if (style.Leading == "toggle" || style.Leading == "status") && style.Control == "" || style.Leading == "icon" && style.Symbol == "" || style.Leading == "toggle" && ((style.On == "") != (style.Off == "") || style.On != "" && style.On == style.Off) {
+		if (BinaryControl(style.Leading) || style.Leading == "pill" || style.Leading == "status") && style.Control == "" || style.Leading == "icon" && style.Symbol == "" || BinaryControl(style.Leading) && ((style.On == "") != (style.Off == "") || style.On != "" && style.On == style.Off) {
 			errs = append(errs, "lists."+id+": choose a control field and distinct on and off values or an icon")
 		}
 		if !validLayout(style.Layout) {

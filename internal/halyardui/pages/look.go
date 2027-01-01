@@ -32,7 +32,7 @@ type FieldLook struct {
 // A multi-select (a list property with enum values, as the SPA's
 // MultiSelectWidget) gets a tag per value with the value's own swatch, none
 // without one, and no field look. A single styled enum value gets its
-// swatch, and its tone when its style means a state (Values.Tone). A
+// swatch, and any explicitly configured tone (Values.Tone). A
 // property with the link format gets its URL as the link when the scheme
 // is http, https or mailto; an external reference its address when that is
 // http or https. Any other address stays text.
@@ -56,11 +56,9 @@ func (v Values) Decorate(typ, name string, val any, lk *FieldLook) {
 		}
 		return
 	}
-	if sw := v.Swatch(typ, name, val); sw != nil {
-		l := vocab.ColorLook(name, *sw)
-		if t := v.Tone(typ, name, val); t != "" {
-			l.Tone = t
-		}
+	sw, tone := v.Swatch(typ, name, val), v.Tone(typ, name, val)
+	if sw != nil || tone != "" {
+		l := vocab.Look{Key: name, Color: sw, Tone: vocab.KnownTone(tone)}
 		lk.Looks = append(lk.Looks, l)
 	}
 }

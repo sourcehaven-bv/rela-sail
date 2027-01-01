@@ -165,21 +165,6 @@ func TestStateTone(t *testing.T) {
 	}
 }
 
-// TestValueTone pins that a styled value gets a tone by its name, else
-// only for red or green.
-func TestValueTone(t *testing.T) {
-	for _, c := range []struct{ value, hue, want string }{
-		{"done", "grey", vocab.ToneSuccess}, {"Blocked", "purple", vocab.ToneDanger},
-		{"overdue", "", vocab.ToneWarning}, {"on-hold", "blue", vocab.ToneWaiting},
-		{"in progress", "orange", vocab.ToneActive}, {"review", "orange", ""}, {"ready", "blue", ""},
-		{"urgent", "red", vocab.ToneDanger}, {"shipped", "green", vocab.ToneSuccess},
-	} {
-		if got := valueTone(c.value, c.hue); got != c.want {
-			t.Errorf("valueTone(%s, %s) = %q, want %q", c.value, c.hue, got, c.want)
-		}
-	}
-}
-
 func TestUngroupedWall(t *testing.T) {
 	row := ticketRow("T-1", "open", false)
 	row.Busy = []v1.BusyChannel{{Label: "Planning"}, {State: "running"}}

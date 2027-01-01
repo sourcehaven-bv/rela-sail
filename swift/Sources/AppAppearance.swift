@@ -1,5 +1,7 @@
 #if PERSONAL
 import SwiftUI
+import HalyardComponents
+import HalyardUI
 
 extension AppIcon {
     var tint: Color { defaultAccent.color }
@@ -171,32 +173,45 @@ struct AppearancePicker: View {
     }
 
     private var icons: some View {
-        let groups = matches
-        return ScrollView {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 6) {
-                ForEach(groups, id: \.0) { group in
-                    Section {
-                        ForEach(group.1, id: \.self) { name in
-                            Button { symbol = name } label: {
-                                Image(systemName: name).font(.title3)
-                                    .foregroundStyle(name == selected ? color.color : .primary)
-                                    .frame(width: iconSize, height: iconSize)
-                                    .background(name == selected ? color.color.opacity(0.16) : .clear, in: .rect(cornerRadius: 8))
-                                    .contentShape(Rectangle())
-                            }
-                            .accessibilityLabel(title(name))
-                            .accessibilityAddTraits(name == selected ? .isSelected : [])
-                            .help(title(name))
-                        }
-                    } header: {
-                        Text(group.0).font(.headline).foregroundStyle(.secondary).padding(.top, 6)
-                    }
-                }
+        SymbolGrid(groups: matches, selected: selected, color: color.color, size: iconSize,
+                   name: title, symbol: { $0 }, choose: { symbol = $0 })
+    }
+}
+
+struct RowIconChoice: View {
+    let control: InputControl
+    @State private var query = ""
+    @State private var expanded = false
+
+    var body: some View {
+        let value = control.value.wrappedValue
+        let names = Dictionary(uniqueKeysWithValues: control.props.choices.map { ($0.value, $0.label) })
+        let keys = control.props.choices.map(\.value).filter {
+            rowSymbols[$0] != nil && (query.isEmpty || (names[$0] ?? $0).localizedCaseInsensitiveContains(query))
+        }
+        DisclosureGroup(isExpanded: $expanded) {
+            VStack(alignment: .leading) {
+                TextField("Find an icon", text: $query).textFieldStyle(.roundedBorder)
+                SymbolGrid(groups: [("", keys)], selected: value, name: { names[$0] ?? $0 },
+                           symbol: { rowSymbols[$0] ?? "questionmark" }) { select($0) }
+                    .frame(height: 220)
+                Button(names["default"] ?? "None") { select("default") }.buttonStyle(.borderless)
+            }
+        } label: {
+            HStack {
+                Text(verbatim: control.label)
+                Spacer()
+                if let symbol = rowSymbols[value] { Image(systemName: symbol) }
+                Text(verbatim: names[value] ?? "None").foregroundStyle(.secondary)
             }
         }
-        .overlay {
-            if groups.isEmpty { Text("No matching icons").foregroundStyle(.secondary) }
-        }
+    }
+
+    private func select(_ value: String) {
+        control.value.wrappedValue = value
+        control.keep()
+        expanded = false
+        query = ""
     }
 }
 #endif

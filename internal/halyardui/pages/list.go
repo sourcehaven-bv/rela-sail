@@ -578,14 +578,17 @@ func (lb *listBuild) selfPath(q url.Values) string {
 func (lb *listBuild) propertyCell(e *v1.Entity, c listColumn, lk *FieldLook) baseline.Field {
 	before := len(lk.Looks)
 	f := lb.vals.Field(lb.l.typ, c.Property, lb.l.label(c), e.Properties[c.Property], lk)
-	if len(lk.Looks) == before && f.Value != "" {
+	if (len(lk.Looks) == before || lk.Looks[before].Color == nil) && f.Value != "" {
 		prop := lb.l.def.Properties[c.Property]
 		values := propValues(lb.l.schema, prop)
 		if !prop.List && len(values) > 0 {
 			val := scalarText(e.Properties[c.Property])
 			look := vocab.ColorLook(f.Field, vocab.SlotOf(values, val))
-			look.Tone = lb.vals.Tone(lb.l.typ, c.Property, val)
-			lk.Looks = append(lk.Looks, look)
+			if len(lk.Looks) > before {
+				lk.Looks[before].Color = look.Color
+			} else {
+				lk.Looks = append(lk.Looks, look)
+			}
 		}
 	}
 	return f
@@ -725,15 +728,14 @@ func (lb *listBuild) build() {
 		}
 		row.look(lk)
 		lb.decorateRow(&row, e)
-		control := lb.leading(&row, e)
-		block.Props, block.Decor = row.props(), row.decor()
+		block.Props = row.props()
+		controls := lb.leading(&row, e, &block)
+		block.Decor = row.decor()
 		if e.Versions != nil {
 			block.V = e.Versions.Properties
 		}
 		acts := lb.rowActions(e)
-		if control != "" {
-			acts = append(acts, control)
-		}
+		acts = append(acts, controls...)
 		cls := classFor(classes, acts, edit, manual, l.typ)
 		block.Class = cls
 		lb.page.Blocks = append(lb.page.Blocks, block)

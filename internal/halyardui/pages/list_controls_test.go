@@ -2,10 +2,12 @@ package pages
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
+	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
@@ -16,7 +18,7 @@ func testListDefinition() *listDef {
 
 func TestRowCheckTransitions(t *testing.T) {
 	l := testListDefinition()
-	style := sailconf.ListStyle{Leading: "toggle", Control: "status", On: "done", Off: "open"}
+	style := sailconf.ListStyle{Leading: "completion", Control: "status", On: "done", Off: "open"}
 	e := ticketRow("one", "doing", false)
 	e.Actions = map[string]bool{"update": true}
 	check := func(id string, want any) {
@@ -94,5 +96,46 @@ func TestExactDayHidesOnlyRedundantDates(t *testing.T) {
 		if l.exactDay(&e, today) != (offset == 0 || offset == 1) {
 			t.Errorf("day offset %d", offset)
 		}
+	}
+}
+
+func TestListControlsRequireAnAllowedTransition(t *testing.T) {
+	l := testListDefinition()
+	e := ticketRow("one", "doing", false)
+	e.Actions = map[string]bool{"update": true}
+	e.FieldAffordances = &map[string]v1.FieldAffordance{"status": {Options: map[string]bool{"done": false}}}
+	style := sailconf.ListStyle{Leading: "pill", Control: "status"}
+	if got := l.pillValues(style, &e); !slices.Equal(got, []string{"open"}) {
+		t.Fatal(got)
+	}
+	style.On, style.Off = "done", "open"
+	for _, kind := range []string{"checkbox", "completion", "flag", "favourite", "pin", "switch"} {
+		style.Leading = kind
+		if id, _ := l.controlFor(style, &e); id != "" {
+			t.Errorf("%s offered forbidden transition", kind)
+		}
+		style.Control = "flag"
+		if id, next := l.controlFor(style, &e); id != checkRow || next != true {
+			t.Errorf("%s: %q, %v", kind, id, next)
+		}
+		style.Control = "status"
+	}
+	style.Leading = "pill"
+	e.Redacted = &[]string{"status"}
+	if len(l.pillValues(style, &e)) > 0 {
+		t.Error("redacted enum offered choices")
+	}
+}
+
+func TestExplicitMeaningsOnly(t *testing.T) {
+	v := NewValues(groupSchema(), &v1.Config{Styles: map[string]map[string]string{"status": {"done": "badge-green", "blocked": "badge-red"}}}, LangEN)
+	for _, key := range []string{"done", "blocked", "doing", "approved", "overdue", "mistral"} {
+		if tone := v.Tone("ticket", "status", key); tone != "" {
+			t.Errorf("inferred %q from %q", tone, key)
+		}
+	}
+	v.sail = &sailconf.Config{Types: map[string]sailconf.TypeStyle{"ticket": {Tones: map[string]map[string]string{"status": {"done": "danger", "mistral": "success"}}}}}
+	if v.Tone("ticket", "status", "done") != "danger" || v.Tone("ticket", "status", "mistral") != "success" {
+		t.Error("explicit choices did not win")
 	}
 }

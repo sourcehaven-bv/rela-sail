@@ -18,9 +18,9 @@ Sail stores choices outside the project, keyed by project path, signed-in identi
 
 ## Row controls
 
-A checkbox changes one field. It works independently of bulk selection. In the terminal press `x` to change the value and Space to select the row.
+Choose **Checkbox**, **Completion**, **Favourite**, **Flag**, **Pin** or **Switch** to toggle one field independently of bulk selection. Only Completion crosses out the title. Pin changes the field value. Configure sorting separately to place pinned records first. In the terminal press `x` to change the value and Space to select the row.
 
-For a boolean, choose the checkbox field. For an enum, choose both target values. In this example, checking any unfinished task sets it to Done. Unchecking sets it to To do, even if the task was previously In progress. Sail checks the record’s permissions, available transitions and field version before applying an edit.
+For a boolean, choose the field to toggle. For an enum, choose both target values. In this example, checking any unfinished task sets it to Done. Unchecking sets it to To do, even if the task was previously In progress. Sail checks the record’s permissions, available transitions and field version before applying an edit.
 
 The Tasks template combines these settings with a split layout. This excerpt omits unrelated list and form settings.
 
@@ -33,7 +33,7 @@ ui:
     lists:
       tasks:
         layout: split
-        leading: toggle
+        leading: completion
         control: status
         on: done
         off: todo
@@ -42,3 +42,20 @@ ui:
 ```
 
 For a read-only indicator choose **Status indicator** and the field supplying its color. Other leading options include an image with initials as a fallback, a fixed icon, or no marker. Use the split layout to see the reading rows on Mac, iPhone and web.
+
+Choose **Choice pill** to pick an allowed value directly from a single-choice field. In the terminal press `a` to see the available choices. Use **Choice meanings** to give each value a meaning, color and status icon. The Apple editors include a searchable icon grid. Icons are display options, never custom actions.
+
+For example, this inspection field stores three keys. The field’s labels supply the visible text. The tones express meaning, the numbers pick palette colors and the symbols identify the values in a status indicator. Sail does not infer meaning from an English name or a color.
+
+```yaml
+ui:
+  sail:
+    types:
+      item:
+        tones:
+          inspection: {mistral: success, sirocco: active, bora: danger}
+        colors:
+          inspection: {mistral: 3, sirocco: 2, bora: 5}
+        symbols:
+          inspection: {mistral: checklist, sirocco: clock, bora: wrench}
+```

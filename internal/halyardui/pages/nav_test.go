@@ -685,11 +685,11 @@ func TestValues(t *testing.T) {
 		color *vocab.Swatch
 		tone  string
 	}{
-		{"kind", "in-progress", "In-progress", swatch(1, 2), vocab.ToneActive},
+		{"kind", "in-progress", "In-progress", swatch(1, 2), ""},
 		{"kind", "new feature", "New Feature", swatch(2, 2), ""},
 		{"prio", "hi", "High!", nil, ""},
 		{"status", "open", "Open", swatch(1, 3), ""},
-		{"status", "done", "Done", swatch(3, 3), vocab.ToneSuccess},
+		{"status", "done", "Done", swatch(3, 3), ""},
 		{"title", "plain text", "plain text", nil, ""},
 		{"flag", true, "Yes", nil, ""},
 		{"status", []any{"open", "done"}, "Open, Done", swatch(1, 3), ""},

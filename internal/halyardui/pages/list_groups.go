@@ -64,7 +64,7 @@ func (lb *listBuild) computedSections(gb *v1ListGroupBy, rows []*v1.Entity) []li
 			continue
 		}
 		at[g.ID] = len(out)
-		out = append(out, listSection{id: "group:" + g.ID, label: orStr(g.Label, g.ID), tone: groupTone(g.ID, g.Color)})
+		out = append(out, listSection{id: "group:" + g.ID, label: orStr(g.Label, g.ID), tone: vocab.ToneNeutral})
 	}
 	other := listSection{id: "group:other", label: T(lb.in, "Other"), tone: vocab.ToneNeutral}
 	for _, e := range rows {
@@ -124,7 +124,7 @@ func (lb *listBuild) valueSections(gb *v1ListGroupBy, rows []*v1.Entity) []listS
 			return i
 		}
 		g := overrides[key]
-		s := listSection{id: "value:" + key, prefill: key, tone: groupTone(key, g.Color),
+		s := listSection{id: "value:" + key, prefill: key, tone: orStr(lb.vals.Tone(l.typ, gb.Property, key), vocab.ToneNeutral),
 			label: orStr(g.Label, orStr(lb.vals.Text(l.typ, gb.Property, key), key))}
 		if gb.Relation != "" {
 			s.label, s.prefill = lb.title(key), ""
@@ -212,16 +212,6 @@ func appendNonEmpty(ss []listSection, s listSection) []listSection {
 		ss = append(ss, s)
 	}
 	return ss
-}
-
-// groupTone is the group@1 tone of a section with value and configured
-// color color, when the color means a state (valueTone); neutral for
-// none.
-func groupTone(value, color string) string {
-	if colorHue(color) == "" {
-		return vocab.ToneNeutral
-	}
-	return orStr(valueTone(value, colorHue(color)), vocab.ToneNeutral)
 }
 
 // filtersAdmit reports whether the read's filters admit value for prop,

@@ -46,6 +46,9 @@ private struct SailPreferences: View {
 @main
 struct SailApp: App {
     #if PERSONAL
+    #if SAIL_GALLERY
+    var body: some Scene { WindowGroup { Gallery() } }
+    #else
     @State private var library = AppLibrary()
 
     var body: some Scene {
@@ -67,6 +70,7 @@ struct SailApp: App {
     private func libraryWindow(_ requested: UUID?) -> some View {
         LibraryWindow(library: library, requested: requested)
     }
+    #endif
     #else
     @State private var settings = ServerSettings(
         keychain: KeychainStore(service: "com.sourcehaven.sail.token"),

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sail · Template gallery</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#192637;font:15px/1.5 system-ui}
+header,section,nav{padding:32px 4vw}header{background:#102e47;color:white}
+h1,h2{letter-spacing:-.04em;margin:0}h1{font-size:clamp(30px,4vw,50px)}h2{font-size:26px}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+.meta,figcaption{font-size:13px;font-weight:600;color:#50657b}.meta{text-transform:uppercase;letter-spacing:.08em}
+header .meta{color:#a7dce9}nav{background:#fffffff5;position:sticky;top:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:12px;box-shadow:0 2px 6px #203a5212}
+select,input[type=search]{color:inherit;font:inherit;border:1px solid #cdd7de;background:white;padding:7px 10px;border-radius:8px;max-width:100%}
+label,select{text-transform:capitalize;white-space:nowrap}output{margin-left:auto}
+section{border-bottom:1px solid #d5dfe6;scroll-margin-top:100px}section:target{background:#e8f1fa}
+code{font-size:13px;color:#516676;overflow-wrap:anywhere}
+.captures{display:flex;gap:1.6vw;align-items:flex-start;flex-wrap:wrap;margin-top:18px}
+figure{margin:0;flex:1;min-width:0;max-width:1250px}figure.ios{flex:.33;max-width:390px}figure.tui{flex:1 0 100%;max-width:100%}
+figcaption{margin-bottom:8px;display:flex;justify-content:space-between;flex-wrap:wrap}figcaption a{color:#00639e}
+img,pre{width:100%;border-radius:12px;box-shadow:0 5px 16px #16324c14}
+img{height:auto;display:block;cursor:zoom-in}pre{background:#122435;color:#eef6fa;margin:0;overflow:auto;padding:16px;font:14px/1.3 ui-monospace,monospace}
+@media(max-width:980px){nav{position:static}.captures{display:block}figure{margin-top:24px}}
+</style>
+<header><div class="meta">Sail · @@revision@@ · Fixture date @@day@@</div><h1>Template gallery</h1></header>
+<nav aria-label="Gallery filters">
+<input type="search" placeholder="Find a screen" aria-label="Find a screen">
+<select aria-label="Template"><option value="">All apps</option>@@apps@@</select>
+<select aria-label="Dataset"><option value="">All datasets</option>@@sizes@@</select>
+@@toggles@@ <output aria-live="polite"></output>
+</nav>
+<main>@@cards@@</main>
+<script>
+const [search, app, density] = document.querySelectorAll("nav input[type=search],nav select");
+const platforms = [...document.querySelectorAll("nav input[type=checkbox]")];
+function filter(){
+  const enabled = platforms.filter(p => p.checked);
+  for(const p of platforms){
+    p.disabled = p.checked && enabled.length === 1;
+    for(const f of document.querySelectorAll("figure."+p.value)) f.hidden = !p.checked;
+  }
+  let count = 0;
+  for(const section of document.querySelectorAll("section")){
+    const text = section.id+" "+section.querySelector("h2").textContent+" "+section.querySelector("code").textContent;
+    section.hidden = (app.value && section.dataset.app !== app.value) || (density.value && section.dataset.density !== density.value)
+      || !text.toLowerCase().includes(search.value.trim().toLowerCase());
+    if(!section.hidden) count++;
+  }
+  document.querySelector("output").textContent = count + (count === 1 ? " screen" : " screens");
+}
+document.querySelector("nav").addEventListener("input",filter);
+filter();
+</script>
+</html>

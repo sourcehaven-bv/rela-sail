@@ -519,6 +519,11 @@ private struct RelaFile: FileDocument {
 }
 
 private struct DocumentHost: View {
+    #if SAIL_GALLERY
+    @Environment(\.galleryRoute) private var initialRoute
+    #else
+    private let initialRoute: String? = nil
+    #endif
     @Environment(\.libraryTab) private var library
     let app: LibraryApp
     @Binding var activeSession: String?
@@ -533,7 +538,7 @@ private struct DocumentHost: View {
     var body: some View {
         Group {
             if let base {
-                HalyardApp(server: base, renderers: .components())
+                HalyardApp(server: base, renderers: .components(), start: initialRoute)
                     .environment(\.collectionScope, app.id.uuidString)
                     .environment(\.recordKeysVisible, false)
             } else if let problem {

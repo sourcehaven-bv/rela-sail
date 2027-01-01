@@ -122,7 +122,7 @@ final class SailDocumentProtocol: URLProtocol, @unchecked Sendable {
                 if part.done == true {
                     #if SAIL_GALLERY
                     if parts.path.hasSuffix("/page"), let path = parts.queryItems?.first(where: { $0.name == "path" })?.value {
-                        Task { @MainActor in Gallery.loaded = path }
+                        Task { @MainActor in _ = Gallery.loaded.insert(path) }
                     }
                     #endif
                     return

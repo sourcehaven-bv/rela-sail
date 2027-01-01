@@ -14,7 +14,7 @@ struct Gallery: View {
     nonisolated static let directory = URL.documentsDirectory
     #endif
 
-    static var loaded: String?
+    static var loaded = Set<String>()
     @State private var library = AppLibrary(defaults: UserDefaults(suiteName: UUID().uuidString)!)
     @State private var current: LibraryApp?
     @State private var route = ""
@@ -50,14 +50,14 @@ struct Gallery: View {
                     try await library.install(app, from: dir.appending(path: story.fixture + ".rela"))
                     installed[story.fixture] = app
                 }
-                Self.loaded = nil
+                Self.loaded.removeAll()
                 route = story.route
                 current = installed[story.fixture]
                 // Wait for this route, then let navigation and layout settle.
                 let deadline = ContinuousClock.now + .seconds(20)
-                while Self.loaded != route {
+                while !Self.loaded.contains(route) {
                     guard ContinuousClock.now < deadline else {
-                        throw WorkspaceError(message: "Timed out on " + story.id + ", last page " + (Self.loaded ?? "none"))
+                        throw WorkspaceError(message: "Timed out on " + story.id + ", loaded " + Self.loaded.sorted().joined(separator: ", "))
                     }
                     try await Task.sleep(for: .milliseconds(100))
                 }

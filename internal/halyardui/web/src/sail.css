@@ -261,3 +261,71 @@ html:not(.hy-atlas) .hy-item > .hy-block--record[data-hy-block="entity"] {
 .hy-item-section:has(> .hy-mhead) > [data-hy-block^="detail:section:"] > .hy-block-head:not(:has(a, button, [role], [tabindex])) {
   display: none;
 }
+
+/* The detail pane is a reading surface. Values remain real buttons with
+   their existing accessible names, focus outlines and edit actions. */
+html:not(.hy-atlas) {
+  & .hy-region-header:has(~ .hy-lens--item, ~ * .hy-lens--item) .hy-region-title {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -.025em;
+  }
+
+  & .hy-item {
+    gap: 1.25rem;
+
+    & :is([data-hy-block="entity"], [data-hy-block^="detail:"]) .hy-field-edit {
+      margin: 0;
+      padding: 0;
+      color: var(--hy-theme-color-accent);
+      /* Only the trailing edit glyph. The value may have its own icon. */
+      & > .hy-field-value + svg.hy-icon[aria-hidden="true"] { display: none; }
+      &:hover { text-decoration: underline; }
+    }
+
+    & [data-hy-block="entity"] .hy-field {
+      min-width: 0;
+      max-width: 100%;
+      & dd { min-width: 0; }
+      & .hy-tag {
+        border-radius: 999px;
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        & svg { flex-shrink: 0; }
+      }
+    }
+
+    & .hy-item-section:has(> :is([data-hy-block^="r:"], [data-hy-block^="empty:tab:"], [data-hy-block^="detail:section:"])) {
+      & > .hy-mhead {
+        border: 0;
+        padding-bottom: 0;
+        margin-bottom: .45rem;
+        & .hy-mtitle { font-size: 1rem; font-weight: 600; }
+      }
+
+      & > :is([data-hy-block^="r:"], [data-hy-block^="empty:tab:"], [data-hy-block^="detail:section:"]) {
+        border: 0;
+        border-radius: .6rem;
+        padding: .65rem .85rem;
+        background: color-mix(in srgb, currentColor 5%, var(--hy-theme-color-bg));
+        & + .hy-block { margin-top: .35rem; }
+        & > .hy-block-head > .hy-key { display: none; }
+        & > .hy-block-head > .hy-title { font-weight: 500; }
+        & > .hy-fields { margin-top: 0; row-gap: .5rem; }
+        &[data-hy-block^="detail:section:"] > .hy-fields {
+          grid-template-columns: fit-content(40%) minmax(0, 1fr);
+          column-gap: 1rem;
+        }
+      }
+    }
+  }
+}
+
+/* When a detail pane narrows the list, move its actions below the title
+   before they can overlap it. */
+html:not(.hy-atlas) .hy-app:has(.hy-regions-trailing .hy-item) .hy-header:not(.hy-header-narrow) {
+  flex-wrap: wrap;
+  & > .hy-heading { flex-basis: min-content; }
+}

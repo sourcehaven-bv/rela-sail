@@ -19,6 +19,13 @@ figure{margin:0;flex:1;min-width:0;max-width:1250px}figure.ios{flex:.33;max-widt
 figcaption{margin-bottom:8px;display:flex;justify-content:space-between;flex-wrap:wrap}figcaption a{color:#00639e}
 img,pre{width:100%;border-radius:12px;box-shadow:0 5px 16px #16324c14}
 img{height:auto;display:block;cursor:zoom-in}pre{background:#122435;color:#eef6fa;margin:0;overflow:auto;padding:16px;font:14px/1.3 ui-monospace,monospace}
+h2,figcaption,figcaption span,button{display:flex;align-items:center}
+h2{gap:10px;flex-wrap:wrap}
+button{color:#00639e;background:transparent;border:0;border-radius:6px;gap:8px;cursor:pointer;padding:7px}
+h2 button{background:#e2edf7;font:13px ui-monospace,monospace}
+button:hover,button:focus-visible{background:#c9e2f6}
+#notice{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);border-radius:8px;background:#102e47;color:white;padding:10px 16px}
+#notice:empty{display:none}
 @media(max-width:980px){nav{position:static}.captures{display:block}figure{margin-top:24px}}
 </style>
 <header><div class="meta">Sail · @@revision@@ · Fixture date @@day@@</div><h1>Template gallery</h1></header>
@@ -29,7 +36,36 @@ img{height:auto;display:block;cursor:zoom-in}pre{background:#122435;color:#eef6f
 @@toggles@@ <output aria-live="polite"></output>
 </nav>
 <main>@@cards@@</main>
+<div id="notice" role="status"></div>
 <script>
+const notice = document.getElementById("notice");
+let clearNotice;
+document.querySelector("main").addEventListener("click", async event => {
+  const button = event.target.closest("button[data-copy]");
+  if (!button) return;
+  const ref = button.dataset.copy;
+  try {
+    await navigator.clipboard.writeText(ref);
+  } catch {
+    // Some browsers restrict Clipboard API access for local files.
+    const input = document.createElement("textarea");
+    input.value = ref;
+    input.style.position = "fixed";
+    document.body.append(input);
+    input.select();
+    let copied = false;
+    try { copied = document.execCommand("copy"); } catch {}
+    input.remove();
+    button.focus({preventScroll:true});
+    if (!copied) {
+      window.prompt("Copy screen reference", ref);
+      return;
+    }
+  }
+  clearTimeout(clearNotice);
+  notice.textContent = "Copied " + ref;
+  clearNotice = setTimeout(() => notice.textContent = "", 2000);
+});
 const [search, app, density] = document.querySelectorAll("nav input[type=search],nav select");
 const platforms = [...document.querySelectorAll("nav input[type=checkbox]")];
 function filter(){
@@ -40,7 +76,7 @@ function filter(){
   }
   let count = 0;
   for(const section of document.querySelectorAll("section")){
-    const text = section.id+" "+section.querySelector("h2").textContent+" "+section.querySelector("code").textContent;
+    const text = section.id+" "+section.querySelector("h2 a").textContent+" "+section.querySelector("code").textContent;
     section.hidden = (app.value && section.dataset.app !== app.value) || (density.value && section.dataset.density !== density.value)
       || !text.toLowerCase().includes(search.value.trim().toLowerCase());
     if(!section.hidden) count++;

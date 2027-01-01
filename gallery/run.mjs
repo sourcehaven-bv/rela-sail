@@ -61,8 +61,10 @@ try {
     for (const key of platforms) {
       mkdirSync(join(site, key), { recursive: true });
       for (const { id } of plan) {
-        const file = join(key, id + (key === "tui" ? ".txt" : ".png"));
-        copyFileSync(join(shots, file), join(site, file));
+        for (const suffix of key === "tui" ? [".ansi", ".html"] : [".png"]) {
+          const file = join(key, id + suffix);
+          copyFileSync(join(shots, file), join(site, file));
+        }
       }
     }
     for (const f of ["manifest.json", "index.html"]) copyFileSync(join(shots, f), join(site, f));

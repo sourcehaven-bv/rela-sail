@@ -41,9 +41,13 @@ test("reports reject missing captures and escape terminal data", t => {
   const manifest = { stories: [story], platforms: ["tui"], day: "2027-01-01", revision: "test" };
   assert.throws(() => report(dir, manifest), /ENOENT/);
   mkdirSync(join(dir, "tui"));
-  const file = "tui/" + story.id + ".txt";
-  writeFileSync(join(dir, file), "<example>".repeat(30));
+  const file = "tui/" + story.id + ".ansi";
+  writeFileSync(join(dir, file), "\x1b[38;2;101;213;194m" + "<example>".repeat(30) + "\x1b[0m");
   report(dir, manifest);
-  assert.match(readFileSync(join(dir, "index.html"), "utf8"), /&lt;example&gt;/);
+  const html = readFileSync(join(dir, "index.html"), "utf8");
+  assert.match(html, /&lt;example&gt;/);
+  assert.ok(html.includes(`data-copy="${story.id}"`));
+  assert.ok(html.includes(`data-copy="${story.id} / Terminal"`));
+  assert.match(readFileSync(join(dir, "tui", story.id + ".html"), "utf8"), /rgb\(101,\s*213,\s*194\)/);
   assert.match(JSON.parse(readFileSync(join(dir, "manifest.json"))).shots[file], /^[a-f0-9]{64}$/);
 });

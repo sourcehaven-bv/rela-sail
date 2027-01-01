@@ -12,7 +12,9 @@ just gallery --only notes,inventory --platforms web,tui --date 2027-01-01 --name
 
 Open `bin/gallery/site/index.html` directly in a browser. Use the filters to compare the
 same screen on selected platforms. Click a heading to link to that scenario or an
-image to see it at full resolution. Use a separate `--name` for a subset to keep
+image to see it at full resolution. Click the ID beside a heading to copy a stable
+reference like `tasks-summary`. The copy icon beside a client includes its name,
+for example `tasks-summary / macOS`. Use a separate `--name` for a subset to keep
 the full index intact. Generated files stay under ignored `bin/gallery/`.
 The manifest records the checkout revision, routes, fixture date and file hashes.
 It describes a run, not a pixel comparison against a baseline.
@@ -24,7 +26,7 @@ builds. Rebuild whenever the clients or embedded Go core change.
 - Web needs Google Chrome or a Chromium executable specified via `CHROME`.
   Playwright opens the server on loopback and clicks record links to show the detail panel.
 - Terminal needs tmux. Each capture is searchable text from a private 120 × 36 session.
-  Text preserves wrapping but omits terminal colors.
+  The capture process enables true color inside tmux and renders ANSI styles as HTML.
 - Apple captures need Apple silicon, Xcode, XcodeGen and the regular Sail Apple
   build prerequisites. The Mac app opens and closes windows during capture.
   iOS needs an installed simulator runtime. Set `IOS_DEVICE` to override the

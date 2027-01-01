@@ -132,13 +132,14 @@ export async function web(work, out, stories) {
 }
 
 // A private tmux server provides an actual terminal, including wrapping,
-// focus and key hints. Store plain text so the result remains searchable.
+// focus and key hints. Preserve cell styles for the searchable HTML preview.
 export async function tui(work, out, stories) {
   const tmux = (...args) => exec("tmux", "-L", "sail-gallery-" + process.pid, "-f", "/dev/null", ...args);
   for (const { id, route, fixture } of stories) {
     const file = join(work, id + ".tui.rela");
     copyFileSync(join(work, fixture + ".rela"), file);
     tmux("new-session", "-d", "-s", "gallery", "-x", "120", "-y", "36",
+      "env", "-u", "NO_COLOR", "TERM=xterm-256color", "COLORTERM=truecolor",
       resolve("bin/gallery/terminal"), "--project", resolve(file), "--open", route);
     try {
       let text;
@@ -147,7 +148,7 @@ export async function tui(work, out, stories) {
         return text.length > 200 && !text.includes("Loading…");
       }, "Terminal did not render " + id);
       await sleep(450);
-      writeFileSync(join(out, id + ".txt"), tmux("capture-pane", "-p", "-t", "gallery") + "\n");
+      writeFileSync(join(out, id + ".ansi"), tmux("capture-pane", "-ep", "-t", "gallery") + "\n");
     } finally { tmux("kill-session", "-t", "gallery"); }
   }
 }

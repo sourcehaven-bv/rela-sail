@@ -86,6 +86,11 @@ bin/rela-sail-tui --server https://sail.example.com
 bin/rela-sail-tui --project ./tickets
 ```
 
+Use at least **80 columns × 24 rows** for everyday work. At **120 × 36**,
+boards, timelines and split views have more room. Smaller windows still
+work, but some views switch to compact layouts. Press `?` for help,
+`a` for the selected item's actions and `Ctrl+P` for commands.
+
 Choose one connection per run. Both accept `--open /list/all_tickets`,
 `--images=false` and `--palette safe`. The remote client accepts a server
 root or the full Halyard endpoint and reads an optional bearer token from

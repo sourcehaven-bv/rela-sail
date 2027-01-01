@@ -1,10 +1,12 @@
 package pages
 
 import (
+	"net/url"
 	"slices"
 	"testing"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
+	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
 	"github.com/sourcehaven-bv/halyard-components/go/vocab"
 	"github.com/sourcehaven-bv/halyard/go/domain/page"
 )
@@ -61,5 +63,45 @@ func TestRecordDetailProjection(t *testing.T) {
 	group := markupOf(p, "tab:detail:section:0")
 	if group == nil || group.Label != "Progress" || group.Props["collapsed"] != true {
 		t.Fatal(group)
+	}
+}
+
+func TestDetailEmptyRelation(t *testing.T) {
+	f := newFakeAPI()
+	f.handlers["GET /api/v1/_views/ticket/TKT-1"] = func(url.Values, map[string]any) (any, error) {
+		v := testView(testEntity())
+		for _, section := range []v1.ViewSection{
+			{SectionID: "default", Source: "affects", Display: "cards", IsEmpty: true},
+			{SectionID: "custom", Source: "affects", Display: "cards", IsEmpty: true, EmptyMessage: "Add a link"},
+			{SectionID: "partial", Source: "affects", Display: "cards", IsEmpty: true, Incomplete: true},
+		} {
+			section.Heading = section.SectionID
+			v.Sections = append(v.Sections, section)
+		}
+		return v, nil
+	}
+	r, err := New(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.SetSail(func() *sailconf.Config {
+		return &sailconf.Config{Types: map[string]sailconf.TypeStyle{"ticket": {Detail: []sailconf.DetailField{{Property: "status", Place: "summary"}}}}}
+	})
+	tg, _ := ParseTarget("/entity/ticket/TKT-1")
+	result, err := r.Build(t.Context(), testConfig(), tg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := page.Validate(result.Page); err != nil {
+		t.Fatal(err)
+	}
+	var optional []string
+	for _, b := range result.Page.Blocks {
+		if b.Class == "detail:empty" {
+			optional = append(optional, b.ID)
+		}
+	}
+	if !slices.Equal(optional, []string{"empty:tab:default"}) {
+		t.Fatal(optional)
 	}
 }

@@ -449,7 +449,16 @@ func (ec *entityCtx) sections(pb *pageBuild) {
 			t.count = -1
 		}
 		if len(blocks) == 0 {
-			t.blocks = []halyard.Block{emptyBlock(ec.in.Lang, t.id, s.EmptyMessage)}
+			placeholder := emptyBlock(ec.in.Lang, t.id, s.EmptyMessage)
+			// A compact reader may omit a default placeholder. Never make
+			// the client infer emptiness from translated text.
+			if s.Source != "" && s.Source != "entry" && s.EmptyMessage == "" &&
+				!s.Incomplete && !s.Truncated && len(ec.in.Sail.Style(ec.typ).Detail) > 0 &&
+				(s.Display == "cards" || s.Display == "list" || s.Display == "table") {
+				placeholder.Class = "detail:empty"
+				pb.page.Classes[placeholder.Class] = halyard.Class{}
+			}
+			t.blocks = []halyard.Block{placeholder}
 			t.count = 0
 		}
 		pb.tabs = append(pb.tabs, t)

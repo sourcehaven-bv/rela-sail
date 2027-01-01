@@ -84,6 +84,12 @@ ui:
 - **Hide when empty** removes the empty value and its inline control.
   An empty group disappears too.
 
+The same summary works across platforms. On iOS, adjacent short values
+share a row when both labels and values fit. Longer values use the full
+width. Accessibility text sizes put each field on its own row. Status
+pills keep their natural width. To keep dates below the note on every
+platform, put them in a named section.
+
 The first occurrence of each group sets its position among groups. The
 order of fields within each area follows the list. Only short properties
 already present in the record view can move. Unlisted fields, the title,

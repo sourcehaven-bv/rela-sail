@@ -216,3 +216,48 @@ hy-area .hy-table :is(td, th):first-child { padding-left: var(--hy-theme-space-2
     flex: 0 0 min(48vw, 56rem);
   }
 }
+
+/* The page or panel names the current record. Keep the underlying keys,
+   related records, notices and interactive headings intact. */
+html:not(.hy-atlas) .hy-item > .hy-block--record[data-hy-block="entity"] {
+  border: 0;
+  padding: 0;
+
+  & > .hy-block-head > .hy-key,
+  & > .hy-block-head > span.hy-title:not([tabindex], [role], :has(a, button)),
+  & > .hy-fields > [data-field="_kind"] {
+    display: none;
+  }
+
+  & > .hy-block-head:not(:has(a, button, [role], [tabindex], img, .hy-tone-dot:not([aria-hidden="true"]))) {
+    display: none;
+  }
+
+  & > .hy-fields {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.6rem 1.25rem;
+  }
+
+  & > .hy-fields > .hy-field:not([data-field="_kind"]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem;
+  }
+
+  & > .hy-fields > .hy-field:has(.hy-tag) > dt {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+
+/* The section heading already labels the group of values. */
+.hy-item-section:has(> .hy-mhead) > [data-hy-block^="detail:section:"] > .hy-block-head:not(:has(a, button, [role], [tabindex])) {
+  display: none;
+}

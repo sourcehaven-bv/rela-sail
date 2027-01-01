@@ -25,6 +25,15 @@ test("every template has empty and populated stories with distinct capture paths
   }
 });
 
+test("only records with a configured split list start inside that list", () => {
+  const { stories } = catalog();
+  const reader = id => stories.find(s => s.id === id).reader;
+  assert.equal(reader("tasks-summary"), "tasks");
+  assert.equal(reader("contacts-name"), "contacts");
+  assert.equal(reader("tasks-project"), undefined);
+  assert.equal(reader("tasks-new"), undefined);
+});
+
 test("busy project crosses month boundaries and keeps its linked tasks", t => {
   const root = temporary(t);
   const key = "tasks-busy";

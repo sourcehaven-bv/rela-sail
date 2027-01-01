@@ -30,7 +30,11 @@ export function catalog() {
   function install(app, density, rows, configure) {
     const fixture = app + "-" + density;
     fixtures.set(fixture, { app, rows, configure });
+    const config = read(app, "app");
+    configure?.(config);
+    const split = Object.keys(config.lists ?? {}).filter(id => config.ui?.sail?.lists?.[id]?.layout === "split");
     return (key, name, path, expect) => stories.push({
+      reader: path.startsWith("entity/") ? split.find(id => config.lists[id].entity_type === path.split("/")[1]) : undefined,
       id: app + "-" + key, app, fixture, density, name, route: "/s/main/" + path, expect,
       count: rows.filter(r => !r.to).length,
     });

@@ -31,6 +31,7 @@ builds. Rebuild whenever the clients or embedded Go core change.
   build prerequisites. The Mac app opens and closes windows during capture.
   iOS needs an installed simulator runtime. Set `IOS_DEVICE` to override the
   default iPhone 17e. Each run creates a simulator and deletes it on exit.
+  On Mac, detail scenarios with a split list select the record through that list.
   The gallery build uses its own bundle identifier and library. Only this build
   enables the Swift capture hooks.
 - New record stories open the form route directly. Use interaction tests for

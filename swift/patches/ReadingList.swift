@@ -2,7 +2,16 @@ import SwiftUI
 import Halyard
 import HalyardUI
 
+#if SAIL_GALLERY && os(macOS)
+public extension EnvironmentValues {
+    @Entry var gallerySelection: String? = nil
+}
+#endif
+
 struct ReadingList: View {
+    #if SAIL_GALLERY && os(macOS)
+    @Environment(\.gallerySelection) private var gallerySelection
+    #endif
     let item: LensItem<Components.TableV1>
     let groups: [TableGroup]
     @Environment(\.collectionReader) private var reader
@@ -33,6 +42,16 @@ struct ReadingList: View {
             }
         }
         .listStyle(.inset)
+        #if SAIL_GALLERY && os(macOS)
+        .onChange(of: reader?.wide, initial: true) { _, wide in
+            guard wide == true, let target = gallerySelection else { return }
+            let row = groups.lazy.flatMap(\.rows).first { row in
+                guard let link = path(row.id) else { return false }
+                return link == target || link.hasPrefix(target + "?")
+            }
+            choose(row?.id)
+        }
+        #endif
         .onChange(of: reader?.selected, initial: true) { _, target in
             if let target { picked = groups.lazy.flatMap(\.rows).first { path($0.id) == target }?.id }
         }

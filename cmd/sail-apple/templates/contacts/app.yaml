@@ -38,6 +38,7 @@ forms:
       - {property: organization}
       - {property: birthday}
       - {property: followup}
+      - {property: photo}
 calendars:
   schedule:
     title: Follow-ups
@@ -48,4 +49,12 @@ ui:
   sail:
     version: 1
     lists:
-      contacts: {layout: split, subtitle: organization, preview: email, thumbnail: initials}
+      contacts: {layout: split, subtitle: organization, preview: email, thumbnail: photo}
+    types:
+      contact:
+        detail:
+          - {property: organization, place: summary, hide_empty: true}
+          - {property: email, place: summary, hide_empty: true}
+          - {property: phone, place: summary, hide_empty: true}
+          - {property: birthday, place: summary, hide_empty: true}
+          - {property: followup, place: summary, hide_empty: true}

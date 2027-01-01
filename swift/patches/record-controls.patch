@@ -1,0 +1,118 @@
+--- a/halyard/swift/Sources/HalyardUI/Views.swift
++++ b/halyard/swift/Sources/HalyardUI/Views.swift
+@@ -24,17 +24,17 @@
+         #else
+         let more = actions.filter { $0.id != primary?.id }
+         #endif
+-        #if os(iOS)
+         let linked = actions.contains { ["complete", "reopen", "unlink"].contains($0.props?["relationRole"]?.stringValue ?? "") }
+         // A populated note can already be edited from the toolbar.
+         // Keep its shortcut in the row context menu and VoiceOver actions.
++        #if os(iOS)
+         let note = block.id == "body" && primary == nil && more.count == 1 && more.first?.id == "body"
+             && block.label?.isEmpty != false && context.session.page?.actions?.contains(where: { $0.id == "edit" }) == true
+             && context.session.page?.blocks.contains(where: { $0.class == "detail:subject" }) == true
+         #else
+-        let note = false
+-        let linked = false
++        let note = block.id == "body" && primary == nil && more.count == 1 && more.first?.id == "body"
++            && context.session.page?.actions?.contains(where: { $0.id == "edit" }) == true
+         #endif
+         HStack(alignment: linked ? .center : .top) {
+             BlockContent(block: block)
+                 .frame(maxWidth: .infinity, alignment: .leading)
+@@ -49,10 +49,10 @@
+                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+             }
+         }
+-        #if os(iOS)
+         .accessibilityActions {
+             if linked || note { ActionButtons(actions: more, subject: block.id) }
+         }
++        #if os(iOS)
+         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+             if let deletion {
+                 Button(role: .destructive) { context.perform(deletion, subject: block.id) } label: {
+--- a/components/Sources/HalyardComponents/Item.swift
++++ b/components/Sources/HalyardComponents/Item.swift
+@@ -461,15 +461,15 @@
+                 if count > shown { Text(verbatim: strings.more(Int(count) - shown)).font(.caption).foregroundStyle(.secondary) }
+             }
+             Spacer()
+-            #if os(iOS)
+             if actions.contains(where: { $0.props?["relationRole"] == .string("link") }) {
+                 Menu {
+                     ActionItems(actions: actions) { item.perform($0, subject: m.id) }
+-                } label: { Label(strings(.add), systemImage: "plus").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }
++                } label: { Label(strings(.add), systemImage: "plus").labelStyle(.iconOnly)
++                    #if os(iOS)
++                    .frame(minWidth: 44, minHeight: 44)
++                    #endif
++                }.menuIndicator(.hidden).help(strings(.add))
+             } else if !actions.isEmpty { ActionMenu(actions: actions, subject: m.id) }
+-            #else
+-            if !actions.isEmpty { ActionMenu(actions: actions, subject: m.id) }
+-            #endif
+         }
+         .noRoom(implied && count < 0 && all.isEmpty && Tone(decorTone(m.decor)).icon == nil, spacing: 8)
+     }
+--- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
++++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
+@@ -21,6 +21,9 @@
+     @State private var sugQ: SuggestQuery?
+     /// Whether the relation picker is open.
+     @State private var picking = false
++    #if os(macOS)
++    @State private var choosingDay = false
++    #endif
+     /// A create entry chosen in the relation picker, opened once it closes.
+     @State private var creating: String?
+
+@@ -396,7 +399,36 @@
+                 pick(.string(chosen.map(day) ?? ""))
+             }
+             #else
+-            if let chosen = value.stringValue, !chosen.isEmpty {
++            if autosave && pane == .standard {
++                let selected = value.stringValue.flatMap(date)
++                HStack(spacing: 12) {
++                    label.foregroundStyle(.secondary).frame(minWidth: 105, alignment: .leading)
++                    Button {
++                        choosingDay = true
++                    } label: {
++                        Label(selected?.formatted(date: .abbreviated, time: .omitted) ?? s(.add), systemImage: "calendar")
++                    }
++                    .buttonStyle(.borderless).fixedSize()
++                    .accessibilityLabel(label)
++                    .accessibilityValue(selected?.formatted(date: .long, time: .omitted) ?? s(.add))
++                    .popover(isPresented: $choosingDay) {
++                        VStack {
++                            DatePicker(selection: Binding(
++                                get: { selected ?? Date() },
++                                set: { pick(.string(day($0))); choosingDay = false }
++                            ), displayedComponents: .date) { label }
++                            .datePickerStyle(.graphical).labelsHidden()
++                            HStack {
++                                if selected != nil && !(input.required || presentation == .required) {
++                                    Button(s(.clear)) { pick(.string("")); choosingDay = false }
++                                }
++                                Spacer()
++                                Button(s.lang == "nl" ? "Vandaag" : "Today") { pick(.string(day(Date()))); choosingDay = false }
++                            }
++                        }.padding().frame(width: 300)
++                    }
++                }.frame(minHeight: 30)
++            } else if let chosen = value.stringValue, !chosen.isEmpty {
+                 HStack {
+                     DatePicker(selection: Binding(
+                         get: { date(chosen) ?? Date() },
+@@ -839,6 +871,9 @@
+     @Binding var value: JSONValue?
+     @Binding var uploading: Bool
+     @State private var picking = false
++    #if os(macOS)
++    @State private var choosingDay = false
++    #endif
+     @State private var filename: String?
+     @State private var failed = false
+     #if os(iOS)

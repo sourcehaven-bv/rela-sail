@@ -1,0 +1,89 @@
+--- a/halyard/swift/Sources/Halyard/Client.swift
++++ b/halyard/swift/Sources/Halyard/Client.swift
+@@ -1,4 +1,7 @@
+ import Foundation
++#if os(iOS)
++import UIKit
++#endif
+ import os
+
+ /// A non-2xx answer from the server.
+@@ -220,6 +223,11 @@
+         if !query.isEmpty { text += "?" + query.map { "\($0)=\(escape($1))" }.joined(separator: "&") }
+         guard let url = URL(string: text) else { throw URLError(.badURL) }
+         var r = URLRequest(url: url)
++        #if os(iOS)
++        if await MainActor.run(body: { UIDevice.current.userInterfaceIdiom == .phone }) {
++            r.setValue("week", forHTTPHeaderField: "Sail-Calendar")
++        }
++        #endif
+         r.setValue(accept, forHTTPHeaderField: "Accept")
+         r.setValue(origin, forHTTPHeaderField: "Origin")
+         if let lang { r.setValue(lang, forHTTPHeaderField: "Accept-Language") }
+--- a/components/Sources/HalyardComponents/Calendar.swift
++++ b/components/Sources/HalyardComponents/Calendar.swift
+@@ -97,6 +97,35 @@
+                             .frame(minHeight: area.size.height)
+                     }
+                 }
++            #if os(iOS)
++            case .week where UIDevice.current.userInterfaceIdiom == .phone:
++                ScrollView {
++                    VStack(spacing: 0) {
++                        ForEach(days, id: \.self) { d in
++                            let today = ComponentsClock.isToday(d, calendar: cal)
++                            HStack(alignment: .top, spacing: 12) {
++                                VStack(spacing: 2) {
++                                    Text(d, format: inZone(.dateTime.weekday(.abbreviated), cal)).font(.caption)
++                                    Text(d, format: inZone(.dateTime.day(), cal)).font(.title3.bold())
++                                }
++                                .foregroundStyle(today ? Color.accentColor : Color.secondary)
++                                .frame(width: 46)
++                                VStack(spacing: 6) {
++                                    ForEach(events.filter { touches($0, d, calendar: cal) }) { event in
++                                        EventChip(item: item, event: event, agenda: true).reviewTarget(event.id)
++                                    }
++                                }.frame(maxWidth: .infinity, alignment: .leading)
++                            }
++                            .padding(.vertical, 10)
++                            .contentShape(Rectangle())
++                            .dropDestination(for: String.self) { ids, _ in
++                                ids.first.map { reschedule(item, ID($0), to: d, calendar: cal) } ?? false
++                            }
++                            Divider()
++                        }
++                    }.padding(.horizontal)
++                }
++            #endif
+             case .week, .day: DayColumns(item: item, days: days, events: events, cal: cal)
+             }
+         }
+@@ -258,6 +287,7 @@
+     let item: LensItem<P>
+     let event: CalendarEvent
+     var compact = false
++    var agenda = false
+     @Environment(\.timeZone) private var timeZone
+     @Environment(\.halyardPalette) private var palette
+
+@@ -269,15 +299,16 @@
+                     .font(.caption2).foregroundStyle(.secondary)
+             }
+             ToneIcon(tone: event.decor.tone).font(.caption2)
+-            Text(verbatim: strings.itemName(event.block.name)).lineLimit(1)
++            Text(verbatim: strings.itemName(event.block.name)).lineLimit(agenda ? 3 : 1)
+                 #if os(macOS)
+                 .font(.callout).help(Text(verbatim: strings.itemName(event.block.name)))
+                 #else
+-                .font(.caption2)
++                .font(agenda ? .body : .caption2)
+                 #endif
+         }
+-        .padding(.horizontal, 4)
+-        .padding(.vertical, 1)
++        .padding(.horizontal, agenda ? 10 : 4)
++        .padding(.vertical, agenda ? 8 : 1)
++        .frame(minHeight: agenda ? 44 : nil)
+         .frame(maxWidth: .infinity, alignment: .leading)
+         .background(color.opacity(event.range.allDay ? 0.22 : 0.08), in: RoundedRectangle(cornerRadius: 3))
+         .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 2) }

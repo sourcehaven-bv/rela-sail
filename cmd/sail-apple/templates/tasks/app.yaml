@@ -110,6 +110,8 @@ gantts:
 ui:
   sail:
     version: 1
+    boards:
+      board: {hide_card_ids: true}
     lists:
       tasks: {creation: inline, quick: [status, deadline, part_of], layout: split, badges: [status], trailing: deadline}
       projects: {creation: inline, layout: table}

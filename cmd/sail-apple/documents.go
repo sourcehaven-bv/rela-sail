@@ -145,7 +145,7 @@ func startDocumentRequest(session documentSession, c documentCommand) error {
 	req.Header.Set("Origin", "https://localhost")
 	for k, v := range c.Headers {
 		switch http.CanonicalHeaderKey(k) {
-		case "Content-Type", "Accept", "Accept-Language", "Halyard-Upload":
+		case "Content-Type", "Accept", "Accept-Language", "Halyard-Upload", "Sail-Calendar":
 			req.Header.Set(k, v)
 		}
 	}

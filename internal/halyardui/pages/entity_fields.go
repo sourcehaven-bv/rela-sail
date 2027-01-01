@@ -121,7 +121,7 @@ func displayValue(l Lang, schema *v1.Schema, prop v1.PropertyDef, v any) string 
 			return shownRecurrence(l, s)
 		}
 		if isDateType(prop.Type) {
-			return shownDate(l, s)
+			return shownDate(l, calendarValue(prop.Type, s))
 		}
 		return s
 	}
@@ -175,7 +175,7 @@ func fieldInput(l Lang, schema *v1.Schema, name string, prop v1.PropertyDef, wid
 		b, _ := v.(bool)
 		in.Type, in.Value = "boolean", b
 	case kindDate:
-		in.Type, in.Value = "date", stringValue(v)
+		in.Type, in.Value = "date", calendarValue(prop.Type, stringValue(v))
 	case kindDateTime:
 		in.Type, in.Value, in.Pattern = vocab.InputDatetime, localValue(stringValue(v)), vocab.DatetimePattern
 		in.Help = zoneHelp(l)

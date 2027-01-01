@@ -228,7 +228,7 @@ func (v Values) Text(typ, name string, val any) string {
 			return shownRecurrence(v.lang, t)
 		}
 		if ok && isDateType(p.Type) {
-			return shownDate(v.lang, t)
+			return shownDate(v.lang, calendarValue(p.Type, t))
 		}
 		if ok && t != "" && p.Display != nil && p.Display.Link && strings.TrimSpace(p.Display.LinkText) != "" {
 			return strings.TrimSpace(p.Display.LinkText)
@@ -410,7 +410,7 @@ func (v Values) Field(typ, name, label string, val any, lk *FieldLook) baseline.
 	f := baseline.Field{Field: name, Label: label, Value: v.Text(typ, name, val)}
 	if p, _, ok := v.prop(typ, name); ok && isDateType(p.Type) {
 		if s, isStr := val.(string); isStr {
-			if kind, raw, _, ok := dateValue(v.lang, s); ok {
+			if kind, raw, _, ok := dateValue(v.lang, calendarValue(p.Type, s)); ok {
 				f.Kind, f.Raw = kind, raw
 			}
 		}

@@ -157,3 +157,24 @@ func TestCalendar_RelationFields(t *testing.T) {
 		t.Errorf("owner = %q, read %s", got, f.calls[0])
 	}
 }
+
+func TestCompactCalendarDefault(t *testing.T) {
+	for _, tc := range []struct{ query, want string }{{"", "week"}, {"?view=month", "month"}, {"?view=day", "day"}} {
+		f, cfg := calendarFixture()
+		router, err := New(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		target, err := ParseTarget("/calendar/cal" + tc.query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := router.Build(WithCompactCalendar(t.Context()), cfg, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := b.Page.Props["view"]; got != tc.want {
+			t.Errorf("%q gave %v, want %s", tc.query, got, tc.want)
+		}
+	}
+}

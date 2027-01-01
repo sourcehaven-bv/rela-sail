@@ -36,3 +36,20 @@ describe("collection presentation", () => {
     expect(node.querySelector('[data-role="badge"]')).toBeNull();
   });
 });
+
+it("keeps a single scoped search disclosure across row updates and reveals active criteria", () => {
+  const node = document.createElement("div");
+  node.innerHTML = '<div class="hyc-toolbar"><label class="hyc-search"><input></label><label class="hyc-search"><input value="Crew"></label></div>';
+  const page: Page = { halyard: "1", path: "/notes", title: "Notes", position: "1", blocks: [] };
+  const refresh = () => decorateRows(node, page, { id: "notes" });
+  refresh();
+  refresh();
+  expect(node.querySelectorAll(".sail-fields")).toHaveLength(1);
+  const control = node.querySelector<HTMLButtonElement>(".sail-fields")!;
+  expect(control.getAttribute("aria-expanded")).toBe("true");
+  control.click();
+  expect(control.getAttribute("aria-expanded")).toBe("false");
+  node.querySelector(".hyc-search:last-child")!.remove();
+  refresh();
+  expect(node.querySelector(".sail-fields")).toBeNull();
+});

@@ -48,6 +48,7 @@ func (t desktopTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	body := &desktopBody{reader, cancel}
 	w := &desktopWriter{header: make(http.Header), pipe: writer, ready: make(chan struct{})}
 	r := req.Clone(ctx)
+	calendarPreference(r)
 	r.RequestURI = r.URL.RequestURI()
 	r.URL.Scheme, r.URL.Host = "", ""
 	go func() {

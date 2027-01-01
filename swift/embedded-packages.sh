@@ -81,6 +81,10 @@ cp patches/Composer.swift "$tmp/halyard/swift/Sources/HalyardUI/"
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/entry.patch
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/phone-save.patch
 /usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/collection-actions.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/record-controls.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/phone-week.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/reading-rhythm.patch
+/usr/bin/patch -s -d "$tmp" -p1 -F0 < patches/scoped-filters.patch
 cp patches/PlanningTimeline.swift "$tmp/components/Sources/HalyardComponents/"
 cp patches/LinkedRows.swift "$tmp/components/Sources/HalyardComponents/"
 for package in halyard components; do

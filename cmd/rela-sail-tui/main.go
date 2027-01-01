@@ -16,6 +16,7 @@ import (
 	"github.com/sourcehaven-bv/halyard-components/go/tuilens"
 	"github.com/sourcehaven-bv/halyard-components/go/vocab"
 	"github.com/sourcehaven-bv/halyard/go/client/tui"
+	"golang.org/x/term"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui"
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/pages"
@@ -99,6 +100,18 @@ func endpoint(s string) (*url.URL, error) {
 	return u, nil
 }
 
+// Keep the initial period stable for the lifetime of a terminal session.
+var compactCalendar = func() bool {
+	w, h, err := term.GetSize(int(os.Stdout.Fd()))
+	return err == nil && (w < 140 || h < 40)
+}()
+
+func calendarPreference(r *http.Request) {
+	if compactCalendar {
+		r.Header.Set("Sail-Calendar", "week")
+	}
+}
+
 // rela checks Origin on requests made by native clients too.
 type originTransport struct {
 	next   http.RoundTripper
@@ -107,6 +120,7 @@ type originTransport struct {
 
 func (t originTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	r := req.Clone(req.Context())
+	calendarPreference(r)
 	r.Header.Set("Origin", t.origin)
 	return t.next.RoundTrip(r)
 }

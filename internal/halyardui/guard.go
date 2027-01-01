@@ -149,6 +149,10 @@ func (w *deadlineWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter 
 // builders, which pick the interface language from it and the config.
 func withAcceptLanguage(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(pages.WithAcceptLanguage(r.Context(), r.Header.Get("Accept-Language"))))
+		ctx := pages.WithAcceptLanguage(r.Context(), r.Header.Get("Accept-Language"))
+		if r.Header.Get("Sail-Calendar") == "week" {
+			ctx = pages.WithCompactCalendar(ctx)
+		}
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

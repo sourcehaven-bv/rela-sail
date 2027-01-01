@@ -1,0 +1,69 @@
+--- a/halyard/swift/Sources/HalyardUI/Markdown.swift
++++ b/halyard/swift/Sources/HalyardUI/Markdown.swift
+@@ -10,14 +10,20 @@
+ ///
+ /// Use it only for props a manifest declares as Markdown.
+ public struct MarkdownView: View {
++    @ScaledMetric(relativeTo: .body) private var leading: CGFloat = 3
++    @ScaledMetric(relativeTo: .body) private var sectionGap: CGFloat = 14
++
+     let source: String
+
+     public init(_ source: String) { self.source = source }
+
+     public var body: some View {
+         VStack(alignment: .leading, spacing: 8) {
+-            ForEach(Array(markdownBlocks(source).enumerated()), id: \.offset) { _, block in
++            ForEach(Array(markdownBlocks(source).enumerated()), id: \.offset) { index, block in
++                let heading = if case .heading = block { true } else { false }
+                 view(block)
++                    .lineSpacing(leading)
++                    .padding(.top, index > 0 && heading ? sectionGap : 0)
+             }
+         }
+         .textSelection(.enabled)
+@@ -38,8 +44,8 @@
+             .padding(.leading, CGFloat(depth) * 16)
+         case .quote(let text):
+             MarkdownInline(inlineMarkdown(text))
+-                .foregroundStyle(.secondary)
+-                .padding(.leading, 10)
++                .foregroundStyle(.primary.opacity(0.8))
++                .padding(.leading, 12)
+                 .overlay(alignment: .leading) { Rectangle().fill(.tertiary).frame(width: 3) }
+         case .code(let text):
+             ScrollView(.horizontal) {
+--- a/components/Sources/HalyardComponents/MarkedMarkdown.swift
++++ b/components/Sources/HalyardComponents/MarkedMarkdown.swift
+@@ -284,6 +284,9 @@
+ /// (vocabulary 12.2). A tap on marked text runs the mark's only action, or
+ /// asks which mark and action to run. Links keep their own tap.
+ struct MarkedMarkdownView: View {
++    @ScaledMetric(relativeTo: .body) private var leading: CGFloat = 3
++    @ScaledMetric(relativeTo: .body) private var sectionGap: CGFloat = 14
++
+     let item: BlockItem<Components.TextV1>
+     let marks: [Mark]
+     @Environment(\.openURL) private var outer
+@@ -303,8 +306,11 @@
+         let d = drawn
+         let (blocks, runs) = (d.blocks, d.runs)
+         VStack(alignment: .leading, spacing: 8) {
+-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in
++            ForEach(Array(blocks.enumerated()), id: \.offset) { index, b in
++                let heading = if case .heading = b.0 { true } else { false }
+                 view(b.0, b.1)
++                    .lineSpacing(leading)
++                    .padding(.top, index > 0 && heading ? sectionGap : 0)
+             }
+         }
+         .environment(\.openURL, OpenURLAction { url in
+@@ -351,7 +357,7 @@
+             }
+             .padding(.leading, CGFloat(depth) * 16)
+         case .quote:
+-            MarkdownInline(text).foregroundStyle(.secondary).padding(.leading, 10)
++            MarkdownInline(text).foregroundStyle(.primary.opacity(0.8)).padding(.leading, 12)
+                 .overlay(alignment: .leading) { Rectangle().fill(.tertiary).frame(width: 3) }
+         case .code:
+             Text(text).font(.system(.callout, design: .monospaced)).padding(8)

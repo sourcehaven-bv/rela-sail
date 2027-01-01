@@ -60,3 +60,17 @@ test("reports reject missing captures and escape terminal data", t => {
   assert.match(readFileSync(join(dir, "tui", story.id + ".html"), "utf8"), /rgb\(101,\s*213,\s*194\)/);
   assert.match(JSON.parse(readFileSync(join(dir, "manifest.json"))).shots[file], /^[a-f0-9]{64}$/);
 });
+
+test("contacts mix real image attachments with initials", t => {
+  const root = temporary(t);
+  const key = "contacts-sample";
+  materialize(root, key, catalog().fixtures.get(key), "2027-01-01");
+  const dir = join(root, key);
+  assert.equal(readdirSync(join(dir, "attachments")).length, 3);
+  assert.doesNotMatch(readFileSync(join(dir, "entities/contacts/CON-0002.md"), "utf8"), /photo:/);
+  for (const id of readdirSync(join(dir, "attachments"))) {
+    const path = "attachments/" + id + "/photo/portrait.png";
+    assert.ok(readFileSync(join(dir, "entities/contacts", id + ".md"), "utf8").includes(path));
+    assert.equal(readFileSync(join(dir, path)).subarray(1, 4).toString(), "PNG");
+  }
+});

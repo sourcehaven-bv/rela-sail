@@ -104,10 +104,22 @@ private struct ReadingRow: View {
         let source = bodyPreview ? row.props?.text ?? "" : value("preview")
         let excerpt = bodyPreview ? (try? AttributedString(markdown: source)).map { String($0.characters) } ?? source : source
         HStack(alignment: .center, spacing: 10) {
-            if key("thumbnail") == "initials" {
-                Text(title.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased())
+            if key("thumbnail") != "none" {
+                let initials = Text(title.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased())
                     .font(.headline).frame(width: 36, height: 36).background(.quaternary, in: Circle())
-            } else if key("thumbnail") != "none", !row.decor.thumb.isEmpty { Thumb(path: row.decor.thumb) }
+                if let path = thumbPath(row.decor.thumb) {
+                    ServerImage(path, maxPixelSize: 108) { image in
+                        if let image {
+                            image.resizable().scaledToFill().frame(width: 36, height: 36).clipShape(Circle())
+                        } else {
+                            initials
+                        }
+                    }
+                    .accessibilityHidden(true)
+                } else if !key("thumbnail").isEmpty {
+                    initials.accessibilityHidden(true)
+                }
+            }
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: title).font(.headline).lineLimit(2)
                 if !value("subtitle").isEmpty { Text(verbatim: value("subtitle")).lineLimit(1) }

@@ -86,7 +86,7 @@ func buildGantt(ctx context.Context, in Input) (Built, error) {
 			Detail: T(ctx, "The chart holds more items than one answer carries. Drill into a node to see the rest.")})
 	}
 	if len(p.Blocks) == 0 {
-		p.Blocks = append(p.Blocks, viewText("empty", T(ctx, "No items"), T(ctx, "Nothing to show on this timeline.")))
+		p.Props = vocab.TimelineV1{Footer: joinMarkdown(T(ctx, "Nothing to show on this timeline."), cfg.Footer)}.Encode()
 	}
 	leadText(p, "lead:header", T(ctx, "About"), cfg.Header)
 	p.Actions = append(p.Actions, g.pageActions(in.Target, id, root, search, depth)...)

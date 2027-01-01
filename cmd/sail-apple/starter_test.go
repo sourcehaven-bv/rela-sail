@@ -4,10 +4,15 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
+
+	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
 func TestStarterCatalog(t *testing.T) {
@@ -54,6 +59,37 @@ func TestStarterAtomic(t *testing.T) {
 	for _, row := range rows {
 		if row.Fields["p:birthday"] != `"2027-01-01"` {
 			t.Fatal(row)
+		}
+	}
+}
+
+func TestNotesLists(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "Notes.rela")
+	rows := []seedRow{
+		{ID: "NOT-AAAA", Type: "note", Properties: map[string]any{"title": "Ordinary"}},
+		{ID: "NOT-BBBB", Type: "note", Properties: map[string]any{"title": "Important", "pinned": true, "archived": false}},
+		{ID: "NOT-CCCC", Type: "note", Properties: map[string]any{"title": "Old", "pinned": true, "archived": true}},
+	}
+	if err := seedDocument(path, "notes", rows, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	s := openReplica(t, path)
+	for list, want := range map[string][]string{"notes": {"Important", "Ordinary"}, "pinned": {"Important"}, "archive": {"Old"}} {
+		w := httptest.NewRecorder()
+		s.project.ServeHTTP(w, httptest.NewRequest("GET", "/api/halyard/page?path=/s/main/list/"+list, nil))
+		var page halyard.Page
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &page) != nil {
+			t.Fatalf("%s: %d %s", list, w.Code, w.Body)
+		}
+		var got []string
+		for _, b := range page.Blocks {
+			if b.Label == "Ordinary" || b.Label == "Important" || b.Label == "Old" {
+				got = append(got, b.Label)
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s got %v, want %v", list, got, want)
 		}
 	}
 }

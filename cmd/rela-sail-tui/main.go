@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -21,6 +22,8 @@ import (
 )
 
 func main() {
+	// Routine server activity can scroll the alternate screen mid-frame.
+	slog.SetLogLoggerLevel(slog.LevelWarn)
 	if err := run(os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
 		// Errors can quote project files; strip terminal controls.
 		fmt.Fprintln(os.Stderr, "rela-sail-tui:", tui.Line(err.Error()))

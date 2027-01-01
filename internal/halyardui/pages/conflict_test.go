@@ -149,3 +149,11 @@ func TestRemotes(t *testing.T) {
 		t.Fatal("no notice without remote:sync")
 	}
 }
+
+func TestRemotesEmpty(t *testing.T) {
+	f := newAdmFake(map[string]any{"GET /api/v1/_remotes": map[string]any{"data": []any{}}})
+	b := admBuild(t, f, "/remotes", "")
+	if admBlock(b.Page, "notice") == nil || admBlock(b.Page, "empty") != nil {
+		t.Fatalf("expected a notice instead of a placeholder row: %+v", b.Page)
+	}
+}

@@ -17,7 +17,7 @@ lists:
     title: Notes
     entity_type: note
     create_form: entry
-    where: ["archived != true"]
+    condition: "entity.archived ~= true"
     empty_message: Write your first note.
     columns:
       - {property: title, sortable: true}
@@ -31,7 +31,7 @@ lists:
   pinned:
     title: Pinned
     entity_type: note
-    where: ["pinned = true", "archived != true"]
+    condition: "entity.pinned == true and entity.archived ~= true"
     empty_message: Pin a note to keep it here.
     columns:
       - {property: title, sortable: true}
@@ -39,10 +39,11 @@ lists:
   archive:
     title: Archive
     entity_type: note
-    where: ["archived = true"]
+    condition: "entity.archived == true"
     empty_message: No archived notes.
     columns:
       - {property: title, sortable: true}
+      - {property: topic, sortable: true}
 views:
   note:
     title: Note

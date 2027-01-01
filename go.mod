@@ -7,7 +7,7 @@ require (
 	github.com/sourcehaven-bv/halyard-components/go v0.0.0-20261230122203-ee50bd096c0d
 	github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20270101004212-829641f7b385
 	github.com/sourcehaven-bv/halyard/go v0.0.0-20261230140341-bd269ebd8840
-	github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20270101003950-4a40bb43879f
+	github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20270101004348-4df987bb0b32
 	github.com/wailsapp/wails/v3 v3.3.0-nightly.20261226
 	github.com/yuin/gopher-lua v1.1.2
 	golang.org/x/text v0.45.0

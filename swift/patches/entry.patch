@@ -1,0 +1,90 @@
+--- a/halyard/swift/Sources/HalyardUI/InputBlock.swift
++++ b/halyard/swift/Sources/HalyardUI/InputBlock.swift
+@@ -76,6 +76,10 @@
+                 Text(verbatim: p).font(.caption).foregroundStyle(.red)
+             }
+         }
++        #if os(macOS)
++        .environment(\.recordEntryRow, entryRow)
++        .padding(.vertical, entryRow ? 4 : 0).frame(minHeight: entryRow ? 32 : nil)
++        #endif
+         .onChange(of: focused) { _, now in focusChanged(now, autosave: autosave) }
+     }
+
+@@ -119,6 +123,10 @@
+     }
+
+     #if os(macOS)
++    private var entryRow: Bool {
++        pane == .standard && context.resolver?.formOf(block.id) == "form:save"
++    }
++
+     private var sourceEditor: Bool {
+         pane == .settings && (input.name == "code" || input.name == "value")
+     }
+@@ -227,7 +235,12 @@
+             field()
+         }
+         #else
+-        if !labelHidden && (pane == .settings || pane == .inspector || context.taskSave != nil && input.required) {
++        if entryRow && !labelHidden {
++            HStack(alignment: .firstTextBaseline, spacing: 12) {
++                label.fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
++                field().labelsHidden().textFieldStyle(.plain).frame(minWidth: 80)
++            }
++        } else if !labelHidden && (pane == .settings || pane == .inspector || context.taskSave != nil && input.required) {
+             VStack(alignment: .leading, spacing: 6) {
+                 label.font(.body.weight(.medium)).accessibilityHidden(true)
+                 field().labelsHidden().textFieldStyle(.roundedBorder)
+@@ -248,10 +261,15 @@
+
+     @ViewBuilder
+     private func builtIn(_ form: ID?, autosave: Bool) -> some View {
+-        let label = Text(verbatim: name + ((context.taskSave == nil && (input.required || presentation == .required)) ? " *" : ""))
++        let title = Text(verbatim: name + ((context.taskSave == nil && (input.required || presentation == .required)) ? " *" : ""))
++        #if os(macOS)
++        let label = entryRow ? title.foregroundColor(.secondary) : title
++        #else
++        let label = title
++        #endif
+         // The placeholder is example text inside the empty field; never a value (spec 6.5).
+         #if os(macOS)
+-        let prompt = Text(verbatim: input.props.placeholder.isEmpty && context.taskSave == nil && pane == .standard ? name : input.props.placeholder)
++        let prompt = Text(verbatim: input.props.placeholder.isEmpty && !entryRow && context.taskSave == nil && pane == .standard ? name : input.props.placeholder)
+         #else
+         let prompt = Text(verbatim: input.props.placeholder.isEmpty ? name : input.props.placeholder)
+         #endif
+@@ -895,3 +913,9 @@
+         Circle().fill(color).frame(width: 10, height: 10).accessibilityHidden(true)
+     }
+ }
++
++#if os(macOS)
++extension EnvironmentValues {
++    @Entry public var recordEntryRow = false
++}
++#endif
+--- a/components/Sources/HalyardComponents/MarkdownEditor.swift
++++ b/components/Sources/HalyardComponents/MarkdownEditor.swift
+@@ -397,11 +397,20 @@
+         .help(title)
+     }
+
++    #if os(macOS)
++    @Environment(\.recordEntryRow) private var entryRow
++    #endif
++
+     var body: some View {
+         VStack(alignment: .leading) {
+             if !compact {
+             HStack {
+-                if !c.labelHidden { Text(verbatim: c.label + (c.required ? " *" : "")) }
++                if !c.labelHidden {
++                    Text(verbatim: c.label + (c.required ? " *" : ""))
++                        #if os(macOS)
++                        .foregroundStyle(entryRow ? Color.secondary : Color.primary)
++                        #endif
++                }
+                 Spacer()
+                 #if os(macOS)
+                 let nl = strings.lang == "nl"

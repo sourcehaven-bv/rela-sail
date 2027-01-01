@@ -1,0 +1,61 @@
+--- a/halyard/swift/Sources/HalyardUI/PageContext.swift
++++ b/halyard/swift/Sources/HalyardUI/PageContext.swift
+@@ -115,13 +115,20 @@
+     var addAnother = false
+
+     var taskSave: Action? {
++        #if os(iOS)
++        // Direct record routes have a navigation bar too, but no sheet to cancel.
++        guard region == nil || hooks.cancelTask != nil else { return nil }
++        #else
+         guard hooks.cancelTask != nil else { return nil }
++        #endif
+         return markupActions("form:save").first { $0.id == "save" && $0.isFormAction && $0.weight == "main" }
+     }
+
+     var taskSubmit: Action? {
+         guard let save = taskSave else { return nil }
++        #if os(macOS)
+         if addAnother, let again = markupActions("form:save").first(where: { $0.id == "save_another" }) { return again }
++        #endif
+         return save
+     }
+
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -148,14 +148,14 @@
+                         }
+                     } else { Button(s(.close), action: cancel) }
+                 }
+-                if let action = context.taskSubmit {
+-                    ToolbarItem(placement: .confirmationAction) {
+-                        Button { context.perform(action) } label: {
+-                            Label(action.label, systemImage: "checkmark").labelStyle(.iconOnly)
+-                        }
+-                        .buttonStyle(.borderedProminent)
+-                        .disabled(held || !context.canSubmitTask)
+-                    }
++            }
++            if let action = context.taskSubmit {
++                ToolbarItem(placement: .confirmationAction) {
++                    Button { context.perform(action) } label: {
++                        Label(action.label, systemImage: "checkmark").labelStyle(.iconOnly)
++                    }
++                    .buttonStyle(.borderedProminent)
++                    .disabled(held || !context.canSubmitTask)
+                 }
+             }
+             #endif
+@@ -888,12 +888,6 @@
+         // An autosave action has no button (spec 6.5.4); markupActions leaves it out.
+         let offered = context.markupActions(markup).filter(\.isFormAction)
+         let toolbar = markup == "form:save" && context.taskSave != nil
+-        #if os(iOS)
+-        if toolbar, offered.contains(where: { $0.id == "save_another" }) {
+-            @Bindable var context = context
+-            Toggle(context.strings.lang == "nl" ? "Nog een toevoegen" : "Add another after saving", isOn: $context.addAnother)
+-        }
+-        #endif
+         let actions = offered.filter { action in
+             if pane == .settings && markup == "form:edit" && action.id == "save" { return false }
+             return !toolbar || (action.id != "save" && action.id != "save_another")

@@ -275,6 +275,11 @@ html:not(.hy-atlas) {
   & .hy-item {
     gap: 1.25rem;
 
+    & .hy-block--record > .hy-fields > .hy-field > dt {
+      color: color-mix(in srgb, var(--hy-theme-color-text) 69%, var(--hy-theme-color-bg));
+      font-weight: 400;
+    }
+
     & :is([data-hy-block="entity"], [data-hy-block^="detail:"]) .hy-field-edit {
       margin: 0;
       padding: 0;

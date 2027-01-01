@@ -227,16 +227,16 @@
 +
      /// Whether section or group m draws no label because implied@1 says it is clear (vocabulary 8.4).
      func impliedPart(_ m: Markup) -> Bool { (m.kind == groupType || m.kind == "halyard.section@1") && isImplied(m.decor) }
-@@ -668,6 +690,11 @@
+@@ -668,6 +690,10 @@
                  ForEach(downloads) { l in item.view(for: l) }
              }
 +                #if os(iOS)
 +                .padding(.vertical, block.class == "detail:subject" ? 0 : 6)
-+                .padding(.horizontal, block.class == "detail:subject" ? 0 : 10)
 +                #else
                  .padding(.vertical, 6)
-                 .padding(.horizontal, 10)
+-                .padding(.horizontal, 10)
 +                #endif
++                .padding(.horizontal, block.class == "detail:subject" ? 0 : 10)
                  .background(.quaternary.opacity(block.id == "entity" ? 0 : 0.3), in: RoundedRectangle(cornerRadius: 6))
                  .overlay(alignment: .topTrailing) {
 --- a/halyard/swift/Sources/HalyardUI/PageView.swift

@@ -30,7 +30,11 @@ describe("collection presentation", () => {
     expect(title.innerHTML).toBe("Trip");
     expect(node.querySelector('[data-role="badge"]')?.textContent).toBe("Open");
     expect(node.querySelector('[data-role="trailing"]')?.textContent).toBe("Today");
+    for (let i = 0; i < 2; i++) decorateRows(node, page, { id: "trips", leading: "icon", symbol: "folder" });
+    expect(title.querySelectorAll(".sail-row-icon svg")).toHaveLength(1);
+    expect(title.dataset.initials).toBe("");
     decorateRows(node, page, { id: "trips" });
+    expect(title.querySelector(".sail-row-icon")).toBeNull();
     expect(title.dataset.excerpt).toBe("");
     expect(title.dataset.initials).toBe("");
     expect(node.querySelector('[data-role="badge"]')).toBeNull();

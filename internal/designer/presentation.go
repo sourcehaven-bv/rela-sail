@@ -5,7 +5,9 @@ package designer
 import (
 	"errors"
 	"maps"
+	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/pages"
 	h "github.com/sourcehaven-bv/halyard/go"
@@ -50,7 +52,8 @@ func (d Draft) presentationFields(id string) []input {
 	}
 	fields := []input{layout}
 	columns := []baseline.Choice{{Value: "title", Label: "Record title"}}
-	var badges, images, screens []baseline.Choice
+	var badges, images, screens, groups, controls, states []baseline.Choice
+	groups = append(groups, baseline.Choice{Value: "none", Label: "No groups"})
 	typ := text(list["entity_type"])
 	props := d.properties(typ)
 	for _, raw := range seq(list["columns"]) {
@@ -65,6 +68,27 @@ func (d Draft) presentationFields(id string) []input {
 		name := label(col, label(obj(props[key]), title(key)))
 		opt := baseline.Choice{Value: key, Label: name}
 		columns = append(columns, opt)
+		prop := obj(props[key])
+		if prop != nil && prop["list"] != true && prop["type"] != "file" && prop["type"] != "external_ref" {
+			groups = append(groups, baseline.Choice{Value: "value:" + key, Label: name})
+			if prop["type"] == "date" || prop["type"] == "datetime" {
+				groups = append(groups, baseline.Choice{Value: "relative:" + key, Label: name + " · Relative dates"}, baseline.Choice{Value: "relative_weeks:" + key, Label: name + " · Relative weeks"})
+			}
+			vals := d.result.values(prop)
+			if len(vals) > 0 || prop["type"] == "boolean" {
+				controls = append(controls, opt)
+			}
+			for _, v := range vals {
+				k := text(v)
+				if k != "" && !slices.ContainsFunc(states, func(c baseline.Choice) bool { return c.Value == k }) {
+					label := text(obj(prop["labels"])[k])
+					if label == "" {
+						label = title(k)
+					}
+					states = append(states, baseline.Choice{Value: k, Label: name + " · " + label})
+				}
+			}
+		}
 		if len(d.result.values(obj(props[key]))) > 0 {
 			badges = append(badges, opt)
 		}
@@ -87,6 +111,40 @@ func (d Draft) presentationFields(id string) []input {
 		}
 		fields = append(fields, input{Name: key, Label: name, Type: "choice", Value: value, Choices: append([]baseline.Choice{{Value: "default", Label: def}}, choices...)})
 	}
+	if len(groups) > 1 && text(list["order"]) != "manual" {
+		gb := obj(list["group_by"])
+		current := "none"
+		if gb != nil {
+			scheme := text(gb["buckets"])
+			if scheme == "" {
+				scheme = "value"
+			}
+			current = scheme + ":" + text(gb["property"])
+			if !slices.ContainsFunc(groups, func(c baseline.Choice) bool { return c.Value == current }) || len(gb) > 2 || gb["groups"] != nil || gb["labels"] != nil || gb["max_rows"] != nil || obj(gb["buckets"]) != nil {
+				current = "custom"
+				groups = append(groups, baseline.Choice{Value: "custom", Label: "Keep custom groups"})
+			}
+		}
+		fields = append(fields, input{Name: "grouping", Label: "Group by", Type: "choice", Choices: groups, Value: current, Help: "Relative dates group records into Overdue, Today, Tomorrow and later dates. Changing custom groups replaces those rules."})
+	}
+	add("density", "Row spacing", "Automatic", []baseline.Choice{{Value: "compact", Label: "Compact"}, {Value: "comfortable", Label: "Comfortable"}})
+	leading := []baseline.Choice{{Value: "none", Label: "None"}, {Value: "image", Label: "Image or initials"}, {Value: "icon", Label: "Icon"}}
+	if len(controls) > 0 {
+		leading = append(leading, baseline.Choice{Value: "status", Label: "Status indicator"}, baseline.Choice{Value: "toggle", Label: "Checkbox"})
+	}
+	add("leading", "Leading control", "Automatic", leading)
+	if len(controls) > 0 {
+		add("control", "Status or checkbox field", "None", controls)
+		if len(states) > 0 {
+			add("on", "Checked value", "Use yes for a switch", states)
+			add("off", "Unchecked value", "Use no for a switch", states)
+		}
+	}
+	var symbols []baseline.Choice
+	for _, k := range []string{"star", "calendar", "document", "folder", "user", "tag", "bell", "clock"} {
+		symbols = append(symbols, baseline.Choice{Value: k, Label: title(k)})
+	}
+	add("symbol", "Icon", "None", symbols)
 	if len(columns) > 1 {
 		add("heading", "Title", "Record title", columns[1:])
 		add("subtitle", "Subtitle", "None", columns[1:])
@@ -207,6 +265,7 @@ func (d Draft) presentationEdit(x []string, v object) (string, []*Setting, error
 	if style == nil {
 		style = object{}
 	}
+	var grouping string
 	for _, f := range fields {
 		raw, ok := v[f.Name]
 		if !ok {
@@ -224,10 +283,32 @@ func (d Draft) presentationEdit(x []string, v object) (string, []*Setting, error
 				return "", nil, errors.New("choose an available " + f.Label)
 			}
 		}
+		if f.Name == "grouping" {
+			grouping = text(raw)
+			continue
+		}
 		if len(values) == 0 || raw == "inherit" || raw == "default" {
 			delete(style, f.Name)
 		} else {
 			style[f.Name] = raw
+		}
+	}
+	if id != "" && (style["leading"] == "toggle" || style["leading"] == "status") {
+		list := obj(obj(d.result.app["lists"])[id])
+		prop := obj(d.properties(text(list["entity_type"]))[text(style["control"])])
+		if prop == nil {
+			return "", nil, errors.New("choose a status or checkbox field")
+		}
+		if style["leading"] == "toggle" {
+			if prop["type"] == "boolean" {
+				delete(style, "on")
+				delete(style, "off")
+			} else {
+				vals := d.result.values(prop)
+				if style["on"] == style["off"] || !slices.Contains(vals, style["on"]) || !slices.Contains(vals, style["off"]) {
+					return "", nil, errors.New("choose two different values from the checkbox field")
+				}
+			}
 		}
 	}
 	var value any = style
@@ -238,10 +319,38 @@ func (d Draft) presentationEdit(x []string, v object) (string, []*Setting, error
 	if exists {
 		op = "set"
 	}
-	changes := []*Setting{setting(op, value, path...)}
+	var changes []*Setting
+	if !reflect.DeepEqual(original, value) {
+		changes = append(changes, setting(op, value, path...))
+	}
+	if grouping != "" && grouping != "custom" {
+		path := []string{"app", "lists", id, "group_by"}
+		prev, exists := d.result.resolve(path)
+		if grouping == "none" {
+			if exists {
+				changes = append(changes, setting("remove", nil, path...))
+			}
+		} else {
+			scheme, prop, _ := strings.Cut(grouping, ":")
+			group := object{"property": prop}
+			if scheme != "value" {
+				group["buckets"] = scheme
+			}
+			op := "add"
+			if exists {
+				op = "set"
+			}
+			if text(obj(prev)["property"]) != prop || text(obj(prev)["buckets"]) != text(group["buckets"]) || len(obj(prev)) != len(group) {
+				changes = append(changes, setting(op, group, path...))
+			}
+		}
+	}
 	if id == "" && style["creation"] != nil {
 		op = "add"
-		if _, ok := d.result.resolve([]string{"sail", "creation"}); ok {
+		if current, ok := d.result.resolve([]string{"sail", "creation"}); ok {
+			if current == style["creation"] {
+				return studio("presentation"), changes, nil
+			}
 			op = "set"
 		}
 		changes = append(changes, setting(op, style["creation"], "sail", "creation"))

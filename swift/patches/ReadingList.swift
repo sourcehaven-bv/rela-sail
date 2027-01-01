@@ -66,7 +66,7 @@ struct ReadingList: View {
 
     private func rows(_ group: TableGroup) -> some View {
         ForEach(group.rows) { row in
-            ReadingRow(row: row, style: item.page.props?["presentation"]?.objectValue ?? [:])
+            ReadingRow(item: item, row: row, style: item.page.props?["presentation"]?.objectValue ?? [:])
                 .tag(row.id).reviewTarget(row.id)
                 .draggable(row.id.string)
                 .dropDestination(for: String.self) { ids, _ in
@@ -87,6 +87,7 @@ struct ReadingList: View {
 
 private struct ReadingRow: View {
     @Environment(\.dynamicTypeSize) private var size
+    let item: LensItem<Components.TableV1>
     let row: TableRowModel
     let style: Props
 
@@ -103,8 +104,31 @@ private struct ReadingRow: View {
         let bodyPreview = key("preview") == "body"
         let source = bodyPreview ? row.props?.text ?? "" : value("preview")
         let excerpt = bodyPreview ? (try? AttributedString(markdown: source)).map { String($0.characters) } ?? source : source
+        let toggle = item.blockActions(row.id).first { $0.id == "row:check" || $0.id == "row:uncheck" }
+        let done = toggle?.id == "row:uncheck"
+        let compact = key("density") == "compact" || (key("density").isEmpty && value("subtitle").isEmpty && excerpt.isEmpty && !badges.contains { !(row.cell($0)?.value ?? "").isEmpty })
+        // The middle column in a three-pane Mac window can be narrower
+        // than a phone. Give the headline its full width there.
+        #if os(macOS)
+        let stacked = true
+        #else
+        let stacked = size.isAccessibilitySize
+        #endif
         HStack(alignment: .center, spacing: 10) {
-            if key("thumbnail") != "none" {
+            if let action = toggle {
+                Button { item.perform(action, subject: row.id) } label: {
+                    Image(systemName: done ? "checkmark.circle.fill" : row.decor.tone == "active" ? "circle.inset.filled" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(done ? Color.green : row.decor.tone == "active" ? Color.accentColor : Color.secondary)
+                        #if os(iOS)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                        #endif
+                }.buttonStyle(.borderless).help(action.label).accessibilityLabel(action.label)
+            } else if key("leading") == "icon", let name = symbol(key("symbol")) {
+                Image(systemName: name).foregroundStyle(.secondary).accessibilityHidden(true)
+            } else if key("leading") == "status" || key("leading") == "toggle" {
+                ToneIcon(tone: row.decor.tone)
+            } else if key("leading") != "none" && key("thumbnail") != "none" {
                 let initials = Text(title.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased())
                     .font(.headline).frame(width: 36, height: 36).background(.quaternary, in: Circle())
                 if let path = thumbPath(row.decor.thumb) {
@@ -116,31 +140,46 @@ private struct ReadingRow: View {
                         }
                     }
                     .accessibilityHidden(true)
-                } else if !key("thumbnail").isEmpty {
+                } else if key("leading") == "image" || !key("thumbnail").isEmpty {
                     initials.accessibilityHidden(true)
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Text(verbatim: title).font(.headline).lineLimit(2)
+            VStack(alignment: .leading, spacing: compact ? 3 : 8) {
+                Text(verbatim: title).font(.headline).lineLimit(size.isAccessibilitySize ? nil : 3)
+                    .strikethrough(done).foregroundStyle(done ? Color.secondary : Color.primary)
                 if !value("subtitle").isEmpty { Text(verbatim: value("subtitle")).lineLimit(1) }
                 if !excerpt.isEmpty { Text(verbatim: excerpt).foregroundStyle(.secondary).lineLimit(2) }
-                if badges.contains(where: { !(row.cell($0)?.value ?? "").isEmpty }) {
-                    HStack(spacing: 5) {
-                        ForEach(badges, id: \.self) { name in
-                            if let field = row.cell(name), !field.value.isEmpty {
-                                if let look = fieldLook(looks: row.decor.looks, links: [], tags: [], field: name).look {
-                                    LookedValue(text: field.value, look: look)
-                                } else { Chip(text: field.value) }
+                let hasBadges = badges.contains { !(row.cell($0)?.value ?? "").isEmpty }
+                if hasBadges {
+                    let tags = ForEach(badges, id: \.self) { name in
+                        if let field = row.cell(name), !field.value.isEmpty {
+                            if let look = fieldLook(looks: row.decor.looks, links: [], tags: [], field: name).look {
+                                LookedValue(text: field.value, look: look)
+                            } else { Chip(text: field.value) }
+                        }
+                    }
+                    if stacked && !size.isAccessibilitySize && !value("trailing").isEmpty {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 3) {
+                                tags
+                                Spacer(minLength: 0)
+                                Text(verbatim: value("trailing")).font(.caption).foregroundStyle(.secondary)
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                tags
+                                trailing
                             }
                         }
-                    }.font(.caption)
+                    } else {
+                        HStack(spacing: 5) { tags }.font(.caption)
+                    }
                 }
-                if size.isAccessibilitySize && !value("trailing").isEmpty { trailing }
+                if stacked && (!hasBadges || size.isAccessibilitySize) && !value("trailing").isEmpty { trailing }
             }
-            if !size.isAccessibilitySize && !value("trailing").isEmpty {
+            if !stacked && !value("trailing").isEmpty {
                 Spacer(minLength: 0)
                 trailing.layoutPriority(1)
             }
-        }.padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }.padding(.vertical, compact ? 2 : 7).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
 }

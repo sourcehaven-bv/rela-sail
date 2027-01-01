@@ -27,6 +27,13 @@ type BoardStyle struct {
 	CardAvatar  string   `yaml:"card_avatar"`
 }
 type ListStyle struct {
+	Density string `yaml:"density"`
+	Leading string `yaml:"leading"`
+	Control string `yaml:"control"`
+	On      string `yaml:"on"`
+	Off     string `yaml:"off"`
+	Symbol  string `yaml:"symbol"`
+
 	Creation         string   `yaml:"creation"`
 	Primary          string   `yaml:"primary"`
 	Notes            string   `yaml:"notes"`
@@ -78,7 +85,7 @@ func (c *Config) Form(id string) FormStyle {
 
 func (c *Config) validateDisplay(raw map[string]any, cfg *uiconf.Config) []string {
 	errs := unknownIn(raw, "boards", []string{"add_label", "hide_card_ids", "card_footer", "card_avatar"})
-	errs = append(errs, unknownIn(raw, "lists", []string{"add_label", "listed_groups_only", "hide_checkboxes", "creation", "primary", "notes", "quick", "after_create", "layout", "heading", "subtitle", "trailing", "badges", "preview", "thumbnail", "detail"})...)
+	errs = append(errs, unknownIn(raw, "lists", []string{"density", "leading", "control", "on", "off", "symbol", "add_label", "listed_groups_only", "hide_checkboxes", "creation", "primary", "notes", "quick", "after_create", "layout", "heading", "subtitle", "trailing", "badges", "preview", "thumbnail", "detail"})...)
 	errs = append(errs, unknownIn(raw, "forms", []string{"template_label", "template_select", "add_another"})...)
 	for typ, style := range c.Types {
 		path := "types." + typ + ".task_sections"
@@ -128,6 +135,12 @@ func (c *Config) validateDisplay(raw map[string]any, cfg *uiconf.Config) []strin
 		}
 		if len(style.Quick) > 3 || slices.Contains(style.Quick, "") || len(slices.Compact(slices.Sorted(slices.Values(style.Quick)))) != len(style.Quick) {
 			errs = append(errs, "lists."+id+": choose up to three distinct quick actions")
+		}
+		if !slices.Contains([]string{"", "compact", "comfortable"}, style.Density) || !slices.Contains([]string{"", "image", "icon", "status", "toggle", "none"}, style.Leading) {
+			errs = append(errs, "lists."+id+": unknown density or leading control")
+		}
+		if (style.Leading == "toggle" || style.Leading == "status") && style.Control == "" || style.Leading == "icon" && style.Symbol == "" || style.Leading == "toggle" && ((style.On == "") != (style.Off == "") || style.On != "" && style.On == style.Off) {
+			errs = append(errs, "lists."+id+": choose a control field and distinct on and off values or an icon")
 		}
 		if !validLayout(style.Layout) {
 			errs = append(errs, "lists."+id+": unknown presentation")

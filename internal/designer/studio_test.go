@@ -235,3 +235,22 @@ func TestListPresentation(t *testing.T) {
 		t.Fatal(style)
 	}
 }
+
+func TestPresentationListOptions(t *testing.T) {
+	e, send := studioFixture(t)
+	path := studio("presentation", "tasks")
+	send(path, "save", object{"layout": "split", "grouping": "value:status", "density": "compact", "leading": "toggle", "control": "status", "on": "done", "off": "todo"})
+	group, _ := e.current.result.resolve([]string{"app", "lists", "tasks", "group_by"})
+	if obj(group)["property"] != "status" || obj(group)["buckets"] != nil {
+		t.Fatal(group)
+	}
+	send(path, "save", object{"layout": "split", "grouping": "none"})
+	if _, ok := e.current.result.resolve([]string{"app", "lists", "tasks", "group_by"}); ok {
+		t.Fatal("did not remove groups")
+	}
+	send(path, "save", object{"layout": "split", "grouping": "relative:deadline"})
+	group, _ = e.current.result.resolve([]string{"app", "lists", "tasks", "group_by"})
+	if obj(group)["buckets"] != "relative" {
+		t.Fatal(group)
+	}
+}

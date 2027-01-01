@@ -59,13 +59,15 @@ var listQueryKeys = []string{"q", "sort", "page", "deleted"}
 
 // listDef is the config list with what the page needs of the schema.
 type listDef struct {
-	excerpt bool
-	id      string
-	cfg     v1.List
-	typ     string
-	plural  string
-	def     v1.EntityType
-	schema  *v1.Schema
+	options                *listOptions
+	preferredSort, density string
+	excerpt                bool
+	id                     string
+	cfg                    v1.List
+	typ                    string
+	plural                 string
+	def                    v1.EntityType
+	schema                 *v1.Schema
 	// static are the view's configured `filters:`; scope is its
 	// `query_scope`. Both go on every read of its rows.
 	static []staticFilter
@@ -256,7 +258,7 @@ func (l *listDef) tableColumns() []listColumn {
 	var out []listColumn
 	g := l.groupProp()
 	for _, c := range l.columns() {
-		if c.Relation == "" && (c.Property == "title" || (c.Property != "" && c.Property == l.def.Primary) || (g != "" && c.Property == g)) {
+		if c.Relation == "" && (c.Property == "title" || (c.Property != "" && c.Property == l.def.Primary) || (g != "" && c.Property == g && !l.relativeGroup())) {
 			continue
 		}
 		if gb := l.cfg.GroupBy; gb != nil && gb.Relation != "" && c.Relation == gb.Relation {
@@ -369,7 +371,7 @@ func (l *listDef) linkFilters(rq, q url.Values) {
 // first on a grouped list.
 func (l *listDef) sortParam(q url.Values) string {
 	var parts []string
-	if s := q.Get("sort"); s != "" && l.sortable(strings.TrimPrefix(s, "-")) {
+	if s := orStr(q.Get("sort"), l.preferredSort); s != "" && l.sortable(strings.TrimPrefix(s, "-")) {
 		parts = append(parts, s)
 	} else {
 		for _, s := range l.defaultSort() {
@@ -466,6 +468,7 @@ func makeList(ctx context.Context, in Input) (*listBuild, string, error) {
 // makeListOf reads and builds the list page of l.
 func makeListOf(ctx context.Context, in Input, l *listDef) (*listBuild, string, error) {
 	t := in.Target
+	l.prepareOptions(ctx, in)
 	rq := l.restQuery(t.Query, t.Read.World)
 	if !l.grouped() && l.orderedTab(in) {
 		rq.Del("sort")
@@ -651,15 +654,15 @@ func (lb *listBuild) build() {
 		}
 		lb.page.Props["presentation"] = halyard.Props{
 			"creation": style.Creation, "primary": style.Primary, "notes": style.Notes, "quick": style.Quick, "after": style.AfterCreate,
-			"form": inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)),
-			"id":   l.id, "layout": style.Layout, "heading": style.Heading,
+			"form":    inSpace(t.Space, EntryPath("form", l.cfg.CreateForm)),
+			"leading": style.Leading, "symbol": style.Symbol, "control": style.Control, "density": orStr(l.density, style.Density), "id": l.id, "layout": style.Layout, "heading": style.Heading,
 			"subtitle": style.Subtitle, "trailing": style.Trailing, "badges": style.Badges,
 			"preview": style.Preview, "thumbnail": style.Thumbnail,
 		}
 	}
 	lb.page.Blocks = []halyard.Block{}
 	lb.sub = &listSubmit{
-		lang: lb.in.Lang, api: lb.in.API, l: l, rows: map[string]*rowEntity{}, restQuery: l.restQuery(t.Query, t.Read.World),
+		style: style, lang: lb.in.Lang, api: lb.in.API, l: l, rows: map[string]*rowEntity{}, restQuery: l.restQuery(t.Query, t.Read.World),
 		world: t.Read.World, self: lb.selfPath, query: t.Query, pileIn: lb.pileIn,
 	}
 	manual := lb.res.Meta.ManualOrder && l.cfg.Order == "manual" && t.Query.Get("sort") == "" && t.Query.Get("q") == ""
@@ -670,13 +673,14 @@ func (lb *listBuild) build() {
 	}
 	classes := map[string]halyard.Class{}
 	var secs []listSection
+	now := viewNow()
 	rows := make([]*v1.Entity, len(lb.res.Data))
 	for i := range lb.res.Data {
 		rows[i] = &lb.res.Data[i]
 	}
 	if l.grouped() {
 		// The rows go in section order, so each group is one run.
-		secs = lb.sections(viewNow())
+		secs = lb.sections(now)
 		rows = rows[:0]
 		for _, s := range secs {
 			rows = append(rows, s.rows...)
@@ -689,9 +693,13 @@ func (lb *listBuild) build() {
 		row := rec{Fields: make([]baseline.Field, 0, len(cols))}
 		var lk FieldLook
 		var edit []string
+		exactDay := l.exactDay(e, now)
 		for _, c := range cols {
 			// The table fills a cell from the field whose key matches the
 			// column; the class's edit list says which fields take edits.
+			if exactDay && c.Property == l.groupProp() {
+				continue
+			}
 			f := baseline.Field{Field: colKey(c), Label: l.label(c), Value: lb.cell(e, c)}
 			if typ := lb.in.relationTags[c.Relation]; typ != "" && c.Relation != "" {
 				var names []string
@@ -717,11 +725,15 @@ func (lb *listBuild) build() {
 		}
 		row.look(lk)
 		lb.decorateRow(&row, e)
+		control := lb.leading(&row, e)
 		block.Props, block.Decor = row.props(), row.decor()
 		if e.Versions != nil {
 			block.V = e.Versions.Properties
 		}
 		acts := lb.rowActions(e)
+		if control != "" {
+			acts = append(acts, control)
+		}
 		cls := classFor(classes, acts, edit, manual, l.typ)
 		block.Class = cls
 		lb.page.Blocks = append(lb.page.Blocks, block)
@@ -736,6 +748,7 @@ func (lb *listBuild) build() {
 	}
 	leadText(lb.page, "lead:header", T(lb.in, "About"), joinMarkdown(l.cfg.Description, l.cfg.Header))
 	lb.actions(l.columns(), manual)
+	lb.controlActions()
 }
 
 // classFor returns the id of the class with actions, edit and, for a
@@ -981,6 +994,9 @@ func (lb *listBuild) actions(cols []listColumn, manual bool) {
 				Target: &halyard.Target{Selector: map[string]string{"kind": vocab.TypeGroupV1}}},
 			Props: lb.moveProps(),
 		})
+	}
+	if o := l.options; o != nil {
+		p.Actions = append(p.Actions, editForm(halyard.Action{ID: "view-options", Label: T(lb.in, "View options"), Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage}}, o.fields...))
 	}
 	p.Actions = append(p.Actions, lb.queryForm(cols))
 	if !l.grouped() {

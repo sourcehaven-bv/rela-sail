@@ -4,6 +4,13 @@ package pages
 
 // nl maps the English text of a message to its Dutch text.
 var nl = map[string]string{
+	"View options":                           "Weergaveopties",
+	"App default":                            "Standaard van app",
+	"Relative dates":                         "Relatieve datums",
+	"Relative weeks":                         "Relatieve weken",
+	"Compact":                                "Compact",
+	"Comfortable":                            "Ruim",
+	"Density":                                "Dichtheid",
 	"This item is unavailable in this step.": "Dit item is niet beschikbaar in deze stap.",
 	"First item":                             "Eerste item",
 	"Progress":                               "Voortgang",

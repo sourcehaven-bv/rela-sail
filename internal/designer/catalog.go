@@ -67,7 +67,7 @@ var catalog = []feature{
 	{"Appearance", "app", "relation_toggles", "Relationship toggles", "map", "relation label label_active icon icon_active entity_types+", ""},
 	{"Sail", "sail", "creation", "Default creation style", "scalar", "", ""},
 	{"Sail", "sail", "list_layout", "Default list layout", "scalar", "", ""},
-	{"Sail", "sail", "lists", "List presentation", "map", "creation primary notes quick+ after_create layout heading subtitle badges+ trailing preview thumbnail detail add_label listed_groups_only hide_checkboxes", ""},
+	{"Sail", "sail", "lists", "List presentation", "map", "creation primary notes quick+ after_create layout density leading control on off symbol heading subtitle badges+ trailing preview thumbnail detail add_label listed_groups_only hide_checkboxes", ""},
 	{"Sail", "sail", "requires", "Required Sail version", "scalar", "", ""},
 	{"Sail", "sail", "types", "Icons, tones and facts", "map", "icon tones+ relations+ facts+ detail+", "{icon: book, facts: [title]}"},
 	{"Sail", "sail", "screens", "Screens and layouts", "map", "title for mode header layout+ tabs+ details+ show+ open facts+ badge replaces", ""},

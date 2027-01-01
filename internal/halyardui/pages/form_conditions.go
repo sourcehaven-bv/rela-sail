@@ -138,3 +138,25 @@ func (fc *formCtx) applyConditions(ctx context.Context, subject string, values m
 	}
 	return unset, nil
 }
+
+// EditorVisibility gives an EditorForm the same conditional presentation
+// as record forms. The submit handler still checks the chosen placement.
+func EditorVisibility(p *halyard.Page, choice string, expressions map[string]string) {
+	rules := draftRules{Kinds: map[string]string{choice: "string"}}
+	for _, b := range p.Blocks {
+		name, _ := b.Props["name"].(string)
+		if expr, ok := expressions[name]; ok {
+			if cond, err := uiconf.ParseFormExpr(expr, rules.Kinds); err == nil {
+				rules.Rules = append(rules.Rules, draftRule{Name: name, Visible: &cond})
+			}
+		}
+	}
+	for i, a := range p.Actions {
+		if a.ID == "save" && len(rules.Rules) > 0 {
+			if a.Props == nil {
+				p.Actions[i].Props = halyard.Props{}
+			}
+			p.Actions[i].Props["halyard-components.conditions"] = rules
+		}
+	}
+}

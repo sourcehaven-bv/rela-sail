@@ -111,7 +111,7 @@ func (d Draft) configPage(p screen, apple bool) (*h.Page, error) {
 		return nil, err
 	}
 	node, exists := d.result.resolve(path)
-	if !exists && node == nil {
+	if !exists && node == nil && !(mode == "assistant" && isDetailPath(path) && d.properties(path[2]) != nil) {
 		return nil, server.ErrNotFound
 	}
 	f := lookup(path)

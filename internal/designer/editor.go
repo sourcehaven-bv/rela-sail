@@ -296,6 +296,7 @@ func (e *Editor) page(ctx context.Context, path string, caps manifest.Caps) (*h.
 			p.action("body", "Show notes section", "")
 		}
 		start = len(p.Blocks)
+		p.row("Detail layout", "Summary, quick edits and named sections", studio("detail", k))
 		p.row("Entity settings", "Identity, labels and display", route("form", "schema", "entities", k))
 		if form, _ := d.result.form(k); form != "" {
 			p.row("Form layout", "Fields, sections and pickers", route("browse", "app", "forms", form))

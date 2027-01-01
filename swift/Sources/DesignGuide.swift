@@ -548,6 +548,16 @@ extension DesignGuide {
             return try await view(feature, request: request, names: names, draft: draft)
         }
         let goal = path.joined(separator: " › ")
+        let isDetail = path.count == 4 && path.starts(with: ["sail", "types"]) && path[3] == "detail"
+        let guidance = isDetail ? """
+        You are arranging the record detail for \(path[2]). Use operation set and an empty keys array.
+        The value is a YAML sequence of mappings, one per field. Example:
+        [{property: status, place: summary, edit: true}, {property: estimate, place: quick, edit: true},
+         {property: cost, place: section, section: Finance, collapsed: true, hide_empty: true}]
+        Use only actual short properties of \(path[2]), never title, body, images or relations.
+        Keep up to three important fields near the title. Use quick below the text. Use section for named groups.
+        Give all fields in a section the same collapsed flag. Only use place edit to hide a field if explicitly requested.
+        """ : ""
         let prompt = """
         Propose one edit inside \(goal). Preserve keys, use exactly the requested names.
         Selected collection: \(feature.title), shape at section root: \(feature.shape).
@@ -558,6 +568,7 @@ extension DesignGuide {
         For a new named view use add with keys containing just its new lowercase key. Copy the example shape, using actual field names.
         For lists of items use append with no keys. For an existing setting use set with the relative path to that option.
         If already focused on an option, use set with no keys. Never output scripts, commands, secrets, or file paths.
+        \(guidance)
         User: \(request)
         """
         var correction = ""
@@ -569,6 +580,9 @@ extension DesignGuide {
             do {
                 var keys = result.keys
                 if keys.starts(with: path) { keys.removeFirst(path.count) }
+                if isDetail && (!keys.isEmpty || result.operation != "set") {
+                    throw DesignQuestion(message: "Set the ordered detail layout with no extra keys.")
+                }
                 if path.count == 2, keys.first == path.last { keys.removeFirst() }
                 let destination = path + keys
                 guard keys.allSatisfy({ !$0.isEmpty && !$0.contains("/") && $0 != ".." }) else {

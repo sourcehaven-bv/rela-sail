@@ -69,7 +69,7 @@ var catalog = []feature{
 	{"Sail", "sail", "list_layout", "Default list layout", "scalar", "", ""},
 	{"Sail", "sail", "lists", "List presentation", "map", "creation primary notes quick+ after_create layout heading subtitle badges+ trailing preview thumbnail detail add_label listed_groups_only hide_checkboxes", ""},
 	{"Sail", "sail", "requires", "Required Sail version", "scalar", "", ""},
-	{"Sail", "sail", "types", "Icons, tones and facts", "map", "icon tones+ relations+ facts+", "{icon: book, facts: [title]}"},
+	{"Sail", "sail", "types", "Icons, tones and facts", "map", "icon tones+ relations+ facts+ detail+", "{icon: book, facts: [title]}"},
 	{"Sail", "sail", "screens", "Screens and layouts", "map", "title for mode header layout+ tabs+ details+ show+ open facts+ badge replaces", ""},
 	{"Sail", "sail", "groups", "Reusable areas", "map", "", ""},
 	{"Sail", "sail", "agendas", "Agendas", "map", "date context tag", ""},

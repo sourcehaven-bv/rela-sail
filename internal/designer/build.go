@@ -163,6 +163,7 @@ func (d design) apply(c Change) error {
 				delete(forms, k)
 			}
 		}
+		delete(obj(obj(d.roots()["sail"])["types"]), c.Entity)
 		delete(entities, c.Entity)
 		return nil
 	}
@@ -233,6 +234,10 @@ func (d design) apply(c Change) error {
 		}
 		if c.Field == "title" || p["required"] == true {
 			return errors.New("keep title and required fields")
+		}
+		style := obj(obj(obj(d.roots()["sail"])["types"])[c.Entity])
+		if style["detail"] != nil {
+			style["detail"] = without(style["detail"], "property", c.Field)
 		}
 		delete(props, c.Field)
 	default:

@@ -1,0 +1,278 @@
+--- a/components/Sources/HalyardComponents/Blocks.swift
++++ b/components/Sources/HalyardComponents/Blocks.swift
+@@ -194,4 +194,5 @@
+ /// inline edits.
+ struct RecordDetail: View {
++    @Environment(\.dynamicTypeSize) private var typeSize
+     @Environment(\.recordKeysVisible) private var showKeys
+     let item: BlockItem<Components.RecordV1>
+@@ -202,18 +203,46 @@
+         let kind = showKeys ? nil : p.fields.first { $0.field == "_kind" && item.fieldActions($0.field).isEmpty }
+         let fields = p.fields.filter { $0 != kind }
++        let summary = item.block.class == "detail:subject"
++        let grouped = item.block.id.string.hasPrefix("detail:section:")
+         VStack(alignment: .leading, spacing: 8) {
+             if let kind, item.block.id != "entity" {
+                 Text(verbatim: kind.value).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+             }
+-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+-                if decor.tone != "neutral" { ToneDot(tone: decor.tone) }
+-                Thumb(path: decor.thumb)
+-                KeyText(key: p.key)
+-                if item.block.id != "entity" || item.name != item.page?.title {
+-                    NameText(item.name).font(.headline).fixedSize(horizontal: false, vertical: true)
++            if (!summary && !grouped && (item.block.id != "entity" || item.name != item.page?.title)) || showKeys || !decor.thumb.isEmpty || decor.tone != "neutral" {
++                HStack(alignment: .firstTextBaseline, spacing: 8) {
++                    if decor.tone != "neutral" { ToneDot(tone: decor.tone) }
++                    Thumb(path: decor.thumb)
++                    KeyText(key: p.key)
++                    if !grouped && !summary && (item.block.id != "entity" || item.name != item.page?.title) {
++                        NameText(item.name).font(.headline).fixedSize(horizontal: false, vertical: true)
++                    }
+                 }
+             }
+             if !p.text.isEmpty { Text(verbatim: p.text).foregroundStyle(.secondary) }
+-            if !fields.isEmpty {
++            if summary && !fields.isEmpty {
++                #if os(iOS)
++                SummaryLayout(singleColumn: typeSize.isAccessibilitySize) {
++                    ForEach(Array(fields.enumerated()), id: \.offset) { _, field in
++                        let look = fieldLook(looks: decor.looks, links: p.fieldLinks, tags: p.fieldTags, field: field.field)
++                        let badge = look.look != nil || !look.tags.isEmpty
++                        VStack(alignment: .leading, spacing: 3) {
++                            if !badge {
++                                Text(verbatim: field.label).font(.subheadline).foregroundStyle(.secondary)
++                            }
++                            detailValue(field).font(.body.weight(.medium))
++                        }
++                        .fixedSize(horizontal: false, vertical: true)
++                        .accessibilityElement(children: .contain)
++                        .layoutValue(key: SummaryBadge.self, value: badge)
++                    }
++                }
++                #else
++                ViewThatFits(in: .horizontal) {
++                    HStack(spacing: 16) { summaryValues(fields) }.fixedSize(horizontal: true, vertical: false)
++                    VStack(alignment: .leading, spacing: 8) { summaryValues(fields) }
++                }
++                .font(.callout)
++                #endif
++            } else if !fields.isEmpty {
+                 let symbols = labelSymbols(decor.looks, fields)
+                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
+@@ -221,5 +250,9 @@
+                         GridRow {
+                             FieldLabel(text: f.label, symbol: symbols[f.field]).foregroundStyle(.secondary)
+-                            EditableField(item: item, field: f, look: fieldLook(looks: decor.looks, links: p.fieldLinks, tags: p.fieldTags, field: f.field))
++                            if item.block.id == "detail:quick" || grouped {
++                                detailValue(f)
++                            } else {
++                                EditableField(item: item, field: f, look: fieldLook(looks: decor.looks, links: p.fieldLinks, tags: p.fieldTags, field: f.field))
++                            }
+                         }
+                     }
+@@ -230,5 +263,78 @@
+         .frame(maxWidth: .infinity, alignment: .leading)
+     }
+-}
++
++    private func detailValue(_ f: Baseline.Field) -> some View {
++        let p = item.props
++        let look = fieldLook(looks: decor.looks, links: p.fieldLinks, tags: p.fieldTags, field: f.field)
++        return FieldValue(item: item, field: f, chip: false, look: look)
++            .foregroundStyle(item.fieldActions(f.field).isEmpty ? Color.primary : Color.accentColor)
++    }
++
++    private func summaryValues(_ fields: [Baseline.Field]) -> some View {
++        ForEach(Array(fields.enumerated()), id: \.offset) { _, f in
++            HStack(alignment: .firstTextBaseline, spacing: 5) {
++                let look = fieldLook(looks: decor.looks, links: item.props.fieldLinks, tags: item.props.fieldTags, field: f.field)
++                if look.look == nil { Text(verbatim: f.label).foregroundStyle(.secondary) }
++                detailValue(f)
++            }
++        }
++    }
++}
++
++#if os(iOS)
++private struct SummaryBadge: LayoutValueKey {
++    static let defaultValue = false
++}
++
++/// Preserve field order. Pills share a line at natural width. Labelled
++/// neighbours share equal columns only when both fit without truncation.
++private struct SummaryLayout: Layout {
++    let singleColumn: Bool
++
++    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
++        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
++        return CGSize(width: width, height: arrange(subviews, width: width))
++    }
++
++    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
++        _ = arrange(subviews, width: bounds.width, origin: bounds.origin)
++    }
++
++    private func arrange(_ cells: Subviews, width: CGFloat, origin: CGPoint? = nil) -> CGFloat {
++        var index = 0
++        var y: CGFloat = 0
++        let half = (width - 20) / 2
++        while index < cells.count {
++            let badge = cells[index][SummaryBadge.self]
++            let pair = !singleColumn && !badge && index + 1 < cells.count &&
++                !cells[index + 1][SummaryBadge.self] &&
++                cells[index].sizeThatFits(.unspecified).width <= half &&
++                cells[index + 1].sizeThatFits(.unspecified).width <= half
++            var x: CGFloat = 0
++            var height: CGFloat = 0
++            let start = index
++            while index < cells.count {
++                let cell = cells[index]
++                if index > start {
++                    if badge {
++                        guard !singleColumn, cell[SummaryBadge.self],
++                              x + cell.sizeThatFits(.unspecified).width <= width else { break }
++                    } else if !pair || index > start + 1 { break }
++                }
++                let proposal = ProposedViewSize(width: pair ? half : width, height: nil)
++                let size = cell.sizeThatFits(proposal)
++                if let origin {
++                    cell.place(at: CGPoint(x: origin.x + x, y: origin.y + y), proposal: proposal)
++                }
++                height = max(height, size.height)
++                x += badge ? size.width + 10 : half + 20
++                index += 1
++            }
++            y += height + (index < cells.count ? 16 : 0)
++        }
++        return y
++    }
++}
++#endif
+
+ /// A field with inline editing: a field's only action, of kind submit,
+--- a/components/Sources/HalyardComponents/Common.swift
++++ b/components/Sources/HalyardComponents/Common.swift
+@@ -294,5 +294,11 @@
+                     Group {
+                         if actions.count == 1 {
+-                            Button { item.perform(first, field: ID(field.field)) } label: { label }
++                            Button { item.perform(first, field: ID(field.field)) } label: {
++                                #if os(iOS)
++                                label.frame(minHeight: item.block.class == "detail:subject" ? 44 : nil).contentShape(Rectangle())
++                                #else
++                                label
++                                #endif
++                            }
+                         } else {
+                             Menu {
+@@ -309,5 +315,9 @@
+                     }
+                     .buttonStyle(.plain)
++                    #if os(iOS)
++                    .fixedSize(horizontal: item.block.class != "detail:subject", vertical: true)
++                    #else
+                     .fixedSize()
++                    #endif
+                     .accessibilityLabel(Text(verbatim: name.isEmpty ? "\(field.label): \(field.value)" : name))
+                     .accessibilityHint(Text(verbatim: first.label))
+--- a/components/Sources/HalyardComponents/Item.swift
++++ b/components/Sources/HalyardComponents/Item.swift
+@@ -95,11 +95,23 @@
+             ScrollView {
+                 VStack(alignment: .leading, spacing: 18) {
+-                    if readingDetail {
++                    #if os(macOS)
++                    if readingDetail || item.page.blocks.contains(where: { $0.class == "detail:subject" }) {
+                         ReadingTitle(item: item).font(.title.bold())
++                            .frame(maxWidth: item.page.subject == "entity" ? 740 : 900, alignment: .leading)
++                    }
++                    #else
++                    if item.page.blocks.contains(where: { $0.class == "detail:subject" }) {
++                        ReadingTitle(item: item)
++                            .font(.largeTitle.bold())
++                            .fixedSize(horizontal: false, vertical: true)
++                            .accessibilityAddTraits(.isHeader)
+                             .frame(maxWidth: 900, alignment: .leading)
+                     }
++                    #endif
+                     // Notices are read first, then the side column, then the body.
+-                    Notices(problems: item.problems, warnings: item.warnings)
+-                        .frame(maxWidth: side ? 1212 : 900, alignment: .leading)
++                    if !item.problems.isEmpty || !item.warnings.isEmpty {
++                        Notices(problems: item.problems, warnings: item.warnings)
++                            .frame(maxWidth: side ? 1212 : 900, alignment: .leading)
++                    }
+                     HStack(alignment: .top, spacing: 32) {
+                         VStack(alignment: .leading, spacing: 18) {
+@@ -344,5 +356,5 @@
+                 ItemBlock(item: item, block: b)
+                     .modifier(RelationMove(item: item, block: b, nodes: nodes, index: i))
+-            } else if let m = n.markup, lifted.contains(m.id) {
++            } else if let m = n.markup, lifted.contains(m.id) || omitEmptySection(n, m) {
+                 EmptyView()
+             } else if let m = n.markup {
+@@ -423,4 +435,14 @@
+     }
+
++    private func omitEmptySection(_ node: TreeNode, _ markup: Markup) -> Bool {
++        #if os(iOS)
++        guard node.children.count == 1, let block = node.children.first?.block,
++              block.class == "detail:empty" else { return false }
++        return item.markupActions(markup.id).isEmpty && item.blockActions(block.id).isEmpty
++        #else
++        return false
++        #endif
++    }
++
+     /// Whether section or group m draws no label because implied@1 says it is clear (vocabulary 8.4).
+     func impliedPart(_ m: Markup) -> Bool { (m.kind == groupType || m.kind == "halyard.section@1") && isImplied(m.decor) }
+@@ -668,6 +690,10 @@
+                 ForEach(downloads) { l in item.view(for: l) }
+             }
++                #if os(iOS)
++                .padding(.vertical, block.class == "detail:subject" ? 0 : 6)
++                #else
+                 .padding(.vertical, 6)
+-                .padding(.horizontal, 10)
++                #endif
++                .padding(.horizontal, block.class == "detail:subject" ? 0 : 10)
+                 .background(.quaternary.opacity(block.id == "entity" ? 0 : 0.3), in: RoundedRectangle(cornerRadius: 6))
+                 .overlay(alignment: .topTrailing) {
+--- a/halyard/swift/Sources/HalyardUI/PageView.swift
++++ b/halyard/swift/Sources/HalyardUI/PageView.swift
+@@ -127,5 +127,5 @@
+         .environment(\.editMode, .constant(context.selecting ? .active : .inactive))
+         #endif
+-        .modifier(PaneTitle(title: session.page?.title ?? ""))
++        .modifier(PaneTitle(title: session.page?.blocks.contains(where: { $0.class == "detail:subject" }) == true ? "" : session.page?.title ?? ""))
+         // Page decorations go with the title where it heads the screen, not
+         // in a region (spec 20.4).
+--- a/halyard/swift/Sources/HalyardUI/Views.swift
++++ b/halyard/swift/Sources/HalyardUI/Views.swift
+@@ -27,5 +27,11 @@
+         #if os(iOS)
+         let linked = actions.contains { ["complete", "reopen", "unlink"].contains($0.props?["relationRole"]?.stringValue ?? "") }
++        // A populated note can already be edited from the toolbar.
++        // Keep its shortcut in the row context menu and VoiceOver actions.
++        let note = block.id == "body" && primary == nil && more.count == 1 && more.first?.id == "body"
++            && block.label?.isEmpty != false && context.session.page?.actions?.contains(where: { $0.id == "edit" }) == true
++            && context.session.page?.blocks.contains(where: { $0.class == "detail:subject" }) == true
+         #else
++        let note = false
+         let linked = false
+         #endif
+@@ -34,5 +40,5 @@
+                 .frame(maxWidth: .infinity, alignment: .leading)
+                 .modifier(PrimaryTap(block: block.id, primary: primary))
+-            if !linked || !marks.isEmpty, !more.isEmpty || !marks.isEmpty { ActionMenu(actions: more, subject: block.id, marks: marks) }
++            if (!linked && !note) || !marks.isEmpty, !more.isEmpty || !marks.isEmpty { ActionMenu(actions: more, subject: block.id, marks: marks) }
+             if block.id == "body", let primary, primary.id == "body" {
+                 Button { context.perform(primary, subject: block.id) } label: {
+@@ -46,5 +52,5 @@
+         #if os(iOS)
+         .accessibilityActions {
+-            if linked { ActionButtons(actions: more, subject: block.id) }
++            if linked || note { ActionButtons(actions: more, subject: block.id) }
+         }
+         .swipeActions(edge: .trailing, allowsFullSwipe: false) {

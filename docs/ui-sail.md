@@ -54,6 +54,48 @@ Settings per entity type:
 
 A property without a value, or one the reader may not read, gives no fact.
 
+### Record detail layout
+
+In App Designer, choose an entity and open **Detail layout**. Start with
+two or three values that help identify the record. Group less frequent
+details by purpose. For example, a task can show its status near the title
+and keep both dates together below the description.
+
+```yaml
+ui:
+  sail:
+    types:
+      task:
+        detail:
+          - {property: status, place: summary, edit: true}
+          - {property: owner, place: quick, edit: true}
+          - {property: start, place: section, section: Schedule, hide_empty: true}
+          - {property: deadline, place: section, section: Schedule, edit: true}
+          - {property: reference, place: edit}
+```
+
+- **Summary** puts short values near the title. **Quick edit area** puts
+  them below the body. Enable **Allow quick changes** (`edit: true`) for
+  each value you want to make editable there, subject to permissions.
+- **Named section** groups fields with the same section name. To start
+  a group closed, set `collapsed: true` on all of its fields.
+- **Edit only** omits the field from the detail page. The full edit form
+  stays as configured. Include the field there if people need to change it.
+- **Hide when empty** removes the empty value and its inline control.
+  An empty group disappears too.
+
+The same summary works across platforms. On iOS, adjacent short values
+share a row when both labels and values fit. Longer values use the full
+width. Accessibility text sizes put each field on its own row. Status
+pills keep their natural width. To keep dates below the note on every
+platform, put them in a named section.
+
+The first occurrence of each group sets its position among groups. The
+order of fields within each area follows the list. Only short properties
+already present in the record view can move. Unlisted fields, the title,
+body, files and linked records keep their usual presentation. Resetting
+the layout removes these placement rules and preserves the record data.
+
 ## `agendas`
 
 An agenda shows the table cards of a named rela dashboard as one list,

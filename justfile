@@ -85,3 +85,9 @@ check-personal:
     ./swift/build-core.sh macosx
     ./swift/generate.sh personal.yml
     cd swift && xcodebuild -quiet -project Sail.xcodeproj -scheme SailTests -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/Xcode test
+
+# Compare synthetic template scenarios in the real Sail clients.
+[positional-arguments]
+gallery *args:
+    npm ci --prefix gallery --ignore-scripts --no-audit --no-fund
+    node gallery/run.mjs "$@"

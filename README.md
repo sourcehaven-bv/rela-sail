@@ -243,6 +243,8 @@ terminal client.
 
 ## Client development
 
+Run `just gallery` to [compare template scenarios across clients](gallery/README.md) with synthetic data.
+
 Sail owns the entry points, server defaults, app identity, page links and
 local project lifecycle. Halyard supplies the client runtimes, protocol
 and Swift settings. The renderers and generic reference clients live in

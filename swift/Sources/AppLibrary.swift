@@ -69,7 +69,11 @@ struct LibraryApp: Identifiable, Codable, Equatable {
     var syncEnabled: Bool?
     var symbol: String { customSymbol ?? icon.symbol }
 
+    #if SAIL_GALLERY
+    var folder: URL { Gallery.directory.appending(path: "Apps/" + id.uuidString) }
+    #else
     var folder: URL { URL.applicationSupportDirectory.appending(path: "Sail/Apps/" + id.uuidString) }
+    #endif
     var file: URL { folder.appending(path: "App.rela") }
     var keychain: KeychainStore {
         KeychainStore(service: "com.sourcehaven.sail.token." + id.uuidString)

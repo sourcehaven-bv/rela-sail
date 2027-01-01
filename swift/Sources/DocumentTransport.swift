@@ -119,7 +119,14 @@ final class SailDocumentProtocol: URLProtocol, @unchecked Sendable {
                     if let data = part.data { client?.urlProtocol(self, didLoad: data) }
                     if part.done == true { client?.urlProtocolDidFinishLoading(self) }
                 }
-                if part.done == true { return }
+                if part.done == true {
+                    #if SAIL_GALLERY
+                    if parts.path.hasSuffix("/page"), let path = parts.queryItems?.first(where: { $0.name == "path" })?.value {
+                        Task { @MainActor in _ = Gallery.loaded.insert(path) }
+                    }
+                    #endif
+                    return
+                }
             }
         } catch {
             lock.withLock { if !stopped { client?.urlProtocol(self, didFailWithError: error) } }

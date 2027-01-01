@@ -520,7 +520,9 @@ func (ec *entityCtx) propertiesBlocks(pb *pageBuild, i int, s v1.ViewSection) ([
 	}
 	display, rows := ec.displayFields(pb, i, short)
 	out = append(display, out...)
-	label := cmpOr(s.Heading, T(ec.in, "Properties"))
+	// Name an unheaded editor after the record it edits. Clients can
+	// then fold the repeated heading and its indentation into the page.
+	label := cmpOr(s.Heading, pb.page.Title)
 	form, markup := ec.sectionForm(pb, i, label, refs, inputs)
 	// Keep the required form name for autosave and assistive technology.
 	if s.Heading == "" {

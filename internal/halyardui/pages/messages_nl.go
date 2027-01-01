@@ -725,8 +725,6 @@ var nl = map[string]string{
 	"Changed a link":      "Koppeling gewijzigd",
 	"Unlinked":            "Ontkoppeld",
 	"%s changed":          "%s gewijzigd",
-	"No description yet":  "Nog geen beschrijving",
-	"Add description":     "Beschrijving toevoegen",
 	"%s and %s":           "%s en %s",
 	"%s and %d more":      "%s en %d meer",
 	// Labels of the components' code fallbacks (FallbackLabels).

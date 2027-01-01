@@ -205,28 +205,6 @@
 +                    }
                      HStack(alignment: .top, spacing: 32) {
                          VStack(alignment: .leading, spacing: 18) {
-@@ -344,5 +356,5 @@
-                 ItemBlock(item: item, block: b)
-                     .modifier(RelationMove(item: item, block: b, nodes: nodes, index: i))
--            } else if let m = n.markup, lifted.contains(m.id) {
-+            } else if let m = n.markup, lifted.contains(m.id) || omitEmptySection(n, m) {
-                 EmptyView()
-             } else if let m = n.markup {
-@@ -423,4 +435,14 @@
-     }
-
-+    private func omitEmptySection(_ node: TreeNode, _ markup: Markup) -> Bool {
-+        #if os(iOS)
-+        guard node.children.count == 1, let block = node.children.first?.block,
-+              block.class == "detail:empty" else { return false }
-+        return item.markupActions(markup.id).isEmpty && item.blockActions(block.id).isEmpty
-+        #else
-+        return false
-+        #endif
-+    }
-+
-     /// Whether section or group m draws no label because implied@1 says it is clear (vocabulary 8.4).
-     func impliedPart(_ m: Markup) -> Bool { (m.kind == groupType || m.kind == "halyard.section@1") && isImplied(m.decor) }
 @@ -668,6 +690,10 @@
                  ForEach(downloads) { l in item.view(for: l) }
              }

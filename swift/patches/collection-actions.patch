@@ -41,3 +41,14 @@
                  Button(context.selecting ? s(.done) : s(.select)) {
                      context.selecting.toggle()
                      if !context.selecting { context.setSelection([]) }
+--- a/halyard/swift/Sources/HalyardUI/Views.swift
++++ b/halyard/swift/Sources/HalyardUI/Views.swift
+@@ -251,5 +251,8 @@
+             Image(systemName: "ellipsis.circle").accessibilityLabel(s(.actions))
+         }
+         .buttonStyle(.borderless)
++        #if os(macOS)
++        .menuIndicator(.hidden)
++        #endif
+     }
+ }

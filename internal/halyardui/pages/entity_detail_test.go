@@ -95,13 +95,12 @@ func TestDetailEmptyRelation(t *testing.T) {
 	if err := page.Validate(result.Page); err != nil {
 		t.Fatal(err)
 	}
-	var optional []string
-	for _, b := range result.Page.Blocks {
-		if b.Class == "detail:empty" {
-			optional = append(optional, b.ID)
-		}
+	if block(result.Page, "empty:tab:default") != nil || markupOf(result.Page, "tab:default") != nil {
+		t.Fatal("default empty relation still shown")
 	}
-	if !slices.Equal(optional, []string{"empty:tab:default"}) {
-		t.Fatal(optional)
+	for _, key := range []string{"custom", "partial"} {
+		if block(result.Page, "empty:tab:"+key) == nil {
+			t.Errorf("lost %s relation feedback", key)
+		}
 	}
 }

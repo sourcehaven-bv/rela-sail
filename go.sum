@@ -345,8 +345,8 @@ github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e h1:MRM5ITcdelLK2j1
 github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e/go.mod h1:XV66xRDqSt+GTGFMVlhk3ULuV0y9ZmzeVGR4mloJI3M=
 github.com/sourcehaven-bv/halyard-components/go v0.0.0-20261230122203-ee50bd096c0d h1:nf/eugq4SU+XO3u1VgG2PuE/syhAeD6eOkQRISqSl9o=
 github.com/sourcehaven-bv/halyard-components/go v0.0.0-20261230122203-ee50bd096c0d/go.mod h1:3W7rS9dLfoH1PBezap5cpcV3y/iaimlfWyF7frmSAJI=
-github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20270101003952-bb558d137fbb h1:ZqqkGORk9NttOXcx5EMprxgThEt2OXQwPKj3Ya6JInc=
-github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20270101003952-bb558d137fbb/go.mod h1:L57oFnxrgIELVGvXH7bhwRtWAvmVqR38lpQQnmcerYU=
+github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20270101004212-829641f7b385 h1:NhdOsiwuJc1UGNjfZ/zVlHmGpwSVV3Ft27QjwxQhX38=
+github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20270101004212-829641f7b385/go.mod h1:L57oFnxrgIELVGvXH7bhwRtWAvmVqR38lpQQnmcerYU=
 github.com/sourcehaven-bv/halyard/go v0.0.0-20261230140341-bd269ebd8840 h1:Gj2fJ1oJ2+U4exnk0xcj0RJdUzC31aS1pubrRzNzCro=
 github.com/sourcehaven-bv/halyard/go v0.0.0-20261230140341-bd269ebd8840/go.mod h1:6zfnAg/+YdBnjCtZ9IKhZlbSE/vN8JkTaoGkucp35RY=
 github.com/sourcehaven-bv/halyard/go/client/tui v0.0.0-20270101003950-4a40bb43879f h1:CKbOpVK1gOeQJ5k9ouQ5k1/C9JQA/7OQJb7ymabR5pg=

@@ -94,10 +94,10 @@ enum CloudSharing {
             let record: CKRecord
             do {
                 record = try await db.record(for: id)
-                guard record.recordType == "SailRow" else { throw SharingError.invalid }
             } catch let error as CKError where error.code == .unknownItem {
                 record = CKRecord(recordType: "SailRow", recordID: id)
             }
+            guard record.recordType == "SailRow" else { throw SharingError.invalid }
             record.encryptedValues["rowV2"] = definition as NSData
             let share = CKShare(recordZoneID: zone)
             share.publicPermission = .none

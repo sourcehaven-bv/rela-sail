@@ -25,6 +25,7 @@ extension LibraryApp {
     @MainActor @ViewBuilder var sourceLabel: some View {
         switch source {
         case .remote: Label(endpoint?.host ?? "Remote", systemImage: "network")
+        case .document where isParticipant: Label("Shared with me", systemImage: "person.2")
         case .document where cloudZone != nil && syncEnabled != false: Label("iCloud", systemImage: "icloud")
         #if os(macOS)
         default: Text("On this Mac")
@@ -80,6 +81,24 @@ struct LibraryWindow: View {
     @State private var duplicateID: UUID?
     #endif
     @State private var hiding: LibraryApp?
+    #if SAIL_CLOUD
+    @State private var sharing: LibraryApp?
+    @State private var inbox = false
+    @Environment(\.scenePhase) private var sharePhase
+    private var active: Bool { sharePhase == .active }
+
+    private var sharedAppsButton: some View {
+        Button("Shared with me", systemImage: "person.2") { inbox = true }
+    }
+
+    @ViewBuilder private func shareButton(_ app: LibraryApp) -> some View {
+        if app.cloudZone != nil && app.syncEnabled != false {
+            Button(app.isParticipant ? "Sharing details…" : "Share app…", systemImage: "person.2") {
+                sharing = app
+            }
+        }
+    }
+    #endif
 
     init(library: AppLibrary, requested: UUID?) {
         self.library = library
@@ -113,7 +132,7 @@ struct LibraryWindow: View {
         if multipleWindows {
             result.append(HostCommand("window", "Open in New Window") { openInNewWindow(app) })
         }
-        if app.source == .document {
+        if app.source == .document && !app.isParticipant {
             result += [
                 HostCommand("structure", "Edit App Structure…") { design(app) },
                 HostCommand("view", "Add View…") { design(app, route: "/design/view") },
@@ -188,6 +207,18 @@ struct LibraryWindow: View {
         .focusedSceneValue(\.libraryCommands, LibraryCommandContext(
             actions: commands, requiresPage: current?.source == .document || current?.source == .remote))
         #endif
+        #if SAIL_CLOUD
+        .sheet(item: $sharing) { app in ShareSettings(app: app) }
+        .sheet(isPresented: $inbox) {
+            SharedApps(library: library) { app in
+                inbox = false
+                show(app)
+            }
+        }
+        .onChange(of: active && ShareInbox.shared.invitation != nil && setup == nil && sharing == nil, initial: true) {
+            if active && ShareInbox.shared.invitation != nil && setup == nil && sharing == nil { inbox = true }
+        }
+        #endif
         .sheet(item: $setup) { page in
             AppSetup(library: library, initial: page, design: { design($0) }) { app in
                 setup = nil
@@ -254,6 +285,9 @@ struct LibraryWindow: View {
             app.tile(30)
             #endif
             Menu {
+                #if SAIL_CLOUD
+                shareButton(app)
+                #endif
                 #if os(macOS)
                 let destinations = library.switchDestinations(from: app.id)
                 if !destinations.isEmpty {
@@ -325,6 +359,9 @@ struct LibraryWindow: View {
                     MacAppChoices(templates: { setup = .templates }, design: { design(nil) },
                                   install: { importing = true }, connect: { setup = .remote })
                     .padding(.top, 30)
+                    #if SAIL_CLOUD
+                    sharedAppsButton.padding(.top)
+                    #endif
                     if !library.hidden.isEmpty {
                         Button("Hidden apps") { setup = .hidden }.padding(.top)
                     }
@@ -347,6 +384,9 @@ struct LibraryWindow: View {
                 Text("Welcome to Sail").font(.largeTitle.bold())
                 Text("Choose how to add your first app.").foregroundStyle(.secondary).padding(.bottom, 18)
                 choices
+                #if SAIL_CLOUD
+                sharedAppsButton.padding(.top)
+                #endif
                 if !library.hidden.isEmpty { Button("Hidden apps") { setup = .hidden }.padding(.top) }
             }
             .frame(maxWidth: 480).padding(.horizontal, 22).padding(.vertical, 64)
@@ -388,6 +428,9 @@ struct LibraryWindow: View {
                         addAppButton
                     }
                 }
+                #endif
+                #if SAIL_CLOUD
+                sharedAppsButton
                 #endif
                 LazyVGrid(columns: [GridItem(tileSize, spacing: 14)], spacing: 14) {
                     ForEach(library.apps) { app in
@@ -454,8 +497,11 @@ struct LibraryWindow: View {
         if multipleWindows {
             Button("Open in New Window", systemImage: "macwindow.badge.plus") { openInNewWindow(app) }
         }
+        #if SAIL_CLOUD
+        shareButton(app)
+        #endif
         Button("App Settings…", systemImage: "gearshape") { setup = .edit(app) }
-        if app.source == .document {
+        if app.source == .document && !app.isParticipant {
             Button("Edit App Structure…", systemImage: "square.and.pencil") { design(app) }
             Button("Duplicate App", systemImage: "plus.square.on.square") { copyApp(app, duplicate: true) }
             Button("Export App…", systemImage: "square.and.arrow.up") { copyApp(app, duplicate: false) }
@@ -554,7 +600,10 @@ private struct DocumentHost: View {
         }
         .safeAreaInset(edge: .top) {
             if let activeSession {
-                if let conflict = workspace.conflicts.first {
+                if workspace.grant == "viewer" {
+                    Label("View only", systemImage: "eye").font(.caption).foregroundStyle(.secondary).padding(5)
+                }
+                if workspace.grant != "viewer", let conflict = workspace.conflicts.first {
                     Button("Resolve changes (\(workspace.conflicts.count))") { choice = conflict }
                         .padding(8)
                 } else if syncing, let issue = workspace.issue {
@@ -575,18 +624,24 @@ private struct DocumentHost: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
+        .onChange(of: workspace.accessRevision) {
+            choice = nil
+            base = nil
+            retry = UUID()
+        }
         .task(id: retry) {
             let id = UUID().uuidString.lowercased()
             problem = nil
             do {
-                try await DocumentCommand(op: "open", path: app.file.path(percentEncoded: false), session: id).execute()
+                let grant = try await workspace.authorize(app)
+                try Task.checkCancellation()
+                try await DocumentCommand(op: "open", path: app.file.path(percentEncoded: false), session: id, grant: grant).execute()
                 defer { Task.detached { _ = try? DocumentCommand(op: "close", session: id).run() } }
                 try Task.checkCancellation()
                 base = URL(string: "https://\(id).sail.invalid/api/halyard")
                 activeSession = id
                 defer {
-                    if activeSession == id { activeSession = nil }
-                    base = nil
+                    if activeSession == id { activeSession = nil; base = nil }
                 }
                 // Keep this window’s handle alive until SwiftUI cancels its task.
                 for await _ in AsyncStream<Void>(bufferingPolicy: .bufferingNewest(1), { _ in }) {}

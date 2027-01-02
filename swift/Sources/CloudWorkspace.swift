@@ -14,6 +14,36 @@ final class CloudWorkspace {
     }
 
     var issue: String?
+    private(set) var accessRevision = UUID()
+    private(set) var grant: String?
+
+    func invalidateAccess(_ app: LibraryApp) {
+        do { try DocumentCommand(op: "invalidate-share", path: app.file.path(percentEncoded: false)).run() }
+        catch { issue = error.localizedDescription }
+        grant = nil
+        cursor = nil
+        conflicts = []
+        nextFetch = .distantPast
+        accessRevision = UUID()
+    }
+
+    func authorize(_ app: LibraryApp) async throws -> String? {
+        guard app.isParticipant else { return nil }
+        #if SAIL_CLOUD
+        do {
+            let current = try await app.checkGrant(allowOffline: true).rawValue
+            if let grant, current != grant { invalidateAccess(app) }
+            grant = current
+            return current
+        } catch {
+            if grant != nil { invalidateAccess(app) }
+            throw error
+        }
+        #else
+        throw WorkspaceError(message: "Open shared apps with the iCloud version of Sail.")
+        #endif
+    }
+
     private(set) var conflicts = [SyncConflict]()
     private var shape = ""
     private var running = false
@@ -46,7 +76,19 @@ final class CloudWorkspace {
                 guard force || Date() >= nextFetch || (!state.pending.isEmpty && Date().timeIntervalSince(lastUpload) > 5) else { return }
                 nextFetch = Date().addingTimeInterval(25)
                 lastUpload = Date()
-                try await exchange(app, session: session, zone: CKRecordZone.ID(zoneName: zoneName))
+                if app.isParticipant {
+                    do {
+                        let current = try await app.checkGrant(allowOffline: false)
+                        guard current.rawValue == grant else { invalidateAccess(app); return }
+                    } catch let error as SharingError {
+                        invalidateAccess(app)
+                        throw error
+                    } catch let error as CKError where error.code == .notAuthenticated {
+                        invalidateAccess(app)
+                        throw error
+                    }
+                }
+                try await exchange(app, session: session, zone: app.sharedZone ?? CKRecordZone.ID(zoneName: zoneName))
                 conflicts = try await SyncCommand(op: "status").run(session).conflicts
             }
             #endif
@@ -58,12 +100,11 @@ final class CloudWorkspace {
     }
 
     #if SAIL_CLOUD
-    private static let containerID = "iCloud.com.sourcehaven.sail"
     private func exchange(_ app: LibraryApp, session: String, zone: CKRecordZone.ID) async throws {
-        let container = CKContainer(identifier: Self.containerID)
+        let container = CKContainer.default()
         let accountURL = app.folder.appending(path: "cloud-account")
         let user = try await container.userRecordID().recordName
-        let db = container.privateCloudDatabase
+        let db = app.isParticipant ? container.sharedCloudDatabase : container.privateCloudDatabase
         if FileManager.default.fileExists(atPath: accountURL.path(percentEncoded: false)) {
             guard try String(contentsOf: accountURL, encoding: .utf8) == user else {
                 throw WorkspaceError(message: "Sign in with the original iCloud account to sync this app.")
@@ -72,7 +113,7 @@ final class CloudWorkspace {
             try user.write(to: accountURL, atomically: true, encoding: .utf8)
         }
         let ready = app.folder.appending(path: "zone-ready")
-        if cursor == nil && zone.zoneName == app.id.uuidString && !FileManager.default.fileExists(atPath: ready.path(percentEncoded: false)) {
+        if !app.isParticipant && cursor == nil && zone.zoneName == app.id.uuidString && !FileManager.default.fileExists(atPath: ready.path(percentEncoded: false)) {
             _ = try await db.save(CKRecordZone(zoneID: zone))
             // Bind an empty zone to its schema before a second app can join.
             let marker = CKRecord(recordType: "SailRow", recordID: .init(recordName: "schema", zoneID: zone))
@@ -87,6 +128,12 @@ final class CloudWorkspace {
         }
         try await pull(db, session: session, zone: zone, account: user)
         let state = try await SyncCommand(op: "status").run(session)
+        if app.isParticipant && grant != ShareGrant.editor.rawValue {
+            if !state.pending.isEmpty || !state.conflicts.isEmpty {
+                throw WorkspaceError(message: "Your unsent edits are kept on this device. Ask the owner for editing access to sync them.")
+            }
+            return
+        }
         for pending in state.pending.sorted(by: { $0.data.priority < $1.data.priority }) {
             try Task.checkCancellation()
             let id = CKRecord.ID(recordName: pending.name, zoneID: zone)
@@ -129,11 +176,12 @@ final class CloudWorkspace {
             while true {
                 try Task.checkCancellation()
                 let page = try await db.recordZoneChanges(inZoneWith: zone, since: next)
-                guard page.deletions.isEmpty else {
+                guard page.deletions.allSatisfy({ $0.recordID.recordName == CKRecordNameZoneWideShare }) else {
                     throw WorkspaceError(message: "Records were removed outside Sail. Local copies were kept.")
                 }
                 for result in page.modificationResultsByID.values {
                     let record = try result.get().record
+                    if record is CKShare || record.recordID.recordName == "definition" { continue }
                     if record.recordID.recordName == "schema" {
                         guard record.recordType == "SailRow",
                               record.encryptedValues["rowV2"] as? Data == Data(shape.utf8) else {
@@ -153,7 +201,7 @@ final class CloudWorkspace {
             throw error
         }
         try Task.checkCancellation()
-        guard try await CKContainer(identifier: Self.containerID).userRecordID().recordName == account else {
+        guard try await CKContainer.default().userRecordID().recordName == account else {
             throw WorkspaceError(message: "Your iCloud account changed. Sync paused.")
         }
         guard verified else { throw WorkspaceError(message: "Waiting for the first device to finish setting up sync.") }

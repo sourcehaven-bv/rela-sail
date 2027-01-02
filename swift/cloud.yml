@@ -11,8 +11,12 @@ targets:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SAIL_CLOUD"
     info:
       properties:
+        CKSharingSupported: true
         UIBackgroundModes: [remote-notification]
   Sail-macOS:
+    info:
+      properties:
+        CKSharingSupported: true
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: macOS.entitlements

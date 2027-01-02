@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	charm.land/lipgloss/v2 v2.1.1
-	github.com/Sourcehaven-BV/rela v0.0.0-20261231141315-76d73e836f15
+	github.com/Sourcehaven-BV/rela v0.0.0-20270102155547-c284a5633dc5
 	github.com/charmbracelet/x/ansi v0.12.2
 	github.com/sourcehaven-bv/halyard-components/go v0.0.0-20261230122203-ee50bd096c0d
 	github.com/sourcehaven-bv/halyard-components/go/tuilens v0.0.0-20270101213148-ad72729ce77f

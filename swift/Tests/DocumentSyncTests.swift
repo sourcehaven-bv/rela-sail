@@ -3,6 +3,20 @@ import Foundation
 import Testing
 import CloudKit
 
+@Test func participantGrants() throws {
+    func grant(_ permission: CKShare.ParticipantPermission, status: CKShare.ParticipantAcceptanceStatus = .accepted,
+               role: CKShare.ParticipantRole = .privateUser, publicAccess: CKShare.ParticipantPermission = .none) throws -> ShareGrant {
+        try ShareGrant.resolve(publicAccess: publicAccess, role: role, status: status, permission: permission)
+    }
+    #expect(try grant(.readWrite) == .editor)
+    #expect(try grant(.readOnly) == .viewer)
+    #expect(throws: SharingError.self) { try grant(.none) }
+    #expect(throws: SharingError.self) { try grant(.readWrite, status: .pending) }
+    #expect(throws: SharingError.self) { try grant(.readWrite, status: .removed) }
+    #expect(throws: SharingError.self) { try grant(.readWrite, role: .publicUser) }
+    #expect(throws: SharingError.self) { try grant(.readWrite, publicAccess: .readOnly) }
+}
+
 @Test func genericCloudRows() throws {
     let zone = CKRecordZone.ID(zoneName: UUID().uuidString)
     let id = CKRecord.ID(recordName: "row", zoneID: zone)

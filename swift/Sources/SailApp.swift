@@ -49,6 +49,13 @@ struct SailApp: App {
     #if SAIL_GALLERY
     var body: some Scene { WindowGroup { Gallery() } }
     #else
+    #if SAIL_CLOUD
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(SharingAppDelegate.self) private var sharingDelegate
+    #else
+    @NSApplicationDelegateAdaptor(SharingAppDelegate.self) private var sharingDelegate
+    #endif
+    #endif
     @State private var library = AppLibrary()
 
     var body: some Scene {

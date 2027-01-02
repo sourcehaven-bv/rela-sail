@@ -98,6 +98,9 @@ func (s *stagedStore) stage(owner string, f staged) (string, error) {
 // is the declared Content-Length; the binding refuses one over MaxUpload
 // before this runs, and Upload checks the real size again.
 func AuthorizeUpload(ctx context.Context, size int64) error {
+	if isViewer(ctx) {
+		return server.ErrForbidden
+	}
 	if size < 0 || size > MaxUpload {
 		size = 0
 	}
@@ -116,6 +119,9 @@ type multipartAPI interface {
 // name and contentType come from the client and are not trusted: rela
 // sniffs the type itself.
 func Upload(ctx context.Context, name, _ string, body io.Reader, size int64) (string, error) {
+	if isViewer(ctx) {
+		return "", server.ErrForbidden
+	}
 	if size > MaxUpload {
 		return "", server.ErrTooLarge
 	}

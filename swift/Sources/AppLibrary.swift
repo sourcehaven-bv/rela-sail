@@ -66,6 +66,9 @@ struct LibraryApp: Identifiable, Codable, Equatable {
     var customSymbol: String?
     var accent: AppAccent?
     var cloudZone: String?
+    // CloudKit zone names are unique only within an owner's database.
+    var shareOwner: String?
+    var isParticipant: Bool { shareOwner != nil }
     var syncEnabled: Bool?
     var symbol: String { customSymbol ?? icon.symbol }
 

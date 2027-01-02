@@ -2,6 +2,37 @@
 import Foundation
 import CloudKit
 
+enum ShareGrant: String, Codable {
+    case viewer, editor
+
+    static func resolve(_ share: CKShare) throws -> Self {
+        guard let me = share.currentUserParticipant else { throw SharingError.unavailable }
+        return try resolve(publicAccess: share.publicPermission, role: me.role,
+                           status: me.acceptanceStatus, permission: me.permission)
+    }
+
+    static func resolve(publicAccess: CKShare.ParticipantPermission, role: CKShare.ParticipantRole,
+                        status: CKShare.ParticipantAcceptanceStatus, permission: CKShare.ParticipantPermission) throws -> Self {
+        guard publicAccess == .none, role == .privateUser, status == .accepted else { throw SharingError.unavailable }
+        switch permission {
+        case .readOnly: return .viewer
+        case .readWrite: return .editor
+        default: throw SharingError.unavailable
+        }
+    }
+}
+
+enum SharingError: LocalizedError {
+    case unavailable, account, invalid
+    var errorDescription: String? {
+        switch self {
+        case .unavailable: "You no longer have access to this app. Ask its owner for a new invitation."
+        case .account: "Sign in with the iCloud account that accepted this invitation."
+        case .invalid: "This invitation doesn’t contain an app published by its owner."
+        }
+    }
+}
+
 struct SyncRow: Codable, Sendable {
     let id: String
     let type: String

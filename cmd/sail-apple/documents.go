@@ -22,11 +22,13 @@ import (
 	"github.com/Sourcehaven-BV/rela-sail/internal/localproject"
 	"github.com/Sourcehaven-BV/rela-sail/internal/sailversion"
 	"github.com/Sourcehaven-BV/rela/pkg/localbackend"
+	"github.com/Sourcehaven-BV/rela/pkg/relaapp"
 )
 
 // Managed documents share the same runtime for browsing and sync.
 // Handles are random per open window. No HTTP request can open a file.
 type documentCommand struct {
+	Grant              localbackend.SharedOpener
 	Capabilities       string
 	TemporaryDirectory string
 	AppName            string
@@ -81,6 +83,7 @@ type documentSession struct {
 	path    string
 	project *localproject.Project
 	active  *sync.WaitGroup
+	grant   localbackend.SharedOpener
 }
 
 var documents = struct {
@@ -210,6 +213,19 @@ func handleDocument(c documentCommand) (documentReply, error) {
 		return editorCommand(c)
 	}
 	switch c.Op {
+	case "definition":
+		session := documents.open[c.Session]
+		if session.project == nil {
+			return empty, errors.New("document closed")
+		}
+		def, err := session.project.Replica().ReplicaDefinition(context.Background())
+		if err != nil {
+			return empty, err
+		}
+		empty.Data, err = json.Marshal(def)
+		return empty, err
+	case "install-shared":
+		return empty, installShared(c)
 	case "sync":
 		session := documents.open[c.Session]
 		if session.project == nil {
@@ -218,6 +234,9 @@ func handleDocument(c documentCommand) (documentReply, error) {
 		var req syncRequest
 		if err := json.Unmarshal(c.Body, &req); err != nil {
 			return empty, err
+		}
+		if session.grant == localbackend.SharedViewer && req.Op != "status" && req.Op != "receive" {
+			return empty, errors.New("this app is read-only")
 		}
 		result, err := syncGraph(session, req)
 		if err != nil {
@@ -245,6 +264,9 @@ func handleDocument(c documentCommand) (documentReply, error) {
 		}
 		for _, other := range documents.open {
 			if other.path == c.Path {
+				if c.Grant != other.grant {
+					return empty, errors.New("permissions changed, reopen this app")
+				}
 				documents.open[c.Session] = other
 				return empty, nil
 			}
@@ -256,31 +278,27 @@ func handleDocument(c documentCommand) (documentReply, error) {
 		if info.Preview != nil {
 			return empty, errors.New("preview documents cannot be installed")
 		}
-		p, err := localproject.OpenConfirmed(context.Background(), c.Path, info)
+		var p *localproject.Project
+		if c.Grant != "" {
+			p, err = localproject.OpenShared(context.Background(), c.Path, info, c.Grant)
+		} else {
+			p, err = localproject.OpenConfirmed(context.Background(), c.Path, info)
+		}
 		if err != nil {
 			return empty, err
 		}
-		documents.open[c.Session] = documentSession{c.Path, p, new(sync.WaitGroup)}
+		documents.open[c.Session] = documentSession{c.Path, p, new(sync.WaitGroup), c.Grant}
+	case "invalidate-share":
+		// Revoke every window before any of them can reopen with a new grant.
+		for key, session := range documents.open {
+			if session.path == c.Path && session.grant != "" {
+				if err := closeDocument(key); err != nil {
+					return empty, err
+				}
+			}
+		}
 	case "close":
-		session := documents.open[c.Session]
-		delete(documents.open, c.Session)
-		for id, r := range documents.requests {
-			if r.session == c.Session {
-				r.cancel()
-				delete(documents.requests, id)
-			}
-		}
-		if session.project == nil {
-			return empty, nil
-		}
-		for _, other := range documents.open {
-			if other.project == session.project {
-				return empty, nil
-			}
-		}
-		// A canceled request can still be unwinding a database operation.
-		session.active.Wait()
-		return empty, session.project.Close()
+		return empty, closeDocument(c.Session)
 	case "start":
 		session := documents.open[c.Session]
 		if session.project == nil {
@@ -311,4 +329,47 @@ func SailDocument(input *C.char) *C.char {
 	}
 	data, _ := json.Marshal(reply)
 	return C.CString(string(data))
+}
+
+// Install an empty replica from a fixed pair of files. Never unpack arbitrary
+// files, bring across credentials, or run the owner's setup migrations.
+func installShared(c documentCommand) error {
+	var def relaapp.ReplicaDefinition
+	if len(c.Body) > 900000 || json.Unmarshal(c.Body, &def) != nil || len(def.Schema) == 0 || len(def.App) == 0 {
+		return errors.New("invalid app definition")
+	}
+	dir, err := os.MkdirTemp(filepath.Dir(c.Path), "definition-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	for name, data := range map[string][]byte{"schema.yaml": def.Schema, "app.yaml": def.App} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+			return err
+		}
+	}
+	return localbackend.NewDocument(context.Background(), dir, c.Path)
+}
+
+// Caller holds documents.Mutex.
+func closeDocument(key string) error {
+	session := documents.open[key]
+	delete(documents.open, key)
+	for id, r := range documents.requests {
+		if r.session == key {
+			r.cancel()
+			delete(documents.requests, id)
+		}
+	}
+	if session.project == nil {
+		return nil
+	}
+	for _, other := range documents.open {
+		if other.project == session.project {
+			return nil
+		}
+	}
+	// A canceled request can still be unwinding a database operation.
+	session.active.Wait()
+	return session.project.Close()
 }

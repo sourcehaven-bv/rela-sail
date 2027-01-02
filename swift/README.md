@@ -74,7 +74,7 @@ actions at the bottom of task sheets.
 
 **Sync with iCloud** is optional for local documents in signed cloud
 builds. It syncs entity fields, rich text and links. Attachments, comments,
-configuration, history and the app library stay local.
+history and the app library stay local. An invitation also publishes the initial schema and screen configuration.
 
 ### Build
 
@@ -132,6 +132,43 @@ password, finish any setup prompts on iCloud.com before retrying.
    Edit the same field on both devices. Choose **Resolve changes**, select
    the values to keep, save and verify the result on the other device.
 4. Disable sync to pause it. Local records and the account binding remain.
+
+### Share with other Apple Accounts
+
+Enable sync and open the app to complete its first upload. From the app
+menu or its tile in My Apps, choose **Share app**. Add the Apple Account
+email of a participant, choose **View only** or **Can edit**, then use
+**Send invitation link**. Adding someone does not send an email. Only an
+invited account can accept the private link. Family Sharing membership
+is optional.
+
+Open the link on an iPhone or Mac running the same Sail build and
+CloudKit environment. Alternatively, choose **Shared with me** in My Apps
+and paste the link or select a previously accepted app. Confirm that you
+trust the owner before joining. The owner can change a grant, remove a
+person or stop sharing. Participants can leave in **Sharing details**.
+
+A zone-wide CKShare covers every record in the app. An editor can change
+or delete anyone’s records. Only share with trusted editors. CloudKit
+enforces access to the zone. On each participant device, rela additionally
+binds the local session to an in-memory viewer or editor ACL. An independent
+replication identity applies incoming rows even for a viewer. The owner’s
+regular local session keeps its existing behavior.
+
+The encrypted definition record contains schema.yaml and app.yaml only.
+Review those files for sensitive information before sharing. Apps requiring
+extra configuration files, automation or attachments are unsuitable.
+Sail checks the last writer against the zone owner on installation. Editors
+can still damage or delete the record through CloudKit and interrupt new
+installations. Sail never installs remote changes to an existing design.
+Changing the schema can pause sync. There is no automatic migration.
+
+Use two distinct test accounts to verify sharing. Check a viewer can
+read and receive new rows, promote them to editor and edit in both
+directions, then downgrade and remove access while the app is open.
+Repeat offline and reconnect. Access changes take effect when the device
+checks iCloud. Revocation cannot recall copies already downloaded.
+Unsent changes remain local when an editor loses write access.
 
 ### Storage and failure handling
 

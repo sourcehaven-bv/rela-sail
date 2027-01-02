@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/Sourcehaven-BV/rela-sail/internal/halyardui/sailconf"
@@ -235,12 +236,40 @@ func (r *Router) itemScreenTarget(t Target) Target {
 	return t
 }
 
+type viewerKey struct{}
+
+// WithViewer marks a host-wide view-only session. This shapes controls only.
+// Rela still authorizes each operation independently.
+func WithViewer(ctx context.Context) context.Context {
+	return context.WithValue(ctx, viewerKey{}, true)
+}
+
+func isViewer(ctx context.Context) bool { return ctx.Value(viewerKey{}) == true }
+
 // Build builds the page at t. An unknown path is [server.ErrNotFound].
 func (r *Router) Build(ctx context.Context, cfg *v1.Config, t Target) (Built, error) {
 	ctx = WithConfigLang(ctx, cfg)
 	b, err := r.buildRaw(ctx, cfg, t)
 	if err != nil {
 		return b, err
+	}
+	if isViewer(ctx) && b.Page != nil {
+		// Keep navigation, search and filters. Some collection actions are
+		// declared without any row (and therefore without row affordances).
+		b.Page.Actions = slices.DeleteFunc(b.Page.Actions, func(a halyard.Action) bool {
+			if a.Kind == halyard.KindSubmit {
+				return true
+			}
+			if a.Kind != halyard.KindOpen {
+				return false
+			}
+			target, err := ParseTarget(a.To)
+			if err != nil {
+				return false
+			}
+			route, _, ok := r.match(cfg, target)
+			return ok && route.Task
+		})
 	}
 	routeArea(r.sailConf(), t, b.Page)
 	placeForms(ctx, t, &b)

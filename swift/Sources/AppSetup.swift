@@ -326,6 +326,18 @@ struct AppSetup: View {
             setupOption(option.label, isOn: $example, detail: option.detail)
         }
         #if SAIL_CLOUD
+        if editing?.isParticipant == true {
+            Label("Shared through iCloud", systemImage: "person.2")
+            Text("The owner manages your access. Name, icon and color changes stay on this device.")
+                .font(.footnote).foregroundStyle(.secondary)
+        } else {
+            cloudOptions
+        }
+        #endif
+    }
+
+    #if SAIL_CLOUD
+    @ViewBuilder private var cloudOptions: some View {
         setupOption("Sync with iCloud", isOn: $cloud,
                     detail: "Sync records and links while this app is open. Files, comments and app settings stay on this device.")
         if cloud {
@@ -353,8 +365,8 @@ struct AppSetup: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
-        #endif
     }
+    #endif
 
     @ViewBuilder private func setupOption(_ title: String, isOn: Binding<Bool>, detail: String) -> some View {
         #if os(macOS)

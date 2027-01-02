@@ -373,7 +373,7 @@ func (b *sideBuild) addGroups() error {
 	return nil
 }
 
-func (b *sideBuild) readOnly() bool { return false }
+func (b *sideBuild) readOnly() bool { return isViewer(b.ctx) }
 
 // addItem adds one configured entry.
 func (b *sideBuild) addItem(it v1.SidebarItem) error {

@@ -29,8 +29,8 @@ github.com/PuerkitoBio/goquery v1.12.0 h1:pAcL4g3WRXekcB9AU/y1mbKez2dbY2AajVhtkO
 github.com/PuerkitoBio/goquery v1.12.0/go.mod h1:802ej+gV2y7bbIhOIoPY5sT183ZW0YFofScC4q/hIpQ=
 github.com/RoaringBitmap/roaring/v2 v2.14.5 h1:ckd0o545JqDPeVJDgeFoaM21eBixUnlWfYgjE5VnyWw=
 github.com/RoaringBitmap/roaring/v2 v2.14.5/go.mod h1:eq4wdNXxtJIS/oikeCzdX1rBzek7ANzbth041hrU8Q4=
-github.com/Sourcehaven-BV/rela v0.0.0-20261231141315-76d73e836f15 h1:g0MAQzr24c6HQVGlggECkCKl6HJldxHK0Zzz+HnTGVs=
-github.com/Sourcehaven-BV/rela v0.0.0-20261231141315-76d73e836f15/go.mod h1:/l3U0vK6J4Phi6MKbcSGnLkr0+tD+2iTek1WDgh1zQE=
+github.com/Sourcehaven-BV/rela v0.0.0-20270102155547-c284a5633dc5 h1:9JtMHDNtwDIGYDoKrduD5qAUn9+qB38BG6B/tqVIBhU=
+github.com/Sourcehaven-BV/rela v0.0.0-20270102155547-c284a5633dc5/go.mod h1:/l3U0vK6J4Phi6MKbcSGnLkr0+tD+2iTek1WDgh1zQE=
 github.com/agnivade/levenshtein v1.2.2 h1:fI8RgiztYX1Nn5pBHHqQ9EMCCklhrmXqPRIedFmx5M4=
 github.com/agnivade/levenshtein v1.2.2/go.mod h1:QVVI16kDrtSuwcpd0p1+xMC6Z/VfhtCyDIjcwga4/DU=
 github.com/alecthomas/assert/v2 v2.11.0 h1:2Q9r3ki8+JYXvGsDyBXwH3LcJ+WK5D0gc5E8vS6K3D0=
